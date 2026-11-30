@@ -48,6 +48,55 @@ export function registerApi(app: FastifyInstance) {
     reply.code(201)
     return p
   })
+  // 拉取模型列表并尽力探测各模型最大上下文（OpenAI /models 的常见字段 + llama.cpp /props）
+  app.post('/api/providers/fetch-models', async (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const baseUrl = String(body.baseUrl ?? '').trim().replace(/\/+$/, '')
+    if (!/^https?:\/\//.test(baseUrl)) throw badRequest('请先填写正确的 Base URL')
+    let apiKey = String(body.apiKey ?? '')
+    if (!apiKey && body.providerId) {
+      try {
+        apiKey = store.getProviderRaw(String(body.providerId)).apiKey
+      } catch {
+        /* 用匿名 */
+      }
+    }
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), 12_000)
+    try {
+      const headers: Record<string, string> = {}
+      if (apiKey) headers.authorization = `Bearer ${apiKey}`
+      const res = await fetch(`${baseUrl}/models`, { headers, signal: ctl.signal })
+      if (!res.ok) throw badRequest(`获取模型列表失败（HTTP ${res.status}）。该服务可能不支持 /models。`)
+      const data: any = await res.json()
+      const rawList = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : []
+      const models = rawList
+        .map((m: any) => ({
+          id: String(m?.id ?? m?.name ?? ''),
+          context:
+            Number(m?.context_length ?? m?.max_context ?? m?.context_window ?? m?.effective_context_window ?? m?.max_model_len ?? m?.metadata?.context_length ?? 0) || 0,
+        }))
+        .filter((m: { id: string }) => m.id)
+        .sort((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id))
+      // llama.cpp / llama-server 风格：/props 暴露 n_ctx（对单卡服务通常即全部模型）
+      let serverCtx = 0
+      try {
+        const origin = new URL(baseUrl).origin
+        const pr = await fetch(`${origin}/props`, { signal: ctl.signal })
+        if (pr.ok) {
+          const pj: any = await pr.json()
+          serverCtx = Number(pj?.modelconfig?.n_ctx ?? 0) || 0
+        }
+      } catch {
+        /* 没有 /props 就算了 */
+      }
+      if (serverCtx) for (const m of models) if (!m.context) m.context = serverCtx
+      return { models, serverCtx }
+    } finally {
+      clearTimeout(timer)
+    }
+  })
+
   app.patch('/api/providers/:id', (req) => store.updateProvider((req.params as any).id, (req.body ?? {}) as any))
   app.delete('/api/providers/:id', (req) => {
     store.deleteProvider((req.params as any).id)

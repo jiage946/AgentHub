@@ -15,10 +15,11 @@ interface FormState {
   baseUrl: string
   apiKey: string
   modelsText: string
-  ctxThresholdText: string
+  ctxPercentText: string
+  modelCtx: Record<string, string>
 }
 
-const emptyForm: FormState = { name: '', baseUrl: '', apiKey: '', modelsText: '', ctxThresholdText: '40000' }
+const emptyForm: FormState = { name: '', baseUrl: '', apiKey: '', modelsText: '', ctxPercentText: '90', modelCtx: {} }
 
 export default function SettingsPage() {
   const providers = useStore((s) => s.providers)
@@ -30,6 +31,7 @@ export default function SettingsPage() {
   const [editing, setEditing] = useState<ProviderDto | 'new' | null>(null)
   const [form, setForm] = useState<FormState>(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [fetching, setFetching] = useState(false)
   const [testResults, setTestResults] = useState<Record<string, TestResult | 'loading'>>({})
   const [defaultDraft, setDefaultDraft] = useState({ providerId: '', model: '' })
 
@@ -47,9 +49,43 @@ export default function SettingsPage() {
       baseUrl: p.baseUrl,
       apiKey: '',
       modelsText: p.models.join('\n'),
-      ctxThresholdText: String(p.ctxThreshold ?? 40000),
+      ctxPercentText: String(p.ctxPercent ?? 90),
+      modelCtx: Object.fromEntries(Object.entries(p.modelCtx ?? {}).map(([k, v]) => [k, String(v)])),
     })
     setEditing(p)
+  }
+
+  const fetchModelsFromServer = async () => {
+    if (!form.baseUrl.trim()) {
+      showToast('请先填写 Base URL', 'error')
+      return
+    }
+    setFetching(true)
+    try {
+      const r = await api.providers.fetchModels({
+        baseUrl: form.baseUrl.trim(),
+        ...(form.apiKey ? { apiKey: form.apiKey } : {}),
+        ...(editing && editing !== 'new' ? { providerId: editing.id } : {}),
+      })
+      const ctxMap: Record<string, string> = { ...form.modelCtx }
+      for (const m of r.models) if (m.context) ctxMap[m.id] = String(m.context)
+      const cur = form.modelsText
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+      const ids = r.models.map((m) => m.id)
+      const merged = [...cur, ...ids.filter((i) => !cur.includes(i))]
+      setForm((f) => ({ ...f, modelsText: merged.join('\n'), modelCtx: ctxMap }))
+      showToast(
+        r.models.length > 0
+          ? `已获取 ${r.models.length} 个模型${r.serverCtx ? '（含上下文窗口探测）' : ''}`
+          : '该服务未返回模型列表',
+      )
+    } catch (e: any) {
+      showToast(e?.message ?? '获取模型失败', 'error')
+    } finally {
+      setFetching(false)
+    }
   }
 
   const saveProvider = async () => {
@@ -63,7 +99,12 @@ export default function SettingsPage() {
           .map((m) => m.trim())
           .filter(Boolean),
         ...(form.apiKey ? { apiKey: form.apiKey } : {}),
-        ctxThreshold: Math.max(0, Math.round(Number(form.ctxThresholdText) || 0)),
+        ctxPercent: Math.min(100, Math.max(0, Math.round(Number(form.ctxPercentText) || 0))),
+        modelCtx: Object.fromEntries(
+          Object.entries(form.modelCtx)
+            .map(([k, v]) => [k, Math.round(Number(v))] as const)
+            .filter(([, n]) => Number.isFinite(n) && n >= 64),
+        ),
       }
       if (editing === 'new') await api.providers.create(payload)
       else if (editing) await api.providers.update(editing.id, payload)
@@ -276,7 +317,17 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className={labelCls}>模型列表（每行一个）</label>
+                    <div className="mb-1 flex items-center justify-between">
+                      <label className={labelCls}>模型列表（每行一个）</label>
+                      <button
+                        type="button"
+                        onClick={() => void fetchModelsFromServer()}
+                        disabled={fetching}
+                        className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-indigo-300 hover:bg-white/5 disabled:opacity-40"
+                      >
+                        {fetching ? '获取中…' : '↓ 获取模型'}
+                      </button>
+                    </div>
                     <textarea
                       className={`${inputCls} min-h-20 font-mono text-xs`}
                       placeholder={'deepseek-chat\ndeepseek-reasoner'}
@@ -285,18 +336,45 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className={labelCls}>上下文自动压缩阈值（字符，0 = 关闭）</label>
-                    <input
-                      className={inputCls}
-                      type="number"
-                      min={0}
-                      step={1000}
-                      placeholder="40000"
-                      value={form.ctxThresholdText}
-                      onChange={(e) => setForm((f) => ({ ...f, ctxThresholdText: e.target.value }))}
-                    />
-                    <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
-                      对话历史中"最近窗口之外"的旧消息累计超过这个长度时，自动把它们折叠成一段"前情提要"——上下文保持有界，成员依然记得之前的事。默认 40000；上下文窗口小的模型建议调低。
+                    <label className={labelCls}>自动压缩：上下文达到模型窗口的百分比（0 = 关闭）</label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        className={`${inputCls} w-28`}
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={form.ctxPercentText}
+                        onChange={(e) => setForm((f) => ({ ...f, ctxPercentText: e.target.value }))}
+                      />
+                      <span className="text-xs text-slate-500">%（默认 90）</span>
+                    </div>
+                    {form.modelsText
+                      .split(/\r?\n/)
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                      .map((m) => (
+                        <div key={m} className="mt-1.5 flex items-center gap-2 text-xs">
+                          <span className="w-44 truncate font-mono text-slate-400" title={m}>
+                            {m}
+                          </span>
+                          <input
+                            className={`${inputCls} h-7 w-32 font-mono`}
+                            placeholder="上下文 tokens"
+                            value={form.modelCtx[m] ?? ''}
+                            onChange={(e) => setForm((f) => ({ ...f, modelCtx: { ...f.modelCtx, [m]: e.target.value } }))}
+                          />
+                          {form.modelCtx[m] ? (
+                            <span className="text-slate-600">
+                              → 约 {Math.round((Number(form.modelCtx[m]) * (Number(form.ctxPercentText) || 0)) / 1000)}k token 时自动折叠
+                            </span>
+                          ) : (
+                            <span className="text-slate-600">未知则不自动压缩</span>
+                          )}
+                        </div>
+                      ))}
+                    <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
+                      「↓ 获取模型」会拉取该服务的模型列表并尽力探测各模型最大上下文（OpenAI /models 标准字段与
+                      llama.cpp 的 /props）。达到 窗口 × 百分比 时，系统自动把最近窗口以外的旧对话折叠成"前情提要"；数据库原始消息不受影响。
                     </p>
                   </div>
                   <div className="flex gap-2">

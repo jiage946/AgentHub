@@ -1,13 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { getAgentRaw, getConversationRaw, historyForContext, responderAgentsFor, type AgentRaw } from './store.ts'
+import { getAgentRaw, getConversationRaw, historyForContext, responderAgentsFor, resolveModelForAgent, type AgentRaw } from './store.ts'
+import { contextBudgetFor } from './memory.ts'
 import type { ChatContentPart, ChatMessage } from './llm.ts'
 import { jsonParse, USER_MEMBER } from './utils.ts'
 import { UPLOADS_DIR } from './config.ts'
 import type { Row } from './db.ts'
 
-// M1 简单预算：按字符数截断（估算），始终保留最近一条消息
-const CHAR_BUDGET = 60_000
+// M1 简单预算：按字符数截断（估算），始终保留最近一条消息。
+// 若已知模型上下文窗口，预算随窗口放大（contextBudgetFor）。
+const DEFAULT_CHAR_BUDGET = 60_000
 
 const IMG_MD_RE = /!\[[^\]]*\]\((\/uploads\/[^\s)]+)\)/g
 const IMG_MIME: Record<string, string> = {
@@ -76,7 +78,17 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
         members: responderAgentsFor(conversationId).map((a) => ({ name: a.name, tagline: a.tagline })),
       }
     : null
-  const rows = historyForContext(conversationId)
+  const rows0 = historyForContext(conversationId, 500)
+  // 发送预算随模型窗口放大（未知窗口→旧默认）
+  let charBudget = DEFAULT_CHAR_BUDGET
+  try {
+    const resolved = resolveModelForAgent(agent)
+    const b = contextBudgetFor(resolved.provider, resolved.model)
+    if (b.budget > charBudget) charBudget = b.budget
+  } catch {
+    /* 未配置模型时用默认 */
+  }
+  const rows = rows0
   // 滚动摘要：已折叠进"前情提要"的消息不再逐字携带
   const upto = Number((conv as any).summary_upto ?? 0)
   const oldSummary = (conv as any).summary == null ? '' : String((conv as any).summary)
@@ -120,7 +132,7 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
       }
     }
     total += content.length
-    if (total > CHAR_BUDGET) break // 最近的已保留，更旧的丢弃
+    if (total > charBudget) break // 最近的已保留，更旧的丢弃
   }
 
   const sys: ChatMessage[] = [{ role: 'system', content: composeSystemPrompt(agent, group) }]

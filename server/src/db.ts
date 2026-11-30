@@ -91,6 +91,8 @@ export function initDb() {
 function migrate() {
   const adds: string[] = [
     "ALTER TABLE providers ADD COLUMN ctx_threshold INTEGER NOT NULL DEFAULT 40000",
+    "ALTER TABLE providers ADD COLUMN ctx_percent INTEGER NOT NULL DEFAULT 90",
+    "ALTER TABLE providers ADD COLUMN model_ctx TEXT NOT NULL DEFAULT '{}'",
     'ALTER TABLE conversations ADD COLUMN summary TEXT',
     'ALTER TABLE conversations ADD COLUMN summary_upto INTEGER',
   ]

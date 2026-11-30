@@ -25,15 +25,27 @@ export interface ProviderRaw {
   baseUrl: string
   apiKey: string // 明文，仅服务端内部使用，绝不出 REST/WS
   models: string[]
-  ctxThreshold: number
+  ctxPercent: number
+  modelCtx: Record<string, number>
   createdAt: number
 }
 
-/** 归一化压缩阈值（字符）：0=关闭；默认 40000 */
-export function normCtxThreshold(v: unknown): number {
+/** 压缩阈值百分比：0（关闭）或 1~100，默认 90 */
+export function normCtxPercent(v: unknown): number {
   const n = Math.round(Number(v))
-  if (!Number.isFinite(n) || n < 0) return 40000
-  return Math.min(n, 5_000_000)
+  if (!Number.isFinite(n) || n < 0) return 90
+  return Math.min(Math.max(n, 0), 100)
+}
+
+function normModelCtx(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+      const n = Math.round(Number(val))
+      if (k && Number.isFinite(n) && n >= 64) out[k] = Math.min(n, 4_000_000)
+    }
+  }
+  return out
 }
 
 function rowToProviderRaw(r: Row): ProviderRaw {
@@ -43,7 +55,8 @@ function rowToProviderRaw(r: Row): ProviderRaw {
     baseUrl: String(r.base_url),
     apiKey: decryptSecret(String(r.api_key_enc ?? '')),
     models: jsonParse<string[]>(r.models, []),
-    ctxThreshold: Number(r.ctx_threshold ?? 40000),
+    ctxPercent: Number(r.ctx_percent ?? 90),
+    modelCtx: jsonParse<Record<string, number>>(r.model_ctx, {}),
     createdAt: Number(r.created_at),
   }
 }
@@ -55,7 +68,8 @@ export function providerToDto(p: ProviderRaw): ProviderDto {
     baseUrl: p.baseUrl,
     models: p.models,
     hasKey: p.apiKey.length > 0,
-    ctxThreshold: p.ctxThreshold,
+    ctxPercent: p.ctxPercent,
+    modelCtx: p.modelCtx,
     createdAt: p.createdAt,
   }
 }
@@ -84,14 +98,15 @@ export function createProvider(input: ProviderInput): ProviderDto {
   const models = normalizeModels(input?.models)
   const id = newId('prov-')
   db.prepare(
-    'INSERT INTO providers (id, name, base_url, api_key_enc, models, ctx_threshold, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO providers (id, name, base_url, api_key_enc, models, ctx_percent, model_ctx, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     id,
     name,
     baseUrl,
     encryptSecret(String(input?.apiKey ?? '')),
     JSON.stringify(models),
-    normCtxThreshold(input?.ctxThreshold),
+    normCtxPercent(input?.ctxPercent ?? 90),
+    JSON.stringify(normModelCtx(input?.modelCtx)),
     now(),
   )
   autoSetDefaultIfUnset() // 还没有任何默认模型时，新添加的提供商自动顶上
@@ -124,13 +139,17 @@ export function updateProvider(id: string, patch: Partial<ProviderInput>): Provi
   const models = patch.models !== undefined ? normalizeModels(patch.models) : p.models
   // apiKey：undefined=保持不变；''=清除；其他=替换
   const apiKey = patch.apiKey !== undefined ? String(patch.apiKey) : p.apiKey
-  const ctxThreshold = patch.ctxThreshold !== undefined ? normCtxThreshold(patch.ctxThreshold) : p.ctxThreshold
-  db.prepare('UPDATE providers SET name = ?, base_url = ?, api_key_enc = ?, models = ?, ctx_threshold = ? WHERE id = ?').run(
+  const ctxPercent = patch.ctxPercent !== undefined ? normCtxPercent(patch.ctxPercent) : p.ctxPercent
+  const modelCtx = patch.modelCtx !== undefined ? normModelCtx(patch.modelCtx) : p.modelCtx
+  db.prepare(
+    'UPDATE providers SET name = ?, base_url = ?, api_key_enc = ?, models = ?, ctx_percent = ?, model_ctx = ? WHERE id = ?',
+  ).run(
     name,
     baseUrl,
     encryptSecret(apiKey),
     JSON.stringify(models),
-    ctxThreshold,
+    ctxPercent,
+    JSON.stringify(modelCtx),
     id,
   )
   return providerToDto(getProviderRaw(id))

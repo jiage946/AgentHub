@@ -341,25 +341,34 @@ try {
       const texts = []
       const senderOf = new Map()
       let gotIdle = false
+      let ownMsgs = 0
       let busyErr = null
-      const timer = setTimeout(() => resolve({ texts, gotIdle, busyErr }), 20000)
+      const timer = setTimeout(() => resolve({ texts, gotIdle, busyErr, ownMsgs }), 25000)
       ws.on('open', () => {
-        ws.send(JSON.stringify({ type: 'chat.send', conversationId: gp.id, content: '[[selfall]] 第一条' }))
-        ws.send(JSON.stringify({ type: 'chat.send', conversationId: gp.id, content: '[[selfall]] 第二条' }))
+        ws.send(JSON.stringify({ type: 'chat.send', conversationId: gp.id, content: '排个队第一条' }))
+        ws.send(JSON.stringify({ type: 'chat.send', conversationId: gp.id, content: '你们在干嘛呢？' }))
       })
       ws.on('message', (raw) => {
         const ev = JSON.parse(String(raw))
+        if (ev.type === 'message.new' && ev.message.conversationId === gp.id && ev.message.senderType === 'user') ownMsgs += 1
         if (ev.type === 'message.started') senderOf.set(ev.messageId, ev.senderAgentId)
         if (ev.type === 'message.completed') texts.push(senderOf.get(ev.messageId) || '?')
         if (ev.type === 'error' && ev.code === 'BUSY') busyErr = ev
-        if (ev.type === 'chat.idle') { gotIdle = true; clearTimeout(timer); try { ws.close() } catch {} ; resolve({ texts, gotIdle, busyErr }) }
+        // 只有确认自己的两条都已入库后，idle 才算数（防其他会话遗留的 idle 抢先命中）
+        if (ev.type === 'chat.idle' && ownMsgs >= 2) {
+          gotIdle = true
+          clearTimeout(timer)
+          try { ws.close() } catch {}
+          resolve({ texts, gotIdle, busyErr, ownMsgs })
+        }
       })
       ws.on('error', (e) => { clearTimeout(timer); reject(e) })
     })
+    assert(queued.ownMsgs >= 2, '两条消息都已送达并入库（按序）')
     assert(!queued.busyErr, '生成中再发不返回 BUSY（已支持排队）')
     assert(queued.gotIdle, '队列消费完毕收到 idle')
     const nowUser = (await j(`/api/conversations/${gp.id}/messages`)).filter((m) => m.senderType === 'user').length
-    assert(nowUser - before === 2, '两条消息都按序入库')
+    assert(nowUser - before === 2, `两条消息都按序入库（before=${before} now=${nowUser}）`)
     assert(queued.texts.length >= 1, `排队消息得到处理（生成了 ${queued.texts.length} 条回复）`)
   }
   // 自由接话不停：成员每轮都愿说 → 无限继续，直到手动 chat.stop（maxRounds 字段已不再参与控制）
@@ -489,22 +498,29 @@ try {
     assert(!degraded.errorText && !degraded.errorEvent && degraded.text.length > 0, '模型不支持视觉时自动降级为纯文本，不报错')
   }
 
-  console.log('[22] v0.8.0：滚动上下文压缩（前情提要）')
+  console.log('[22] v0.8.x：滚动压缩（百分比阈值）+ 获取模型/上下文探测')
   {
-    // 把 mock 提供商阈值调小以便触发
-    await j(`/api/providers/${prov.id}`, { method: 'PATCH', body: JSON.stringify({ ctxThreshold: 100 }) })
+    const fm = await fetch(`${BASE}/api/providers/fetch-models`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ baseUrl: prov.baseUrl }),
+    }).then((r) => r.json())
+    assert(fm.models?.[0]?.id === 'mock-1' && fm.models[0].context === 128000, '获取模型端点返回列表与上下文探测')
+
+    // 窗口 256 token、100% 触发（下限 300 字符）：发 16 条长消息必然越线
+    await j(`/api/providers/${prov.id}`, { method: 'PATCH', body: JSON.stringify({ ctxPercent: 100, modelCtx: { 'mock-1': 256 } }) })
     const pDto = await j('/api/providers').then((all) => all.find((p) => p.id === prov.id))
-    assert(pDto.ctxThreshold === 100, '提供商接受压缩阈值配置')
+    assert(pDto.ctxPercent === 100 && pDto.modelCtx['mock-1'] === 256, '提供商接受百分比与模型窗口配置')
 
     const mem1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-记忆1', systemPrompt: '长对话测试' }) })
     cleanup.push(async () => j(`/api/agents/${mem1.id}`, { method: 'DELETE' }).catch(() => {}))
     const memConv = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm', agentId: mem1.id }) })
     cleanup.push(async () => j(`/api/conversations/${memConv.id}`, { method: 'DELETE' }).catch(() => {}))
 
+    const filler = '这是一段用于把上下文撑到阈值的重复文字。'.repeat(8)
     for (let i = 1; i <= 16; i++) {
-      await chatOnce(memConv.id, `第${i}条消息，用来把上下文撑过阈值`)
+      await chatOnce(memConv.id, `第${i}条：${filler}`)
     }
-    // 压缩是回合后异步的：轮询最多 10s
     let summary = null
     for (let t = 0; t < 20; t++) {
       const convs = await j('/api/conversations')
@@ -513,15 +529,14 @@ try {
       if (summary) break
       await new Promise((r3) => setTimeout(r3, 500))
     }
-    assert(summary && summary.length > 0, `超阈值后自动生成前情摘要（长度 ${summary ? summary.length : 0}）`)
+    assert(summary && summary.length > 0, `越线后自动生成前情摘要（长度 ${summary ? summary.length : 0}）`)
 
-    // 压缩后继续对话正常（上下文=摘要+最近窗口）
     const after = await chatOnce(memConv.id, '压缩后还记得我吗')
     assert(!after.errorText && after.text.length > 0, '压缩后对话正常')
     const c2 = (await j('/api/conversations')).find((x) => x.id === memConv.id)
     assert(typeof c2.summaryUpto === 'number' && c2.summaryUpto > 0, '摘要水位记录并可继续滚动')
 
-    await j(`/api/providers/${prov.id}`, { method: 'PATCH', body: JSON.stringify({ ctxThreshold: 40000 }) })
+    await j(`/api/providers/${prov.id}`, { method: 'PATCH', body: JSON.stringify({ ctxPercent: 90, modelCtx: {} }) })
   }
 
   console.log('\n全部通过 ✅  M1–M5 端到端 OK')

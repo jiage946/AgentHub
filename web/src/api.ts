@@ -49,6 +49,11 @@ export const api = {
     del: (id: string) => http<{ ok: boolean }>(`/api/providers/${id}`, { method: 'DELETE' }),
     test: (id: string, model?: string) =>
       http<TestResult>(`/api/providers/${id}/test`, { method: 'POST', body: JSON.stringify({ model }) }),
+    fetchModels: (input: { baseUrl: string; apiKey?: string; providerId?: string }) =>
+      http<{ models: { id: string; context: number }[]; serverCtx: number }>('/api/providers/fetch-models', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
   },
 
   agents: {

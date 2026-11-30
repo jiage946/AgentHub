@@ -7,8 +7,10 @@ export interface ProviderDto {
   baseUrl: string
   models: string[]
   hasKey: boolean
-  /** 自动压缩阈值（字符）。该提供商的上下文超过此长度时，把近期窗口以外的旧消息折叠进摘要；0=关闭 */
-  ctxThreshold?: number
+  /** 自动压缩触发阈值（百分比 1~100，0=关闭）。达到 模型上下文×百分比 时折叠旧消息 */
+  ctxPercent?: number
+  /** 各模型最大上下文（token），由"获取模型"探测或手动填写；未知则不压缩 */
+  modelCtx?: Record<string, number>
   createdAt: number
 }
 
@@ -116,7 +118,8 @@ export interface ProviderInput {
   baseUrl: string
   apiKey?: string
   models: string[]
-  ctxThreshold?: number
+  ctxPercent?: number
+  modelCtx?: Record<string, number>
 }
 
 export interface AgentInput {

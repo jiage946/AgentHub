@@ -15,6 +15,11 @@ const selfCounts = { once: 0, twice: 0 }
 
 export function startMock(port = 9394) {
   const server = http.createServer((req, res) => {
+    if (req.method === 'GET' && String(req.url).endsWith('/models')) {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ object: 'list', data: [{ id: 'mock-1', object: 'model', context_length: 128000 }] }))
+      return
+    }
     if (req.method === 'POST' && String(req.url).endsWith('/chat/completions')) {
       let body = ''
       req.on('data', (c) => (body += c))

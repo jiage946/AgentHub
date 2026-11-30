@@ -15,6 +15,23 @@ const MAX_SUMMARY_CHARS = 700
 
 const busy = new Set<string>()
 
+/**
+ * 该提供商+模型的上下文预算与折叠阈值。
+ * token≈字符按 1:1 粗算（中文实际更保守），用于本地单用户场景足够安全。
+ * 未知窗口时退回旧的 6 万字符预算、不压缩。
+ */
+export function contextBudgetFor(
+  provider: { ctxPercent?: number; modelCtx?: Record<string, number> },
+  _model: string,
+): { budget: number; threshold: number } {
+  const ctx = Number(provider?.modelCtx?.[_model] ?? 0)
+  const pct = Number(provider?.ctxPercent ?? 0)
+  if (!ctx) return { budget: 60_000, threshold: 0 }
+  const budget = Math.min(Math.floor(ctx * 0.8), 900_000)
+  const threshold = pct > 0 ? Math.max(300, Math.floor((ctx * pct) / 100)) : 0
+  return { budget, threshold }
+}
+
 export async function maybeCompress(conversationId: string): Promise<void> {
   if (busy.has(conversationId)) return
   let conv: Row
@@ -32,8 +49,8 @@ export async function maybeCompress(conversationId: string): Promise<void> {
   } catch {
     return
   }
-  const threshold = provider.ctxThreshold
-  if (!threshold || threshold <= 0) return
+  const { threshold } = contextBudgetFor(provider, model)
+  if (!threshold) return // 未配置窗口或已关闭自动压缩
 
   // 可压缩消息：正文、非失败、系统事件行也带上（改名/进群等事实）；调试行（判定/错误）不带
   const rows = (store.allMessagesForMemory(conversationId) as Row[]).filter((r) => {
