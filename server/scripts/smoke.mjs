@@ -272,6 +272,20 @@ try {
   assert(viaName.completions.length === 1 && viaName.completions[0].sender === autoA.id, '调度器返回名字也能正确路由')
   await new Promise((r3) => setTimeout(r3, 300))
 
+  // 调度器返回散文（非 JSON）→ 名字扫描兜底
+  const viaGarbage = await chatMulti(gAuto.id, '[[garbage]] 这个能路由吗', 1, 20000)
+  assert(viaGarbage.completions.length === 1 && viaGarbage.completions[0].sender === autoA.id, '调度器返回非JSON散文也能按名字兜底路由')
+  await new Promise((r3) => setTimeout(r3, 300))
+
+  // 调度器返回空 → 简单提示重试 → "无" → 明示无人接话且不卡住
+  const emptyRes = await chatMulti(gAuto.id, '[[empty]] 该无人接话', 0, 20000)
+  assert(emptyRes.gotIdle && emptyRes.completions.length === 0, '空输出重试后判定无人接话，且收到 idle（按钮不卡）')
+  {
+    const gmsgs3 = await j(`/api/conversations/${gAuto.id}/messages`)
+    assert(gmsgs3.some((m) => m.kind === 'system' && String(m.content).includes('无人接话')), '明示"无人接话"系统行')
+  }
+  await new Promise((r3) => setTimeout(r3, 300))
+
   console.log('[15] M4：接力 handoff')
   const hB = (await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-乙', tagline: '接力乙方', systemPrompt: '乙' }) }))
   cleanup.push(async () => j(`/api/agents/${hB.id}`, { method: 'DELETE' }).catch(() => {}))
