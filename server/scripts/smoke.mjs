@@ -321,6 +321,42 @@ try {
     assert(nowUser - before === 2, '两条消息都按序入库')
     assert(queued.texts.length >= 1, `排队消息得到处理（生成了 ${queued.texts.length} 条回复）`)
   }
+  // 无限轮次：maxRounds=0 持续接话，直到手动 chat.stop
+  {
+    const u1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-无限1', systemPrompt: '滔滔不绝' }) })
+    cleanup.push(async () => j(`/api/agents/${u1.id}`, { method: 'DELETE' }).catch(() => {}))
+    const gu = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke无限群', agentIds: [u1.id] }) })
+    cleanup.push(async () => j(`/api/conversations/${gu.id}`, { method: 'DELETE' }).catch(() => {}))
+    const patched = await j(`/api/conversations/${gu.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 0 }) })
+    assert(patched.group.maxRounds === 0, '群设置接受 maxRounds=0（无限）')
+    const unlim = await new Promise((resolve, reject) => {
+      const ws = new WebSocket(WS_URL)
+      let count = 0
+      let stopped = false
+      let idleAfterStop = false
+      const timer = setTimeout(() => resolve({ count, stopped, idleAfterStop }), 25000)
+      ws.on('open', () => ws.send(JSON.stringify({ type: 'chat.send', conversationId: gu.id, content: '[[selfall]] 一直聊下去' })))
+      ws.on('message', (raw) => {
+        const ev = JSON.parse(String(raw))
+        if (ev.type === 'message.completed') {
+          count += 1
+          if (count >= 3 && !stopped) {
+            stopped = true
+            ws.send(JSON.stringify({ type: 'chat.stop', conversationId: gu.id }))
+          }
+        }
+        if (ev.type === 'chat.idle' && stopped) {
+          idleAfterStop = true
+          clearTimeout(timer)
+          try { ws.close() } catch {}
+          resolve({ count, stopped, idleAfterStop })
+        }
+      })
+      ws.on('error', (e) => { clearTimeout(timer); reject(e) })
+    })
+    assert(unlim.count >= 3 && unlim.stopped, `无限轮次持续接话（≥3 轮后手动停止，实际 ${unlim.count}）`)
+    assert(unlim.idleAfterStop, '手动停止后收到 idle')
+  }
   await new Promise((r3) => setTimeout(r3, 300))
 
   console.log('[15] M4：接力 handoff')

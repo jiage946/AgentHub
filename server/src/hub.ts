@@ -187,7 +187,8 @@ export class Hub implements TurnEvents {
     ac: AbortController,
     skipFirst?: Set<string>,
   ) {
-    const rounds = Math.max(1, Math.min(maxRounds || 2, 5))
+    // maxRounds <= 0 表示无限连锁（用户可随时"停止"打断或切换模式）
+    const rounds = maxRounds <= 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(maxRounds, 5))
     for (let round = 0; round < rounds; round++) {
       if (ac.signal.aborted) break
       // 复读模式：中途切到 @提及即终止自动接话

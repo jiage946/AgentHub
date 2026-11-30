@@ -442,7 +442,10 @@ export function updateConversation(
       touched = true
     }
     if (maxRounds !== undefined) {
-      maxRounds = Math.min(Math.max(Math.round(Number(maxRounds) || 2), 1), 5)
+      let v = Math.round(Number(maxRounds))
+      if (!Number.isFinite(v)) v = 2
+      v = v <= 0 ? 0 : Math.min(v, 5) // 0 = 无限（手动可停），否则上限 5
+      maxRounds = v
       touched = true
     }
     if (touched) {

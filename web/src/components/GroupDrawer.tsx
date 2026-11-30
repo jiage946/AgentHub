@@ -116,18 +116,29 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
         </div>
 
         <div>
-          <div className="mb-1 text-slate-500">连锁轮次上限（1~5）</div>
-          <input
-            className={inputCls}
-            type="number"
-            min={1}
-            max={5}
-            defaultValue={settings.maxRounds}
-            onBlur={(e) => {
-              const v = Number(e.target.value)
-              if (Number.isFinite(v) && v !== settings.maxRounds) void updateGroup(conv.id, { maxRounds: v })
-            }}
-          />
+          <div className="mb-1 text-slate-500">连锁轮次上限</div>
+          <label className="flex cursor-pointer items-center gap-1.5 py-0.5 text-xs">
+            <input
+              type="checkbox"
+              checked={settings.maxRounds <= 0}
+              onChange={(e) => void updateGroup(conv.id, { maxRounds: e.target.checked ? 0 : 2 })}
+            />
+            无限（可一直聊，随时点"停止"或切 @提及终止）
+          </label>
+          {settings.maxRounds > 0 && (
+            <input
+              key={settings.maxRounds}
+              className={`${inputCls} mt-1.5`}
+              type="number"
+              min={1}
+              max={5}
+              defaultValue={settings.maxRounds}
+              onBlur={(e) => {
+                const v = Number(e.target.value)
+                if (Number.isFinite(v) && v !== settings.maxRounds) void updateGroup(conv.id, { maxRounds: v })
+              }}
+            />
+          )}
         </div>
 
         <p className="leading-relaxed text-[10px] text-slate-600">
