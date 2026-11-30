@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useStore } from '../store.ts'
-import { AGENT_TEMPLATES, AVATAR_CHOICES } from '../templates.ts'
 import type { AgentDto } from '../../../shared/protocol.ts'
+
+const AVATAR_CHOICES = ['🤖', '🕷️', '🌦️', '🐟', '🌐', '📝', '🔬', '📊', '🎨', '🍳', '💊', '📚', '🧑‍💻', '🕵️', '🎧', '🐱']
 
 const inputCls =
   'w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 outline-none placeholder:text-slate-600 focus:border-indigo-500/50'
@@ -65,20 +66,7 @@ export default function AgentsPage() {
 
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
 
-  const openNew = (templateId?: string) => {
-    const t = templateId ? AGENT_TEMPLATES.find((x) => x.id === templateId) : undefined
-    if (!t) {
-      setDraft({ ...emptyDraft })
-      return
-    }
-    setDraft({
-      ...emptyDraft,
-      name: t.preset.name ?? '',
-      avatar: t.preset.avatar ?? '🤖',
-      tagline: t.preset.tagline ?? '',
-      systemPrompt: t.preset.systemPrompt ?? '',
-    })
-  }
+  const openNew = () => setDraft({ ...emptyDraft })
   const openEdit = (a: AgentDto) => setDraft(draftOf(a))
 
   const save = async () => {
@@ -143,24 +131,6 @@ export default function AgentsPage() {
 
       <div className="flex-1 overflow-y-auto p-6">
         <div className="mx-auto max-w-3xl">
-          {/* 模板 */}
-          <div className="mb-6">
-            <h2 className="mb-2 text-xs text-slate-500">从模板快速创建（内容可任意修改）</h2>
-            <div className="flex flex-wrap gap-2">
-              {AGENT_TEMPLATES.map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => openNew(t.id)}
-                  title={t.hint}
-                  className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-left transition-colors hover:border-indigo-500/40 hover:bg-indigo-500/10"
-                >
-                  <span className="mr-1.5">{t.avatar}</span>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* 列表 */}
           <div className="grid grid-cols-2 gap-3">
             {agents.map((a) => (
