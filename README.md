@@ -1,0 +1,59 @@
+# Agent Hub
+
+本机运行的多智能体聊天网页：与**父智能体**对话、创建带独立系统设定的**子智能体**（默认继承父模型，也可换）、把他们**拉进群聊**协作。
+
+设计文档见 [docs/design.md](docs/design.md)。
+
+## 快速开始
+
+要求：Node.js ≥ 22.5（使用内置 `node:sqlite`，无任何原生编译依赖）。
+
+```bash
+npm install
+
+# 方式一（推荐，日常使用）：单端口
+npm run build        # 构建前端
+npm run start        # http://127.0.0.1:8787 —— 页面 + API + WS 同一个地址
+
+# 方式二（开发前端时用）：热更新
+npm run dev:server   # 后端 :8787
+npm run dev:web      # 前端 http://localhost:5175（自动代理 API/WS）
+```
+
+## 第一次使用
+
+1. 打开页面 → 点 **设置**
+2. **添加提供商**（任何 OpenAI 兼容服务），例如：
+   - DeepSeek：Base URL `https://api.deepseek.com/v1`，Key 到 platform.deepseek.com 申请，模型 `deepseek-chat`
+   - 本地 Ollama：Base URL `http://127.0.0.1:11434/v1`，Key 随意填，模型如 `qwen2.5:14b`
+3. 点该提供商的 **测试**，通过后在 **全局默认模型** 里选中它并保存
+4. 回到聊天，开聊 🎉
+
+API Key 只存在服务端本机（`server/data/`，AES-256-GCM 加密），前端永不接触明文。
+
+## 项目结构
+
+```
+agent-hub/
+├─ shared/        前后端共享的协议与 DTO 类型
+├─ server/        Fastify + node:sqlite + OpenAI 兼容客户端 + WS 网关
+│  └─ scripts/    mock-llm（假模型）与 smoke（端到端冒烟测试）
+├─ web/           React 19 + Vite + Tailwind 4
+└─ docs/          design.md 设计文档 · impl-notes.md 实现说明
+```
+
+## 验证
+
+```bash
+npm run typecheck            # 两端类型检查
+npm run dev:server &         # 起后端
+npm run smoke -w server      # 端到端冒烟测试（自带假模型，不耗 API）
+```
+
+## 里程碑进度
+
+- [x] **M1** 骨架 + 提供商管理 + 父智能体流式聊天
+- [ ] **M2** 子智能体管理 + 单聊
+- [ ] **M3** 群聊（@提及模式）
+- [ ] **M4** 群自动模式 + 任务工具（网页/天气）
+- [ ] **M5** 对话式建智能体、用量统计、打磨

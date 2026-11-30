@@ -1,0 +1,30 @@
+import { useEffect } from 'react'
+import { useStore } from './store.ts'
+import Sidebar from './components/Sidebar.tsx'
+import ChatView from './components/ChatView.tsx'
+import SettingsPage from './components/SettingsPage.tsx'
+
+export default function App() {
+  const view = useStore((s) => s.view)
+  const toast = useStore((s) => s.toast)
+
+  useEffect(() => {
+    void useStore.getState().init()
+  }, [])
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-[#0a0d12] text-sm text-slate-200">
+      <Sidebar />
+      <main className="relative flex min-w-0 flex-1 flex-col">{view === 'settings' ? <SettingsPage /> : <ChatView />}</main>
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-lg px-4 py-3 text-white shadow-xl ${
+            toast.kind === 'error' ? 'bg-red-600/95' : 'bg-slate-700/95'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+    </div>
+  )
+}

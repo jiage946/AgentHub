@@ -1,0 +1,101 @@
+// 前后端共享的消息协议（仅类型，编译期擦除，无运行时依赖）
+
+// ---------- 基础 DTO ----------
+export interface ProviderDto {
+  id: string
+  name: string
+  baseUrl: string
+  models: string[]
+  hasKey: boolean
+  createdAt: number
+}
+
+export interface SettingsDto {
+  defaultProviderId: string | null
+  defaultModelId: string | null
+}
+
+export interface AgentDto {
+  id: string
+  name: string
+  avatar: string
+  tagline: string
+  systemPrompt: string
+  modelMode: 'inherit' | 'custom'
+  providerId: string | null
+  modelId: string | null
+  tools: string[]
+  isParent: boolean
+  archived: boolean
+  createdAt: number
+}
+
+export interface MemberDto {
+  agentId: string // USER_MEMBER 哨兵表示用户本人
+  name: string
+  avatar: string
+}
+
+export interface ConversationDto {
+  id: string
+  kind: 'dm' | 'group'
+  title: string | null
+  members: MemberDto[]
+  createdAt: number
+  lastMessageAt: number | null
+  lastMessagePreview: string | null
+}
+
+export interface MessageMeta {
+  model?: string
+  provider?: string
+  usage?: { promptTokens?: number; completionTokens?: number }
+  error?: string
+  stopped?: boolean
+  [k: string]: unknown
+}
+
+export interface MessageDto {
+  id: string
+  conversationId: string
+  kind: 'text' | 'task' | 'system'
+  senderType: 'user' | 'agent' | 'system'
+  senderAgentId: string | null
+  content: string
+  meta: MessageMeta | null
+  createdAt: number
+  // 渲染辅助（服务端 join 出来）
+  agentName?: string | null
+  agentAvatar?: string | null
+}
+
+// ---------- WS 协议 ----------
+export type WsClientEvent =
+  | { type: 'chat.send'; conversationId: string; content: string }
+  | { type: 'chat.stop'; conversationId: string }
+
+export type WsServerEvent =
+  | { type: 'message.new'; message: MessageDto } // 已落库的完整消息（用户/系统）
+  | { type: 'message.started'; messageId: string; conversationId: string; senderAgentId: string; senderName: string; senderAvatar: string }
+  | { type: 'message.delta'; messageId: string; text: string }
+  | { type: 'message.completed'; messageId: string; content: string; meta: MessageMeta }
+  | { type: 'message.error'; messageId: string; error: string }
+  | { type: 'chat.stopped'; conversationId: string }
+  | { type: 'error'; code: string; message: string }
+
+export const USER_MEMBER = '__user__'
+
+// ---------- REST 辅助 ----------
+export interface ProviderInput {
+  name: string
+  baseUrl: string
+  apiKey?: string
+  models: string[]
+}
+
+export interface TestResult {
+  ok: boolean
+  latencyMs?: number
+  reply?: string
+  error?: string
+}

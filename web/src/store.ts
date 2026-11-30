@@ -1,0 +1,238 @@
+import { create } from 'zustand'
+import { api } from './api.ts'
+import { wsClient } from './ws.ts'
+import type {
+  AgentDto,
+  ConversationDto,
+  MessageDto,
+  ProviderDto,
+  SettingsDto,
+  WsServerEvent,
+} from '../../shared/protocol.ts'
+
+export interface UiMsg extends MessageDto {
+  streaming?: boolean
+  errorText?: string
+}
+
+interface Toast {
+  id: number
+  text: string
+  kind: 'error' | 'info'
+}
+
+interface State {
+  view: 'chat' | 'settings'
+  conversations: ConversationDto[]
+  activeId: string | null
+  messages: Record<string, UiMsg[]>
+  generating: boolean
+  connected: boolean
+  providers: ProviderDto[]
+  settings: SettingsDto
+  agents: AgentDto[]
+  toast: Toast | null
+
+  setView: (v: 'chat' | 'settings') => void
+  init: () => Promise<void>
+  refreshStatic: () => Promise<void>
+  openConv: (id: string) => Promise<void>
+  newDm: (agentId?: string | null) => Promise<void>
+  deleteConv: (id: string) => Promise<void>
+  send: (content: string) => void
+  stop: () => void
+  showToast: (text: string, kind?: Toast['kind']) => void
+  handleEvent: (ev: WsServerEvent) => void
+}
+
+const ACTIVE_KEY = 'ah.activeId'
+
+type Msgs = Record<string, UiMsg[]>
+
+function locateConv(messages: Msgs, messageId: string): string | null {
+  for (const cid of Object.keys(messages)) {
+    if (messages[cid]?.some((m) => m.id === messageId)) return cid
+  }
+  return null
+}
+
+function patchMessage(set: (fn: (st: State) => Partial<State>) => void, convId: string, messageId: string, fn: (m: UiMsg) => UiMsg) {
+  set((st) => {
+    const list = st.messages[convId]
+    if (!list) return {}
+    return { messages: { ...st.messages, [convId]: list.map((m) => (m.id === messageId ? fn(m) : m)) } }
+  })
+}
+
+export const useStore = create<State>((set, get) => ({
+  view: 'chat',
+  conversations: [],
+  activeId: localStorage.getItem(ACTIVE_KEY),
+  messages: {},
+  generating: false,
+  connected: false,
+  providers: [],
+  settings: { defaultProviderId: null, defaultModelId: null },
+  agents: [],
+  toast: null,
+
+  setView: (view) => set({ view }),
+
+  init: async () => {
+    wsClient.onEvent = (ev) => get().handleEvent(ev)
+    wsClient.onStatus = (connected) => set({ connected })
+    wsClient.connect()
+    await get().refreshStatic()
+    const { conversations } = get()
+    const saved = localStorage.getItem(ACTIVE_KEY)
+    const target = conversations.find((c) => c.id === saved) ? saved : conversations[0]?.id ?? null
+    if (target) await get().openConv(target)
+  },
+
+  refreshStatic: async () => {
+    try {
+      const [conversations, providers, settings, agents] = await Promise.all([
+        api.conversations.list(),
+        api.providers.list(),
+        api.settings.get(),
+        api.agents.list(),
+      ])
+      set({ conversations, providers, settings, agents })
+    } catch (e: any) {
+      get().showToast(e?.message ?? '加载失败，请确认后端已启动', 'error')
+    }
+  },
+
+  openConv: async (id) => {
+    set({ activeId: id })
+    localStorage.setItem(ACTIVE_KEY, id)
+    try {
+      const msgs = await api.conversations.messages(id)
+      set((st) => ({ messages: { ...st.messages, [id]: msgs } }))
+    } catch (e: any) {
+      get().showToast(e?.message ?? '消息加载失败', 'error')
+    }
+  },
+
+  newDm: async (agentId) => {
+    try {
+      const conv = await api.conversations.createDm(agentId ?? null)
+      set((st) => ({ conversations: [...st.conversations, conv] }))
+      await get().openConv(conv.id)
+      set({ view: 'chat' })
+    } catch (e: any) {
+      get().showToast(e?.message ?? '新建对话失败', 'error')
+    }
+  },
+
+  deleteConv: async (id) => {
+    try {
+      await api.conversations.del(id)
+      const conversations = get().conversations.filter((c) => c.id !== id)
+      set({ conversations })
+      if (get().activeId === id) {
+        const next = conversations[0]?.id ?? null
+        if (next) {
+          await get().openConv(next)
+        } else {
+          set({ activeId: null })
+          localStorage.removeItem(ACTIVE_KEY)
+        }
+      }
+    } catch (e: any) {
+      get().showToast(e?.message ?? '删除失败', 'error')
+    }
+  },
+
+  send: (content) => {
+    const { activeId } = get()
+    if (!activeId || !content.trim()) return
+    set({ generating: true })
+    wsClient.send({ type: 'chat.send', conversationId: activeId, content })
+  },
+
+  stop: () => {
+    const { activeId } = get()
+    if (!activeId) return
+    wsClient.send({ type: 'chat.stop', conversationId: activeId })
+  },
+
+  showToast: (text, kind = 'info') => {
+    const id = Date.now()
+    set({ toast: { id, text, kind } })
+    window.setTimeout(() => {
+      if (get().toast?.id === id) set({ toast: null })
+    }, 5000)
+  },
+
+  handleEvent: (ev) => {
+    switch (ev.type) {
+      case 'message.new': {
+        const m = ev.message as UiMsg
+        set((st) => {
+          const list = st.messages[m.conversationId]
+          if (!list || list.some((x) => x.id === m.id)) return {}
+          return { messages: { ...st.messages, [m.conversationId]: [...list, m] } }
+        })
+        break
+      }
+      case 'message.started': {
+        set((st) => {
+          const list = st.messages[ev.conversationId]
+          const placeholder: UiMsg = {
+            id: ev.messageId,
+            conversationId: ev.conversationId,
+            kind: 'text',
+            senderType: 'agent',
+            senderAgentId: ev.senderAgentId,
+            content: '',
+            meta: null,
+            createdAt: Date.now(),
+            agentName: ev.senderName,
+            agentAvatar: ev.senderAvatar,
+            streaming: true,
+          }
+          const base = list ?? []
+          if (base.some((x) => x.id === ev.messageId)) return { generating: true }
+          return {
+            generating: true,
+            messages: { ...st.messages, [ev.conversationId]: [...base, placeholder] },
+          }
+        })
+        break
+      }
+      case 'message.delta': {
+        const convId = locateConv(get().messages, ev.messageId)
+        if (convId) patchMessage(set, convId, ev.messageId, (m) => ({ ...m, content: m.content + ev.text }))
+        break
+      }
+      case 'message.completed': {
+        const convId = locateConv(get().messages, ev.messageId)
+        if (convId)
+          patchMessage(set, convId, ev.messageId, (m) => ({ ...m, content: ev.content, meta: ev.meta, streaming: false }))
+        set({ generating: false })
+        break
+      }
+      case 'message.error': {
+        const convId = locateConv(get().messages, ev.messageId)
+        if (convId)
+          patchMessage(set, convId, ev.messageId, (m) => ({ ...m, streaming: false, errorText: ev.error }))
+        set({ generating: false })
+        break
+      }
+      case 'chat.stopped': {
+        set({ generating: false })
+        break
+      }
+      case 'error': {
+        set({ generating: false })
+        if (ev.code === 'MODEL_NOT_CONFIGURED') {
+          get().showToast('尚未配置模型：请到「设置」添加提供商并选择默认模型', 'error')
+        } else {
+          get().showToast(ev.message, 'error')
+        }
+        break
+      }
+    }
+  },
+}))

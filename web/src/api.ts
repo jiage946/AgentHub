@@ -1,0 +1,57 @@
+import type { AgentDto, ConversationDto, MessageDto, ProviderDto, ProviderInput, SettingsDto, TestResult } from '../../shared/protocol.ts'
+
+export class ApiError extends Error {
+  code?: string
+}
+
+async function http<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    headers: { 'content-type': 'application/json' },
+    ...init,
+  })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    const e = new ApiError(data?.error?.message ?? `请求失败（HTTP ${res.status}）`)
+    e.code = data?.error?.code
+    throw e
+  }
+  return data as T
+}
+
+export const api = {
+  health: () => http<{ ok: boolean; version: string }>('/api/health'),
+
+  settings: {
+    get: () => http<SettingsDto>('/api/settings'),
+    set: (patch: Partial<SettingsDto>) =>
+      http<SettingsDto>('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }),
+  },
+
+  providers: {
+    list: () => http<ProviderDto[]>('/api/providers'),
+    create: (input: ProviderInput) =>
+      http<ProviderDto>('/api/providers', { method: 'POST', body: JSON.stringify(input) }),
+    update: (id: string, patch: Partial<ProviderInput>) =>
+      http<ProviderDto>(`/api/providers/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    del: (id: string) => http<{ ok: boolean }>(`/api/providers/${id}`, { method: 'DELETE' }),
+    test: (id: string, model?: string) =>
+      http<TestResult>(`/api/providers/${id}/test`, { method: 'POST', body: JSON.stringify({ model }) }),
+  },
+
+  agents: {
+    list: () => http<AgentDto[]>('/api/agents'),
+  },
+
+  conversations: {
+    list: () => http<ConversationDto[]>('/api/conversations'),
+    createDm: (agentId?: string | null) =>
+      http<ConversationDto>('/api/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'dm', agentId: agentId ?? null }),
+      }),
+    messages: (id: string) => http<MessageDto[]>(`/api/conversations/${id}/messages`),
+    del: (id: string) => http<{ ok: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
+    rename: (id: string, title: string) =>
+      http<ConversationDto>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+  },
+}

@@ -1,0 +1,73 @@
+import { useEffect, useRef } from 'react'
+import { useStore } from '../store.ts'
+import { USER_MEMBER } from '../../../shared/protocol.ts'
+import MessageItem from './MessageItem.tsx'
+import Composer from './Composer.tsx'
+
+export default function ChatView() {
+  const conversations = useStore((s) => s.conversations)
+  const activeId = useStore((s) => s.activeId)
+  const messages = useStore((s) => (s.activeId ? (s.messages[s.activeId] ?? []) : []))
+  const providers = useStore((s) => s.providers)
+  const settings = useStore((s) => s.settings)
+  const setView = useStore((s) => s.setView)
+
+  const conv = conversations.find((c) => c.id === activeId)
+  const scroller = useRef<HTMLDivElement>(null)
+  const stickToBottom = useRef(true)
+
+  useEffect(() => {
+    if (stickToBottom.current && scroller.current) {
+      scroller.current.scrollTop = scroller.current.scrollHeight
+    }
+  }, [messages, activeId])
+
+  const onScroll = () => {
+    const el = scroller.current
+    if (!el) return
+    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160
+  }
+
+  const notConfigured = providers.length === 0 || !settings.defaultProviderId || !settings.defaultModelId
+
+  return (
+    <>
+      <header className="flex items-baseline gap-3 border-b border-white/5 bg-[#0d1117] px-5 py-3">
+        <div className="font-semibold">{conv?.title ?? 'Agent Hub'}</div>
+        <div className="truncate text-xs text-slate-500">
+          {conv?.members.map((m) => (m.agentId === USER_MEMBER ? '我' : m.name)).join('、')}
+        </div>
+      </header>
+
+      {notConfigured && (
+        <div className="flex items-center gap-3 border-b border-amber-500/20 bg-amber-500/10 px-5 py-2.5 text-amber-300">
+          <span>还没有配置模型：先添加一个 OpenAI 兼容的提供商（DeepSeek / OpenAI / Ollama 等）并设为默认。</span>
+          <button
+            onClick={() => setView('settings')}
+            className="ml-auto shrink-0 rounded-md bg-amber-500/20 px-3 py-1 hover:bg-amber-500/30"
+          >
+            去设置
+          </button>
+        </div>
+      )}
+
+      <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 py-5">
+        {messages.length === 0 ? (
+          <div className="mx-auto mt-24 max-w-md select-none text-center text-slate-500">
+            <div className="text-4xl">👋</div>
+            <div className="mt-3 text-base text-slate-400">开始对话吧</div>
+            <div className="mt-1 text-xs">配置好模型后即可与智能体流式对话。</div>
+          </div>
+        ) : (
+          <div className="mx-auto flex max-w-3xl flex-col gap-4">
+            {messages.map((m) => (
+              <MessageItem key={m.id} m={m} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Composer />
+    </>
+  )
+}

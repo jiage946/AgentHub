@@ -1,0 +1,303 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api.ts'
+import { useStore } from '../store.ts'
+import type { ProviderDto, TestResult } from '../../../shared/protocol.ts'
+
+const inputCls =
+  'w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 outline-none placeholder:text-slate-600 focus:border-indigo-500/50'
+const labelCls = 'mb-1 block text-xs text-slate-400'
+const cardCls = 'rounded-xl border border-white/10 bg-white/[0.03] p-5'
+const btnPrimary = 'rounded-lg bg-indigo-600 px-3.5 py-1.5 text-white hover:bg-indigo-500 disabled:opacity-40'
+const btnGhost = 'rounded-lg border border-white/10 px-3 py-1.5 text-slate-300 hover:bg-white/5'
+
+interface FormState {
+  name: string
+  baseUrl: string
+  apiKey: string
+  modelsText: string
+}
+
+const emptyForm: FormState = { name: '', baseUrl: '', apiKey: '', modelsText: '' }
+
+export default function SettingsPage() {
+  const providers = useStore((s) => s.providers)
+  const settings = useStore((s) => s.settings)
+  const refresh = useStore((s) => s.refreshStatic)
+  const showToast = useStore((s) => s.showToast)
+  const setView = useStore((s) => s.setView)
+
+  const [editing, setEditing] = useState<ProviderDto | 'new' | null>(null)
+  const [form, setForm] = useState<FormState>(emptyForm)
+  const [saving, setSaving] = useState(false)
+  const [testResults, setTestResults] = useState<Record<string, TestResult | 'loading'>>({})
+  const [defaultDraft, setDefaultDraft] = useState({ providerId: '', model: '' })
+
+  useEffect(() => {
+    setDefaultDraft({ providerId: settings.defaultProviderId ?? '', model: settings.defaultModelId ?? '' })
+  }, [settings])
+
+  const startNew = () => {
+    setForm(emptyForm)
+    setEditing('new')
+  }
+  const startEdit = (p: ProviderDto) => {
+    setForm({ name: p.name, baseUrl: p.baseUrl, apiKey: '', modelsText: p.models.join('\n') })
+    setEditing(p)
+  }
+
+  const saveProvider = async () => {
+    setSaving(true)
+    try {
+      const payload = {
+        name: form.name.trim(),
+        baseUrl: form.baseUrl.trim(),
+        models: form.modelsText
+          .split(/[,\n]+/)
+          .map((m) => m.trim())
+          .filter(Boolean),
+        ...(form.apiKey ? { apiKey: form.apiKey } : {}),
+      }
+      if (editing === 'new') await api.providers.create(payload)
+      else if (editing) await api.providers.update(editing.id, payload)
+      await refresh()
+      setEditing(null)
+      showToast('已保存', 'info')
+    } catch (e: any) {
+      showToast(e?.message ?? '保存失败', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const removeProvider = async (p: ProviderDto) => {
+    if (!window.confirm(`删除提供商「${p.name}」？引用它的配置将失效。`)) return
+    try {
+      await api.providers.del(p.id)
+      await refresh()
+    } catch (e: any) {
+      showToast(e?.message ?? '删除失败', 'error')
+    }
+  }
+
+  const testProvider = async (p: ProviderDto) => {
+    setTestResults((r) => ({ ...r, [p.id]: 'loading' }))
+    try {
+      const result = await api.providers.test(p.id)
+      setTestResults((r) => ({ ...r, [p.id]: result }))
+    } catch (e: any) {
+      setTestResults((r) => ({ ...r, [p.id]: { ok: false, error: e?.message ?? '测试失败' } }))
+    }
+  }
+
+  const saveDefault = async () => {
+    try {
+      await api.settings.set({
+        defaultProviderId: defaultDraft.providerId || null,
+        defaultModelId: defaultDraft.model || null,
+      })
+      await refresh()
+      showToast('默认模型已设置', 'info')
+    } catch (e: any) {
+      showToast(e?.message ?? '设置失败', 'error')
+    }
+  }
+
+  const draftProvider = providers.find((p) => p.id === defaultDraft.providerId)
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex items-center gap-3 border-b border-white/5 bg-[#0d1117] px-5 py-3">
+        <div className="font-semibold">设置</div>
+        <button onClick={() => setView('chat')} className={`${btnGhost} ml-auto text-xs`}>
+          ← 返回聊天
+        </button>
+      </header>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+          {/* 全局默认模型 */}
+          <section className={cardCls}>
+            <h2 className="mb-1 font-semibold">全局默认模型</h2>
+            <p className="mb-4 text-xs text-slate-500">
+              父智能体与所有「继承模型」的子智能体都使用这里的配置。
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>提供商</label>
+                <select
+                  className={inputCls}
+                  value={defaultDraft.providerId}
+                  onChange={(e) => setDefaultDraft({ providerId: e.target.value, model: '' })}
+                >
+                  <option value="">（未设置）</option>
+                  {providers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>模型</label>
+                {draftProvider && draftProvider.models.length === 0 ? (
+                  <input
+                    className={inputCls}
+                    placeholder="手动输入模型名"
+                    value={defaultDraft.model}
+                    onChange={(e) => setDefaultDraft((d) => ({ ...d, model: e.target.value }))}
+                  />
+                ) : (
+                  <select
+                    className={inputCls}
+                    value={defaultDraft.model}
+                    onChange={(e) => setDefaultDraft((d) => ({ ...d, model: e.target.value }))}
+                  >
+                    <option value="">（选择模型）</option>
+                    {(draftProvider?.models ?? []).map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <button
+                onClick={() => void saveDefault()}
+                disabled={!defaultDraft.providerId || !defaultDraft.model}
+                className={btnPrimary}
+              >
+                保存默认模型
+              </button>
+              {settings.defaultModelId && (
+                <span className="text-xs text-slate-500">
+                  当前：{providers.find((p) => p.id === settings.defaultProviderId)?.name ?? '?'} /{' '}
+                  {settings.defaultModelId}
+                </span>
+              )}
+            </div>
+          </section>
+
+          {/* 提供商 */}
+          <section className={cardCls}>
+            <div className="mb-1 flex items-center">
+              <h2 className="font-semibold">提供商</h2>
+              {editing === null && (
+                <button onClick={startNew} className={`${btnPrimary} ml-auto text-xs`}>
+                  ＋ 添加提供商
+                </button>
+              )}
+            </div>
+            <p className="mb-4 text-xs text-slate-500">
+              任何 OpenAI 兼容服务：DeepSeek（https://api.deepseek.com/v1）、OpenAI、Moonshot、SiliconFlow、Ollama（
+              http://127.0.0.1:11434/v1）等。API Key 仅存本机（加密）。
+            </p>
+
+            {providers.length === 0 && editing === null && (
+              <div className="rounded-lg border border-dashed border-white/10 p-6 text-center text-xs text-slate-500">
+                还没有提供商，点右上角添加一个。
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2">
+              {providers.map((p) => {
+                const tr = testResults[p.id]
+                return (
+                  <div key={p.id} className="rounded-lg border border-white/5 bg-black/20 p-3">
+                    <div className="flex items-center gap-3">
+                      <span className="font-medium">{p.name}</span>
+                      <span className="truncate text-xs text-slate-500">{p.baseUrl}</span>
+                      <span className="text-[10px] text-slate-500">
+                        {p.models.length} 个模型{p.hasKey ? '' : ' · 未填 Key'}
+                      </span>
+                      <div className="ml-auto flex shrink-0 gap-2">
+                        <button onClick={() => void testProvider(p)} className={`${btnGhost} text-xs`} disabled={tr === 'loading'}>
+                          {tr === 'loading' ? '测试中…' : '测试'}
+                        </button>
+                        <button onClick={() => startEdit(p)} className={`${btnGhost} text-xs`}>
+                          编辑
+                        </button>
+                        <button onClick={() => void removeProvider(p)} className={`${btnGhost} text-xs text-red-400`}>
+                          删除
+                        </button>
+                      </div>
+                    </div>
+                    {tr && tr !== 'loading' && (
+                      <div className={`mt-2 text-xs ${tr.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {tr.ok ? `✓ 连通（${tr.latencyMs}ms）回复：${tr.reply}` : `✗ ${tr.error}`}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            {editing !== null && (
+              <div className="mt-4 rounded-lg border border-indigo-500/30 bg-indigo-500/5 p-4">
+                <h3 className="mb-3 text-sm font-semibold">{editing === 'new' ? '添加提供商' : `编辑「${editing.name}」`}</h3>
+                <div className="flex flex-col gap-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>名称</label>
+                      <input
+                        className={inputCls}
+                        placeholder="例如 DeepSeek"
+                        value={form.name}
+                        onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>API Key</label>
+                      <input
+                        className={inputCls}
+                        type="password"
+                        placeholder={editing === 'new' ? 'sk-…' : '留空保持不变'}
+                        value={form.apiKey}
+                        onChange={(e) => setForm((f) => ({ ...f, apiKey: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Base URL</label>
+                    <input
+                      className={inputCls}
+                      placeholder="https://api.deepseek.com/v1"
+                      value={form.baseUrl}
+                      onChange={(e) => setForm((f) => ({ ...f, baseUrl: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>模型列表（每行一个）</label>
+                    <textarea
+                      className={`${inputCls} min-h-20 font-mono text-xs`}
+                      placeholder={'deepseek-chat\ndeepseek-reasoner'}
+                      value={form.modelsText}
+                      onChange={(e) => setForm((f) => ({ ...f, modelsText: e.target.value }))}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => void saveProvider()}
+                      disabled={saving || !form.name.trim() || !form.baseUrl.trim()}
+                      className={btnPrimary}
+                    >
+                      {saving ? '保存中…' : '保存'}
+                    </button>
+                    <button onClick={() => setEditing(null)} className={btnGhost}>
+                      取消
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <p className="pb-8 text-center text-[10px] text-slate-600">
+            Agent Hub · M1 —— 子智能体（M2）与群聊（M3+）在路上
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
