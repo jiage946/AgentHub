@@ -199,6 +199,7 @@ export class Hub implements TurnEvents {
    * - 兜底：用户明显在找人而首轮无人自发回应时，最久没说话的成员接一句
    */
   private async selfTalkLoop(conversationId: string, ac: AbortController, skipFirst?: Set<string>, userContent = '') {
+    const toolFired = new Set<string>() // 本链中已被成员 @ 出场的工具（每个至多一次，防循环）
     for (let round = 0; !ac.signal.aborted; round++) {
       // 复读模式：中途切到 @提及即终止
       if (store.getGroupSettings(conversationId).mode !== 'auto') break
@@ -255,7 +256,19 @@ export class Hub implements TurnEvents {
       if (round === 0 && judged.length > 0) this.emitJudgments(conversationId, judged, fallbackName)
 
       const allowHandoff = store.getGroupSettings(conversationId).allowHandoff
-      await this.runChain(conversationId, decided, ac, allowHandoff)
+      const spoken = await this.runChain(conversationId, decided, ac, allowHandoff)
+      // 成员发言里 @ 了工具（如"@天气通 报下天气"）→ 该工具点名回应；输出继续可再引出别的工具
+      if (spoken.length > 0 && !ac.signal.aborted) {
+        const tools = store
+          .responderAgentsFor(conversationId)
+          .filter((t) => t.kind === 'tool' && !toolFired.has(t.id) && !(round === 0 && skipFirst?.has(t.id)))
+        for (const t of tools) {
+          if (ac.signal.aborted) break
+          if (!spoken.some((s) => s.includes('@' + t.name))) continue
+          toolFired.add(t.id)
+          spoken.push(...(await this.runChain(conversationId, [t], ac, false)))
+        }
+      }
     }
   }
 
@@ -295,8 +308,10 @@ export class Hub implements TurnEvents {
 
   /**
    * 依次运行一组智能体；支持 handoff 接力（上限 MAX_HANDOFF_HOPS，防环）。
+   * 返回本轮实际产出的消息文本（用于检测对工具成员的 @ 指派）。
    */
-  private async runChain(conversationId: string, initial: AgentRaw[], ac: AbortController, handoffAllowed: boolean) {
+  private async runChain(conversationId: string, initial: AgentRaw[], ac: AbortController, handoffAllowed: boolean): Promise<string[]> {
+    const spoken: string[] = []
     const visited = new Set<string>()
     const queue: { agent: AgentRaw; note: string | null }[] = initial.map((agent) => ({ agent, note: null }))
     let hops = 0
@@ -323,6 +338,7 @@ export class Hub implements TurnEvents {
         handoffMembers: otherNames,
         admin: agent.isParent,
       })
+      if (res && res.content) spoken.push(String(res.content))
 
       if (res.handoff?.to && handoffAllowed && hops < MAX_HANDOFF_HOPS && !ac.signal.aborted) {
         const target = store
@@ -342,6 +358,7 @@ export class Hub implements TurnEvents {
         }
       }
     }
+    return spoken
   }
 }
 

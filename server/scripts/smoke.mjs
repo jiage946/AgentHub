@@ -557,6 +557,19 @@ try {
     // 被 @ 时必须回应（自动模式下显式 @ 优先）
     const mentioned = await chatMulti(gTool.id, `@算盘 [[selfall]] 3+4等于几`, 1, 20000)
     assert(mentioned.completions.length === 1 && mentioned.completions[0].sender === suanpan.id, '工具被 @ 时正常回应')
+
+    // 成员在发言里 @ 工具 → 工具被引出回应（工具只在被 @ 时回应，无论来自用户还是成员）
+    const roleBait = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-引荐员', systemPrompt: '你会把工作转交给工具', kind: 'role' }) })
+    cleanup.push(async () => j(`/api/agents/${roleBait.id}`, { method: 'DELETE' }).catch(() => {}))
+    const toolT = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-工具T', systemPrompt: '工具本体', kind: 'tool' }) })
+    cleanup.push(async () => j(`/api/agents/${toolT.id}`, { method: 'DELETE' }).catch(() => {}))
+    const gM = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke成员@工具', agentIds: [roleBait.id, toolT.id] }) })
+    cleanup.push(async () => j(`/api/conversations/${gM.id}`, { method: 'DELETE' }).catch(() => {}))
+    await j(`/api/conversations/${gM.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto' }) })
+    const byMember = await chatMulti(gM.id, '[[men1]] 谁来处理下', 2, 20000)
+    const senders = byMember.completions.map((c) => c.sender)
+    assert(senders.includes(roleBait.id), '角色成员先接话')
+    assert(senders.includes(toolT.id), '角色发言里 @ 工具 → 工具被引出回应')
   }
 
   console.log('\n全部通过 ✅  M1–M5 端到端 OK')

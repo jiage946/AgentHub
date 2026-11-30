@@ -73,6 +73,9 @@ export function startMock(port = 9394) {
           } else if (userText.includes('[[selftwice]]')) {
             selfCounts.twice += 1
             d = selfCounts.twice <= 2 ? '要接话' : '忽略' // 接两轮 → 第三轮收敛
+          } else if (userText.includes('[[men1]]')) {
+            selfCounts.men1 = (selfCounts.men1 || 0) + 1
+            d = selfCounts.men1 === 1 ? '要接话' : '忽略' // 只接一次，第二轮收敛
           } else if (userText.includes('[[selfall]]')) d = '要接话'
           else if (userText.includes('[[selfgarbage]]')) d = '这个嘛我不太会说清楚呢'
           res.writeHead(200, { 'content-type': 'application/json' })
@@ -82,6 +85,7 @@ export function startMock(port = 9394) {
 
         let reply = hasImagePart ? '我看到了这张图片。' : `【模拟回复】收到：${userText.slice(0, 60)}`
         if (hasToolResult) reply = `【工具结果已收到】${reply}`
+        if (j.stream && userText.includes('[[men1]]')) reply = '好的，这件事交给 @smoke-工具T 处理吧。'
 
         // 工具/转交路径
         if (j.stream && toolNames.length && !hasToolResult) {
