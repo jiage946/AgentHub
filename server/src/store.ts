@@ -76,7 +76,23 @@ export function createProvider(input: ProviderInput): ProviderDto {
   db.prepare(
     'INSERT INTO providers (id, name, base_url, api_key_enc, models, created_at) VALUES (?, ?, ?, ?, ?, ?)',
   ).run(id, name, baseUrl, encryptSecret(String(input?.apiKey ?? '')), JSON.stringify(models), now())
+  autoSetDefaultIfUnset() // 还没有任何默认模型时，新添加的提供商自动顶上
   return providerToDto(getProviderRaw(id))
+}
+
+/**
+ * 便捷默认：未设置全局默认模型时，选第一个"有模型"的提供商 + 其第一个模型。
+ * 仅在当前完全未配置默认时生效，绝不覆盖用户手动选过的值。
+ */
+export function autoSetDefaultIfUnset(): boolean {
+  const st = getSettings()
+  if (st.defaultProviderId && st.defaultModelId) return false
+  const provs = (db.prepare('SELECT * FROM providers ORDER BY created_at').all() as Row[]).map(rowToProviderRaw)
+  const first = provs.find((p) => p.models.length > 0)
+  if (!first) return false
+  setSetting('defaultProviderId', first.id)
+  setSetting('defaultModelId', first.models[0])
+  return true
 }
 
 export function updateProvider(id: string, patch: Partial<ProviderInput>): ProviderDto {

@@ -123,7 +123,6 @@ try {
     body: JSON.stringify({ name: 'smoke-mock', baseUrl: mock.url, apiKey: 'sk-test', models: ['mock-1'] }),
   })
   cleanup.push(async () => {
-    await j('/api/settings', { method: 'PUT', body: JSON.stringify({ defaultProviderId: null, defaultModelId: null }) }).catch(() => {})
     await j(`/api/providers/${prov.id}`, { method: 'DELETE' }).catch(() => {})
   })
   assert(!!prov.id && prov.hasKey === true, 'provider 创建成功，hasKey=true 且不回传明文')
