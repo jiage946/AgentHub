@@ -201,13 +201,23 @@ export class Hub implements TurnEvents {
       }
 
       const decided: AgentRaw[] = []
+      let firstErr: string | null = null
+      let anyJudged = false
       for (const m of members) {
         if (ac.signal.aborted) break
-        const want = await selfCheckSpeaking(m, conversationId, ac.signal)
-        if (want) decided.push(m)
+        const verdict = await selfCheckSpeaking(m, conversationId, ac.signal)
+        if (verdict.v === 'yes') decided.push(m)
+        else if (verdict.v === 'no') anyJudged = true
+        else if (!firstErr) firstErr = verdict.reason
         if (decided.length >= MAX_SPEAKERS_PER_ROUND) break
       }
-      if (decided.length === 0) break // 无人愿接 → 结束连锁
+      if (decided.length === 0) {
+        // 区分"模型故障导致的全体沉默"与"成员确实都不想接话"；只在首轮提示一次，别刷屏
+        if (round === 0 && firstErr && !anyJudged) {
+          this.broadcastSystem(conversationId, `⚠️ 自动接话失败：${firstErr}（本次无人能接话，请检查设置中的模型服务，或稍后重发）`)
+        }
+        break
+      }
 
       const allowHandoff = store.getGroupSettings(conversationId).allowHandoff
       await this.runChain(conversationId, decided, ac, allowHandoff)

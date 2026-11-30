@@ -255,6 +255,12 @@ try {
     await j(`/api/conversations/${gq.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 2 }) })
     const r = await chatMulti(gq.id, '谢谢，打扰了', 0, 15000)
     assert(r.errors.length === 0 && r.completions.length === 0 && r.gotIdle, '默认与角色无关的消息：无人接话且收到 idle（按钮不卡）')
+    // 模型服务故障时的自判决：不应装成"集体沉默"，要显示失败原因
+    await chatMulti(gq.id, '[[selferr]] 在吗', 0, 15000)
+    {
+      const msgs = await j(`/api/conversations/${gq.id}/messages`)
+      assert(msgs.some((m) => m.kind === 'system' && String(m.content).includes('自动接话失败')), '自判决网络故障显示失败原因，而非静默')
+    }
   }
 
   // 主动接话：带 [[selfall]] marker → 自判决"要接话"→ 该成员发言（maxRounds=1 只一轮）

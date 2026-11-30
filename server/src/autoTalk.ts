@@ -34,15 +34,18 @@ function parseDecision(text: string): boolean {
 }
 
 /**
- * 单个成员是否决定接话（去中心化自判决）。用父默认模型做一次极短结构化判断；
- * 任何失败（模型不可用/解析失败）一律返回 false（沉默），绝不因判断失败而打扰或卡住。
+ * 判断成员是否接话。返回：
+ * - yes/no：模型给出的判定（解析失败按 no，沉默优先）
+ * - error：调用本身失败（模型不可用/网络错误），带原因——必须让用户看到，不能装成"没人想说话"
  */
+export type SpeakVerdict = { v: 'yes' } | { v: 'no' } | { v: 'error'; reason: string }
+
 export async function selfCheckSpeaking(
   member: AgentRaw,
   conversationId: string,
   signal: AbortSignal,
-): Promise<boolean> {
-  if (signal.aborted) return false
+): Promise<SpeakVerdict> {
+  if (signal.aborted) return { v: 'no' }
   const members = store.responderAgentsFor(conversationId)
   const conv = store.getConversationRaw(conversationId)
   let provider: ReturnType<typeof store.getProviderRaw>
@@ -51,8 +54,8 @@ export async function selfCheckSpeaking(
     const resolved = store.resolveModelForAgent(store.getParentAgent())
     provider = resolved.provider
     model = resolved.model
-  } catch {
-    return false
+  } catch (err: any) {
+    return { v: 'error', reason: String(err?.message ?? err).slice(0, 120) }
   }
 
   const transcript = buildTranscript(conversationId, members)
@@ -66,9 +69,10 @@ ${member.systemPrompt.slice(0, 500)}
 ${transcript || '（空）'}
 
 规则：
-- 只有当"最新消息"明显需要该成员的专业/角色/被点名时才接话
-- 闲聊、致谢、告别、与它无关、已有他人充分回答的——都选忽略
-- 宁可沉默，避免刷屏
+- 用户在找群里的人或打招呼（如"人呢""有人吗""在吗""你们"）时，被点名的或轮到你的角色就该回应——这类消息不该没人理
+- 消息与你扮演的角色、专长明显相关，或需要你补充、回应、推进 → 接话
+- 与你完全无关、只是别人间对话的重复附和、纯自言自语 → 忽略
+- 拿不准时忽略，避免刷屏
 
 只输出一个词：要接话 或 忽略`
 
@@ -82,8 +86,8 @@ ${transcript || '（空）'}
       model,
       ...r.usage,
     })
-    return parseDecision(r.text)
-  } catch {
-    return false
+    return parseDecision(r.text) ? { v: 'yes' } : { v: 'no' }
+  } catch (err: any) {
+    return { v: 'error', reason: String(err?.message ?? err).slice(0, 120) }
   }
 }

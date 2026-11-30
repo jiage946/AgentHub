@@ -55,6 +55,11 @@ export function startMock(port = 9394) {
 
         // 自判决路径（非流式）：群成员是否接话
         if (!j.stream && userText.includes('群聊自动接话器')) {
+          if (userText.includes('[[selferr]]')) {
+            res.writeHead(500, { 'content-type': 'application/json' })
+            res.end(JSON.stringify({ error: { message: 'self-check 网络请求失败' } }))
+            return
+          }
           let d = '忽略'
           if (userText.includes('[[selfall]]')) d = '要接话'
           else if (userText.includes('[[selfgarbage]]')) d = '这个嘛我不太会说清楚呢'
