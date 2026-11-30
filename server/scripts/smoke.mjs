@@ -275,33 +275,33 @@ try {
     }
   }
 
-  // 主动接话：带 [[selfall]] marker → 自判决"要接话"→ 该成员发言（maxRounds=1 只一轮）
+  // 主动接话：[[selfonce]] 首次判定"要接话"→ 发言；下一轮判定忽略 → 自然收敛（不靠轮次上限）
   {
     const s1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-接话1', tagline: '有问必答', systemPrompt: '有问必答的成员' }) })
     cleanup.push(async () => j(`/api/agents/${s1.id}`, { method: 'DELETE' }).catch(() => {}))
     const gs = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke接话群', agentIds: [s1.id] }) })
     cleanup.push(async () => j(`/api/conversations/${gs.id}`, { method: 'DELETE' }).catch(() => {}))
-    await j(`/api/conversations/${gs.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 1 }) })
-    const r = await chatMulti(gs.id, '[[selfall]] 有个问题', 1, 20000)
-    assert(r.errors.length === 0 && r.completions.length === 1 && r.completions[0].sender === s1.id, '成员自判决"要接话"→ 主动发言')
+    await j(`/api/conversations/${gs.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto' }) })
+    const r = await chatMulti(gs.id, '[[selfonce]] 有个问题', 1, 20000)
+    assert(r.errors.length === 0 && r.completions.length === 1 && r.completions[0].sender === s1.id, '成员自判决"要接话"→ 主动发言，无人续接自然收敛')
     // 切到 @提及后，同样的消息不再自动接话（模式闸门 + 每轮复读）
     await j(`/api/conversations/${gs.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'mention' }) })
     const r2 = await chatMulti(gs.id, '[[selfall]] 再问一次', 0, 12000)
     assert(r2.completions.length === 0 && r2.gotIdle, '切到 @提及后不再自动接话')
   }
 
-  // 有限连锁：maxRounds=2 → 自判决持续"要接话"时最多两轮发言
+  // 自由接龙：[[selftwice]] 让判定"接两轮"→ 成员多轮延续，第三轮无人开口自然结束（无任何轮次上限参与）
   {
     const c1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-连锁1', systemPrompt: '连锁成员' }) })
     cleanup.push(async () => j(`/api/agents/${c1.id}`, { method: 'DELETE' }).catch(() => {}))
     const gc = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke连锁群', agentIds: [c1.id] }) })
     cleanup.push(async () => j(`/api/conversations/${gc.id}`, { method: 'DELETE' }).catch(() => {}))
-    await j(`/api/conversations/${gc.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 2 }) })
+    await j(`/api/conversations/${gc.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto' }) })
     const before = (await j(`/api/conversations/${gc.id}/messages`)).filter((m) => m.senderAgentId === c1.id).length
-    await chatMulti(gc.id, '[[selfall]] 继续聊', 2, 20000)
+    await chatMulti(gc.id, '[[selftwice]] 继续聊', 2, 25000)
     await new Promise((r3) => setTimeout(r3, 800))
     const after = (await j(`/api/conversations/${gc.id}/messages`)).filter((m) => m.senderAgentId === c1.id).length
-    assert(after - before === 2, `有限连锁：恰好两轮发言（实际 ${after - before}），不会无限刷屏`)
+    assert(after - before === 2, `自由接龙：接话两轮后自然收敛（实际 ${after - before}）`)
   }
 
   // 排队不阻塞：连续快速发两条（第二条不等第一条回复完），都应被按序处理，无 BUSY 报错
@@ -339,14 +339,14 @@ try {
     assert(nowUser - before === 2, '两条消息都按序入库')
     assert(queued.texts.length >= 1, `排队消息得到处理（生成了 ${queued.texts.length} 条回复）`)
   }
-  // 无限轮次：maxRounds=0 持续接话，直到手动 chat.stop
+  // 自由接话不停：成员每轮都愿说 → 无限继续，直到手动 chat.stop（maxRounds 字段已不再参与控制）
   {
     const u1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-无限1', systemPrompt: '滔滔不绝' }) })
     cleanup.push(async () => j(`/api/agents/${u1.id}`, { method: 'DELETE' }).catch(() => {}))
     const gu = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke无限群', agentIds: [u1.id] }) })
     cleanup.push(async () => j(`/api/conversations/${gu.id}`, { method: 'DELETE' }).catch(() => {}))
     const patched = await j(`/api/conversations/${gu.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 0 }) })
-    assert(patched.group.maxRounds === 0, '群设置接受 maxRounds=0（无限）')
+    assert(patched.group, '群设置 PATCH 正常（maxRounds 已废弃但兼容接受）')
     const unlim = await new Promise((resolve, reject) => {
       const ws = new WebSocket(WS_URL)
       let count = 0

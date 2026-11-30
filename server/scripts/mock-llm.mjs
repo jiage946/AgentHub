@@ -11,6 +11,7 @@ import http from 'node:http'
  *  - 其他 → 流式回显文本（若已带 tool 结果会注明）
  */
 const failCounts = new Map()
+const selfCounts = { once: 0, twice: 0 }
 
 export function startMock(port = 9394) {
   const server = http.createServer((req, res) => {
@@ -61,7 +62,13 @@ export function startMock(port = 9394) {
             return
           }
           let d = '忽略'
-          if (userText.includes('[[selfall]]')) d = '要接话'
+          if (userText.includes('[[selfonce]]')) {
+            selfCounts.once += 1
+            d = selfCounts.once === 1 ? '要接话' : '忽略' // 只接一次 → 第二轮自然收敛
+          } else if (userText.includes('[[selftwice]]')) {
+            selfCounts.twice += 1
+            d = selfCounts.twice <= 2 ? '要接话' : '忽略' // 接两轮 → 第三轮收敛
+          } else if (userText.includes('[[selfall]]')) d = '要接话'
           else if (userText.includes('[[selfgarbage]]')) d = '这个嘛我不太会说清楚呢'
           res.writeHead(200, { 'content-type': 'application/json' })
           res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: d } }] }))

@@ -9,7 +9,6 @@ import type { MessageMeta, WsClientEvent, WsServerEvent } from '../../shared/pro
 
 const MAX_CONTENT = 32_000
 const MAX_HANDOFF_HOPS = 2
-const MAX_SPEAKERS_PER_ROUND = 3 // 去中心化下的防刷屏护栏：单轮最多几人接话
 
 /** 消息是否明显在找人/求互动（用于全员沉默时的兜底应答判定） */
 function seeksEngagement(text: string): boolean {
@@ -167,9 +166,9 @@ export class Hub implements TurnEvents {
         // 显式 @ 的成员保证回应（两种模式都如此）
         await this.runChain(conversationId, mentioned, ac, settings.allowHandoff)
       }
-      // 自动模式：其余成员各自判断是否接话（首轮排除已显式回应的，避免重复）
+      // 自动模式（自由模式）：其余成员各自读会话自行决定是否接话，可多人、可互相接龙
       if (settings.mode === 'auto') {
-        await this.selfTalkLoop(conversationId, settings.maxRounds, ac, seeded, content)
+        await this.selfTalkLoop(conversationId, ac, seeded, content)
       }
     } else {
       const responders = store.responderAgentsFor(conversationId)
@@ -182,23 +181,15 @@ export class Hub implements TurnEvents {
   }
 
   /**
-   * 去中心化自动接话：每一轮询问每位成员"你是否要接话"，愿意者发言。
-   * 护栏：轮次上限 maxRounds；每轮发言人数上限 MAX_SPEAKERS_PER_ROUND；
-   * 每轮开始复读群模式，若已切到 @提及或已停止则立即终止整个连锁。
-   * skipFirst 用于排除本轮已显式 @ 过的成员。
+   * 自由模式：每一轮，每位成员重新读取整个会话（含刚发生的发言），自行决定开不开口。
+   * - 愿意接话的都可发言（不限人数）；成员之间互相接话自然延续
+   * - 某一轮无人开口 → 自然结束；也可随时"停止"或切到 @提及打断（每轮复读模式）
+   * - skipFirst：本轮已被显式 @ 的成员（不重复判定）
+   * - 兜底：用户明显在找人而首轮无人自发回应时，最久没说话的成员接一句
    */
-  private async selfTalkLoop(
-    conversationId: string,
-    maxRounds: number,
-    ac: AbortController,
-    skipFirst?: Set<string>,
-    userContent = '',
-  ) {
-    // maxRounds <= 0 表示无限连锁（用户可随时"停止"打断或切换模式）
-    const rounds = maxRounds <= 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(maxRounds, 5))
-    for (let round = 0; round < rounds; round++) {
-      if (ac.signal.aborted) break
-      // 复读模式：中途切到 @提及即终止自动接话
+  private async selfTalkLoop(conversationId: string, ac: AbortController, skipFirst?: Set<string>, userContent = '') {
+    for (let round = 0; !ac.signal.aborted; round++) {
+      // 复读模式：中途切到 @提及即终止
       if (store.getGroupSettings(conversationId).mode !== 'auto') break
 
       const members = store.responderAgentsFor(conversationId).filter((m) => !(round === 0 && skipFirst?.has(m.id)))
@@ -216,7 +207,6 @@ export class Hub implements TurnEvents {
         if (verdict.v === 'yes') decided.push(m)
         else if (verdict.v === 'no') anyJudged = true
         else if (!firstErr) firstErr = verdict.reason
-        if (decided.length >= MAX_SPEAKERS_PER_ROUND) break
       }
       if (decided.length === 0) {
         // 区分"模型故障导致的全体沉默"与"成员确实都不想接话"；只在首轮提示一次，别刷屏
@@ -224,13 +214,12 @@ export class Hub implements TurnEvents {
           this.broadcastSystem(conversationId, `⚠️ 自动接话失败：${firstErr}（本次无人能接话，请检查设置中的模型服务，或稍后重发）`)
           break
         }
-        // 兜底：用户在找人/求互动而无人自发应答 → 让最久没说话的成员接一句（保证有人理）。
-        // 模型判断本就不可靠，"你们在干什么"这种话全员装死是不可接受的用户体验。
+        // 兜底：用户在找人/求互动而无人自发应答 → 让最久没说话的成员接一句（保证有人理）
         if (round === 0 && seeksEngagement(userContent)) {
           const fb = this.pickLeastRecentSpeaker(conversationId, members)
           if (fb) decided.push(fb)
         }
-        if (decided.length === 0) break // 无人愿接且无需兜底 → 结束连锁
+        if (decided.length === 0) break // 无人开口且无需兜底 → 自然结束
       }
 
       const allowHandoff = store.getGroupSettings(conversationId).allowHandoff

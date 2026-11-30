@@ -115,34 +115,8 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
           </label>
         </div>
 
-        <div>
-          <div className="mb-1 text-slate-500">连锁轮次上限</div>
-          <label className="flex cursor-pointer items-center gap-1.5 py-0.5 text-xs">
-            <input
-              type="checkbox"
-              checked={settings.maxRounds <= 0}
-              onChange={(e) => void updateGroup(conv.id, { maxRounds: e.target.checked ? 0 : 2 })}
-            />
-            无限（可一直聊，随时点"停止"或切 @提及终止）
-          </label>
-          {settings.maxRounds > 0 && (
-            <input
-              key={settings.maxRounds}
-              className={`${inputCls} mt-1.5`}
-              type="number"
-              min={1}
-              max={5}
-              defaultValue={settings.maxRounds}
-              onBlur={(e) => {
-                const v = Number(e.target.value)
-                if (Number.isFinite(v) && v !== settings.maxRounds) void updateGroup(conv.id, { maxRounds: v })
-              }}
-            />
-          )}
-        </div>
-
         <p className="leading-relaxed text-[10px] text-slate-600">
-          提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话模式下，每条消息（包括群成员的发言）都会让各成员自行判断是否搭话——与自身角色无关的会保持沉默；若你在找大家（如"人呢""你们在干什么"或带问号）而无人主动接，最久没说话的那位会兜底回应，不会没人理你。连锁有轮次上限（防失控），随时可切回 @提及或点"停止"中断。生成期间你可以继续发言，消息会排队按序处理。
+          提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话是自由模式：每条消息（包括群成员刚说的话）都会让所有成员重新读一遍会话、自行决定开不开口——可能多人同时接话，也会互相接龙；没人接话时自然结束。若你在找大家而无人接，最久没说话的那位会兜底回应。想打断随时点"停止"或切回 @提及。生成期间你可以继续发言，消息会排队按序处理。
         </p>
       </div>
     </aside>
