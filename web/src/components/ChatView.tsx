@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
 import type { UiMsg } from '../store.ts'
@@ -16,10 +16,17 @@ export default function ChatView() {
   const providers = useStore((s) => s.providers)
   const settings = useStore((s) => s.settings)
   const setView = useStore((s) => s.setView)
+  const [showGroup, setShowGroup] = useState(false)
 
   const conv = conversations.find((c) => c.id === activeId)
+  const isGroup = conv?.kind === 'group'
   const scroller = useRef<HTMLDivElement>(null)
   const stickToBottom = useRef(true)
+
+  // 切换会话时收起群设置抽屉
+  useEffect(() => {
+    setShowGroup(false)
+  }, [activeId])
 
   useEffect(() => {
     if (stickToBottom.current && scroller.current) {
@@ -43,15 +50,30 @@ export default function ChatView() {
         <div className="truncate text-xs text-slate-500">
           {conv?.members.map((m) => (m.agentId === USER_MEMBER ? '我' : m.name)).join('、')}
         </div>
-        {conv && (
-          <a
-            href={`/api/conversations/${conv.id}/export`}
-            className="ml-auto shrink-0 rounded-md border border-white/10 px-2.5 py-1 text-xs text-slate-400 hover:bg-white/5"
-            title="导出为 Markdown 文件"
-          >
-            ⬇ 导出
-          </a>
-        )}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {conv && (
+            <a
+              href={`/api/conversations/${conv.id}/export`}
+              className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-slate-400 hover:bg-white/5"
+              title="导出为 Markdown 文件"
+            >
+              ⬇ 导出
+            </a>
+          )}
+          {isGroup && (
+            <button
+              onClick={() => setShowGroup((v) => !v)}
+              title="群设置"
+              className={`rounded-md border px-2.5 py-1 text-xs ${
+                showGroup
+                  ? 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200'
+                  : 'border-white/10 text-slate-400 hover:bg-white/5'
+              }`}
+            >
+              ⚙ 群设置
+            </button>
+          )}
+        </div>
       </header>
 
       {notConfigured && (
@@ -84,7 +106,7 @@ export default function ChatView() {
 
         <Composer />
       </div>
-      {conv?.kind === 'group' && <GroupDrawer conv={conv} />}
+      {conv && isGroup && showGroup && <GroupDrawer conv={conv} />}
     </div>
   )
 }
