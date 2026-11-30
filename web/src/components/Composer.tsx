@@ -14,8 +14,6 @@ export default function Composer() {
   const ta = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const send = useStore((s) => s.send)
-  const stop = useStore((s) => s.stop)
-  const generating = useStore((s) => s.generating)
   const connected = useStore((s) => s.connected)
   const activeId = useStore((s) => s.activeId)
   const conversations = useStore((s) => s.conversations)
@@ -223,15 +221,6 @@ export default function Composer() {
           />
         </div>
         <div className="flex items-center gap-2">
-          {generating && (
-            <button
-              onClick={stop}
-              title="停止当前回复并清空排队"
-              className="h-11 rounded-xl bg-red-600/90 px-3 font-medium text-white hover:bg-red-500"
-            >
-              停止
-            </button>
-          )}
           <button
             onClick={doSend}
             disabled={!canSend || (!value.trim() && attachments.length === 0)}

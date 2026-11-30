@@ -12,7 +12,6 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
   const inviteMember = useStore((s) => s.inviteMember)
   const kickMember = useStore((s) => s.kickMember)
   const updateGroup = useStore((s) => s.updateGroup)
-  const stop = useStore((s) => s.stop)
   const [invitePick, setInvitePick] = useState('')
 
   const memberIds = new Set(conv.members.map((m) => m.agentId))
@@ -97,10 +96,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
               type="radio"
               name={`mode-${conv.id}`}
               checked={settings.mode === 'mention'}
-              onChange={() => {
-                void updateGroup(conv.id, { mode: 'mention' })
-                stop() // 立即打断进行中的自动接话链
-              }}
+              onChange={() => void updateGroup(conv.id, { mode: 'mention' })}
             />
             @提及（点名才回答）
           </label>
@@ -116,7 +112,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
         </div>
 
         <p className="leading-relaxed text-[10px] text-slate-600">
-          提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话是自由模式：每条消息（包括群成员刚说的话）都会让所有成员重新读一遍会话、自行决定开不开口——可能多人同时接话，也会互相接龙；没人接话时自然结束。若你在找大家而无人接，最久没说话的那位会兜底回应。想打断随时点"停止"或切回 @提及。生成期间你可以继续发言，消息会排队按序处理。
+          提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话是自由模式：每条消息（包括群成员刚说的话）都会让所有成员重新读一遍会话、自行决定开不开口——可能多人同时接话，也会互相接龙；没人接话时自然结束。若你在找大家而无人接，最久没说话的那位会兜底回应。想叫停：把驱动模式切到 @提及，当前一轮说完后就停。生成期间你可以继续发言，消息会排队按序处理。
         </p>
       </div>
     </aside>

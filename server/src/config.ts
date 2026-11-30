@@ -12,4 +12,4 @@ export const WEB_DIST = path.resolve(ROOT_DIR, '../web/dist')
 
 export const PORT = Number(process.env.AH_PORT ?? 8787)
 export const HOST = process.env.AH_HOST ?? '127.0.0.1'
-export const APP_VERSION = '0.7.3'
+export const APP_VERSION = '0.7.4'
