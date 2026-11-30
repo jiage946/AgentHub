@@ -139,7 +139,7 @@ export async function testChat(provider: ProviderRaw, model: string) {
   }
 }
 
-/** 一次性非流式补全（调度器用），返回文本 */
+/** 一次性非流式补全（判定/调度用），返回文本 + 结束原因（判断是否被输出预算截断） */
 export async function completeOnce(opts: {
   provider: ProviderRaw
   model: string
@@ -147,7 +147,8 @@ export async function completeOnce(opts: {
   maxTokens: number
   temperature?: number
   signal?: AbortSignal
-}): Promise<{ text: string; usage: UsageOut }> {
+  extraBody?: Record<string, unknown>
+}): Promise<{ text: string; finishReason: string; usage: UsageOut }> {
   const client = clientFor(opts.provider)
   const r: any = await client.chat.completions.create({
     model: opts.model,
@@ -155,9 +156,12 @@ export async function completeOnce(opts: {
     max_tokens: opts.maxTokens,
     temperature: opts.temperature ?? 0,
     signal: opts.signal,
+    ...(opts.extraBody ?? {}),
   } as any)
+  const choice = r.choices?.[0]
   return {
-    text: String(r.choices?.[0]?.message?.content ?? ''),
+    text: String(choice?.message?.content ?? ''),
+    finishReason: String(choice?.finish_reason ?? ''),
     usage: {
       promptTokens: r.usage?.prompt_tokens ?? undefined,
       completionTokens: r.usage?.completion_tokens ?? undefined,

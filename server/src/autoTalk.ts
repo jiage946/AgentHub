@@ -76,18 +76,44 @@ ${transcript || '（空）'}
 
 只输出一个词：要接话 或 忽略`
 
+  // 判定用极短输出。思考型模型（qwen3 等）若开着思考，短预算会导致正文为空——先尝试关思考。
+  // 提供商不认该参数会报错，catch 里回退为"不关思考但给足预算"。
+  let text = ''
+  let finish = ''
   try {
-    const r = await completeOnce({ provider, model, messages: [{ role: 'user', content: prompt }], maxTokens: 8 })
+    const r = await completeOnce({
+      provider,
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      maxTokens: 24,
+      extraBody: { chat_template_kwargs: { enable_thinking: false } },
+      signal,
+    })
+    text = r.text
+    finish = r.finishReason
+  } catch {
+    try {
+      const r = await completeOnce({ provider, model, messages: [{ role: 'user', content: prompt }], maxTokens: 400, signal })
+      text = r.text
+      finish = r.finishReason
+    } catch (err: any) {
+      return { v: 'error', reason: String(err?.message ?? err).slice(0, 120) }
+    }
+  }
+  try {
     store.recordUsage({
       conversationId,
       agentId: member.id,
       purpose: 'dispatch',
       provider: provider.name,
       model,
-      ...r.usage,
     })
-    return parseDecision(r.text) ? { v: 'yes' } : { v: 'no' }
-  } catch (err: any) {
-    return { v: 'error', reason: String(err?.message ?? err).slice(0, 120) }
+  } catch {
+    /* 计数失败不影响判定 */
   }
+  // 空正文 + 长度截断 = 思考占满了预算，判定根本没发生——如实报失败，别伪装成"忽略"
+  if (!text.trim() && finish === 'length') {
+    return { v: 'error', reason: '判定输出被思考占满（正文为空），未能真正判断' }
+  }
+  return parseDecision(text) ? { v: 'yes' } : { v: 'no' }
 }
