@@ -11,6 +11,12 @@ const MAX_CONTENT = 32_000
 const MAX_HANDOFF_HOPS = 2
 const MAX_SPEAKERS_PER_ROUND = 3 // 去中心化下的防刷屏护栏：单轮最多几人接话
 
+/** 消息是否明显在找人/求互动（用于全员沉默时的兜底应答判定） */
+function seeksEngagement(text: string): boolean {
+  const t = String(text ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '') // 忽略图片引用
+  return /[?？]|吗\s*$|呢\s*$|人呢|有人吗|在吗|在不在|有没有人|谁能|^你们|^大家|说句话|来聊聊|回应一下/.test(t.trim())
+}
+
 export class Hub implements TurnEvents {
   private wss: WebSocketServer
   runs = new Map<string, AbortController>() // 正在处理（含排队消费）的循环
@@ -163,7 +169,7 @@ export class Hub implements TurnEvents {
       }
       // 自动模式：其余成员各自判断是否接话（首轮排除已显式回应的，避免重复）
       if (settings.mode === 'auto') {
-        await this.selfTalkLoop(conversationId, settings.maxRounds, ac, seeded)
+        await this.selfTalkLoop(conversationId, settings.maxRounds, ac, seeded, content)
       }
     } else {
       const responders = store.responderAgentsFor(conversationId)
@@ -186,6 +192,7 @@ export class Hub implements TurnEvents {
     maxRounds: number,
     ac: AbortController,
     skipFirst?: Set<string>,
+    userContent = '',
   ) {
     // maxRounds <= 0 表示无限连锁（用户可随时"停止"打断或切换模式）
     const rounds = maxRounds <= 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(maxRounds, 5))
@@ -215,13 +222,46 @@ export class Hub implements TurnEvents {
         // 区分"模型故障导致的全体沉默"与"成员确实都不想接话"；只在首轮提示一次，别刷屏
         if (round === 0 && firstErr && !anyJudged) {
           this.broadcastSystem(conversationId, `⚠️ 自动接话失败：${firstErr}（本次无人能接话，请检查设置中的模型服务，或稍后重发）`)
+          break
         }
-        break
+        // 兜底：用户在找人/求互动而无人自发应答 → 让最久没说话的成员接一句（保证有人理）。
+        // 模型判断本就不可靠，"你们在干什么"这种话全员装死是不可接受的用户体验。
+        if (round === 0 && seeksEngagement(userContent)) {
+          const fb = this.pickLeastRecentSpeaker(conversationId, members)
+          if (fb) decided.push(fb)
+        }
+        if (decided.length === 0) break // 无人愿接且无需兜底 → 结束连锁
       }
 
       const allowHandoff = store.getGroupSettings(conversationId).allowHandoff
       await this.runChain(conversationId, decided, ac, allowHandoff)
     }
+  }
+
+  /** 兜底选人：最久没发言的成员（从未发言视为最久），并列取名单顺序第一 */
+  private pickLeastRecentSpeaker(conversationId: string, members: AgentRaw[]): AgentRaw | null {
+    if (members.length === 0) return null
+    let last = new Map<string, number>()
+    try {
+      const rows = db
+        .prepare(
+          "SELECT sender_agent_id AS aid, MAX(created_at) AS ts FROM messages WHERE conversation_id = ? AND sender_type = 'agent' GROUP BY sender_agent_id",
+        )
+        .all(conversationId) as { aid: string; ts: number }[]
+      last = new Map(rows.map((r) => [String(r.aid), Number(r.ts) || 0]))
+    } catch {
+      /* 查询失败则按名单顺序取第一个 */
+    }
+    let best = members[0]
+    let bestTs = last.get(members[0].id) ?? 0
+    for (const m of members) {
+      const t = last.get(m.id) ?? 0
+      if (t < bestTs) {
+        best = m
+        bestTs = t
+      }
+    }
+    return best
   }
 
   /**

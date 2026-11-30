@@ -261,6 +261,18 @@ try {
       const msgs = await j(`/api/conversations/${gq.id}/messages`)
       assert(msgs.some((m) => m.kind === 'system' && String(m.content).includes('自动接话失败')), '自判决网络故障显示失败原因，而非静默')
     }
+    // 兜底：全员判定沉默，但消息明显在找人 → 最久没说话的成员必须回应（用独立新群，避免历史 marker 污染）
+    {
+      const f1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-兜底1', systemPrompt: '普通成员' }) })
+      cleanup.push(async () => j(`/api/agents/${f1.id}`, { method: 'DELETE' }).catch(() => {}))
+      const gfb = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke兜底群', agentIds: [f1.id] }) })
+      cleanup.push(async () => j(`/api/conversations/${gfb.id}`, { method: 'DELETE' }).catch(() => {}))
+      await j(`/api/conversations/${gfb.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 1 }) })
+      const fb = await chatMulti(gfb.id, '你们在干什么呢？', 1, 20000)
+      assert(fb.completions.length === 1, '找人的消息全员沉默时有成员兜底回应')
+      const fb2 = await chatMulti(gfb.id, '好的我睡了', 0, 12000)
+      assert(fb2.completions.length === 0 && fb2.gotIdle, '不需要回应的话仍保持安静（兜底不误触发）')
+    }
   }
 
   // 主动接话：带 [[selfall]] marker → 自判决"要接话"→ 该成员发言（maxRounds=1 只一轮）
