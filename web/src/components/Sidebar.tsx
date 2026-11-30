@@ -85,6 +85,14 @@ export default function Sidebar() {
 
       <div className="border-t border-white/5 p-2">
         <button
+          onClick={() => setView('agents')}
+          className={`mb-1 w-full rounded-lg px-3 py-2 text-left ${
+            view === 'agents' ? 'bg-white/10' : 'hover:bg-white/5'
+          }`}
+        >
+          🧩 智能体
+        </button>
+        <button
           onClick={() => setView('settings')}
           className={`w-full rounded-lg px-3 py-2 text-left ${
             view === 'settings' ? 'bg-white/10' : 'hover:bg-white/5'
@@ -92,7 +100,7 @@ export default function Sidebar() {
         >
           ⚙️ 设置
         </button>
-        <div className="px-2 pt-2 text-[10px] text-slate-600">v0.1.0 · 本地单人版</div>
+        <div className="px-2 pt-2 text-[10px] text-slate-600">v0.2.0 · 本地单人版</div>
       </div>
     </aside>
   )

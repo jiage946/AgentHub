@@ -93,6 +93,18 @@ export interface ProviderInput {
   models: string[]
 }
 
+export interface AgentInput {
+  name?: string
+  avatar?: string
+  tagline?: string
+  systemPrompt?: string
+  modelMode?: 'inherit' | 'custom'
+  providerId?: string | null
+  modelId?: string | null
+  params?: { temperature?: number }
+  tools?: string[]
+}
+
 export interface TestResult {
   ok: boolean
   latencyMs?: number

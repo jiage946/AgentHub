@@ -3,6 +3,7 @@ import { useStore } from './store.ts'
 import Sidebar from './components/Sidebar.tsx'
 import ChatView from './components/ChatView.tsx'
 import SettingsPage from './components/SettingsPage.tsx'
+import AgentsPage from './components/AgentsPage.tsx'
 
 export default function App() {
   const view = useStore((s) => s.view)
@@ -15,7 +16,9 @@ export default function App() {
   return (
     <div className="flex h-screen overflow-hidden bg-[#0a0d12] text-sm text-slate-200">
       <Sidebar />
-      <main className="relative flex min-w-0 flex-1 flex-col">{view === 'settings' ? <SettingsPage /> : <ChatView />}</main>
+      <main className="relative flex min-w-0 flex-1 flex-col">
+        {view === 'settings' ? <SettingsPage /> : view === 'agents' ? <AgentsPage /> : <ChatView />}
+      </main>
       {toast && (
         <div
           className={`fixed bottom-5 right-5 z-50 max-w-md rounded-lg px-4 py-3 text-white shadow-xl ${

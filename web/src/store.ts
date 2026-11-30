@@ -3,6 +3,7 @@ import { api } from './api.ts'
 import { wsClient } from './ws.ts'
 import type {
   AgentDto,
+  AgentInput,
   ConversationDto,
   MessageDto,
   ProviderDto,
@@ -22,7 +23,7 @@ interface Toast {
 }
 
 interface State {
-  view: 'chat' | 'settings'
+  view: 'chat' | 'settings' | 'agents'
   conversations: ConversationDto[]
   activeId: string | null
   messages: Record<string, UiMsg[]>
@@ -33,12 +34,15 @@ interface State {
   agents: AgentDto[]
   toast: Toast | null
 
-  setView: (v: 'chat' | 'settings') => void
+  setView: (v: 'chat' | 'settings' | 'agents') => void
   init: () => Promise<void>
   refreshStatic: () => Promise<void>
   openConv: (id: string) => Promise<void>
   newDm: (agentId?: string | null) => Promise<void>
   deleteConv: (id: string) => Promise<void>
+  createAgent: (input: AgentInput) => Promise<AgentDto | null>
+  updateAgent: (id: string, patch: AgentInput) => Promise<boolean>
+  archiveAgent: (id: string) => Promise<void>
   send: (content: string) => void
   stop: () => void
   showToast: (text: string, kind?: Toast['kind']) => void
@@ -141,6 +145,37 @@ export const useStore = create<State>((set, get) => ({
       }
     } catch (e: any) {
       get().showToast(e?.message ?? '删除失败', 'error')
+    }
+  },
+
+  createAgent: async (input) => {
+    try {
+      const agent = await api.agents.create(input)
+      await get().refreshStatic()
+      return agent
+    } catch (e: any) {
+      get().showToast(e?.message ?? '创建失败', 'error')
+      return null
+    }
+  },
+
+  updateAgent: async (id, patch) => {
+    try {
+      await api.agents.update(id, patch)
+      await get().refreshStatic()
+      return true
+    } catch (e: any) {
+      get().showToast(e?.message ?? '保存失败', 'error')
+      return false
+    }
+  },
+
+  archiveAgent: async (id) => {
+    try {
+      await api.agents.archive(id)
+      await get().refreshStatic()
+    } catch (e: any) {
+      get().showToast(e?.message ?? '归档失败', 'error')
     }
   },
 

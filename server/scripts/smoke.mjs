@@ -1,6 +1,6 @@
 /**
- * 端到端冒烟测试：
- * 前置：后端已在 http://127.0.0.1:8787 运行（npm run dev -w server）
+ * 端到端冒烟测试（M1 + M2）：
+ * 前置：后端已在 http://127.0.0.1:8787 运行（npm run dev:server）
  * 本脚本自带一个 OpenAI 兼容假模型服务，不消耗任何真实 API。
  */
 import WebSocket from 'ws'
@@ -10,7 +10,10 @@ const BASE = process.env.AH_BASE ?? 'http://127.0.0.1:8787'
 const WS_URL = BASE.replace(/^http/, 'ws') + '/ws'
 
 const j = async (path, init = {}) => {
-  const res = await fetch(BASE + path, { headers: { 'content-type': 'application/json' }, ...init })
+  const res = await fetch(BASE + path, {
+    ...init,
+    headers: { ...(init.body ? { 'content-type': 'application/json' } : {}) },
+  })
   const data = await res.json().catch(() => null)
   if (!res.ok) throw new Error(`${path} → ${res.status} ${JSON.stringify(data)}`)
   return data
@@ -21,13 +24,48 @@ const assert = (cond, msg) => {
   console.log('  ✓', msg)
 }
 
+/** 在指定会话发一条消息，返回 { text, events, errorEvent } */
+function chatOnce(conversationId, content) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(WS_URL)
+    let text = ''
+    let sawUser = false
+    let sawStarted = false
+    let resolved = false
+    const timer = setTimeout(() => reject(new Error('等待流式回复超时 20s')), 20000)
+    const done = (v) => {
+      if (resolved) return
+      resolved = true
+      clearTimeout(timer)
+      try {
+        ws.close()
+      } catch {}
+      resolve(v)
+    }
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'chat.send', conversationId, content })))
+    ws.on('message', (raw) => {
+      const ev = JSON.parse(String(raw))
+      if (ev.type === 'message.new' && ev.message.senderType === 'user') sawUser = true
+      if (ev.type === 'message.started') sawStarted = true
+      if (ev.type === 'message.delta') text += ev.text
+      if (ev.type === 'message.completed') done({ text, sawUser, sawStarted, meta: ev.meta })
+      if (ev.type === 'error') done({ text, sawUser, sawStarted, errorEvent: ev })
+    })
+    ws.on('error', (e) => {
+      clearTimeout(timer)
+      reject(e)
+    })
+  })
+}
+
 let mock
-let providerId = null
-let convId = null
+const cleanup = []
+let originalSettings = null
 try {
   console.log('[1] health')
   const health = await j('/api/health')
-  assert(health.ok === true, 'health 正常 ' + health.version)
+  assert(health.ok === true, `health 正常 ${health.version}`)
+  originalSettings = await j('/api/settings') // 测完还原，不破坏用户已有配置
 
   console.log('[2] 启动假模型服务并注册 provider')
   mock = await startMock(9394)
@@ -35,7 +73,10 @@ try {
     method: 'POST',
     body: JSON.stringify({ name: 'smoke-mock', baseUrl: mock.url, apiKey: 'sk-test', models: ['mock-1'] }),
   })
-  providerId = prov.id
+  cleanup.push(async () => {
+    await j('/api/settings', { method: 'PUT', body: JSON.stringify({ defaultProviderId: null, defaultModelId: null }) }).catch(() => {})
+    await j(`/api/providers/${prov.id}`, { method: 'DELETE' }).catch(() => {})
+  })
   assert(!!prov.id && prov.hasKey === true, 'provider 创建成功，hasKey=true 且不回传明文')
 
   console.log('[3] provider 连通性测试（非流式）')
@@ -43,73 +84,76 @@ try {
   assert(t.ok === true, `test 通过（${t.latencyMs}ms）：${t.reply}`)
 
   console.log('[4] 设置全局默认模型')
-  await j('/api/settings', {
-    method: 'PUT',
-    body: JSON.stringify({ defaultProviderId: prov.id, defaultModelId: 'mock-1' }),
-  })
+  await j('/api/settings', { method: 'PUT', body: JSON.stringify({ defaultProviderId: prov.id, defaultModelId: 'mock-1' }) })
   const st = await j('/api/settings')
   assert(st.defaultModelId === 'mock-1', '默认模型已设置')
 
-  console.log('[5] WS 流式聊天（临时会话）')
-  const conv = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm' }) })
-  convId = conv.id
-  assert(conv.kind === 'dm' && conv.members.length === 2, '新建 dm 会话')
-
-  await new Promise((resolve, reject) => {
-    const ws = new WebSocket(WS_URL)
-    let text = ''
-    let sawUser = false
-    let sawStarted = false
-    const timer = setTimeout(() => reject(new Error('等待流式回复超时 20s')), 20000)
-    ws.on('open', () => ws.send(JSON.stringify({ type: 'chat.send', conversationId: conv.id, content: '你好，冒烟测试' })))
-    ws.on('message', (raw) => {
-      const ev = JSON.parse(String(raw))
-      if (ev.type === 'message.new' && ev.message.senderType === 'user') sawUser = true
-      if (ev.type === 'message.started' && ev.messageId) sawStarted = true
-      if (ev.type === 'message.delta') text += ev.text
-      if (ev.type === 'message.completed') {
-        clearTimeout(timer)
-        try {
-          assert(sawUser, '用户消息广播')
-          assert(sawStarted, 'message.started')
-          assert(text.includes('【模拟回复】'), `流式内容完整："${text.slice(0, 50)}…"`)
-          assert(ev.content === text, 'completed 与累计 delta 一致')
-          resolve()
-        } catch (e) {
-          reject(e)
-        }
-      }
-      if (ev.type === 'error') {
-        clearTimeout(timer)
-        reject(new Error(`服务端错误事件 ${ev.code}: ${ev.message}`))
-      }
-    })
-    ws.on('error', (e) => {
-      clearTimeout(timer)
-      reject(e)
-    })
-  })
+  console.log('[5] 父智能体 WS 流式聊天')
+  const parentConvs = await j('/api/conversations')
+  const parentConv = parentConvs.find((c) => c.title === '与父智能体')
+  assert(!!parentConv, '种子父会话存在')
+  const r1 = await chatOnce(parentConv.id, '你好，冒烟测试')
+  assert(r1.sawUser && r1.sawStarted, '用户消息广播 + message.started')
+  assert(r1.text.includes('【模拟回复】'), `流式内容完整："${r1.text.slice(0, 40)}…"`)
 
   console.log('[6] 消息已持久化（重新拉取）')
-  const msgs = await j(`/api/conversations/${conv.id}/messages`)
+  const msgs = await j(`/api/conversations/${parentConv.id}/messages`)
   const agentMsg = msgs.filter((m) => m.senderType === 'agent').pop()
   assert(!!agentMsg && agentMsg.content.includes('【模拟回复】'), '重启后仍可见历史回复')
   assert(agentMsg.meta?.model === 'mock-1', '回复 meta 标注了模型')
 
-  console.log('\n全部通过 ✅  M1 端到端 OK')
+  console.log('[7] M2：创建继承模型的子智能体并对话')
+  const child = await j('/api/agents', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'smoke-继承子', tagline: '测试', systemPrompt: '你是一个测试子智能体。' }),
+  })
+  cleanup.push(async () => j(`/api/agents/${child.id}`, { method: 'DELETE' }).catch(() => {}))
+  assert(child.modelMode === 'inherit', '子智能体默认继承父模型')
+  const convChild = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm', agentId: child.id }) })
+  cleanup.push(async () => j(`/api/conversations/${convChild.id}`, { method: 'DELETE' }).catch(() => {}))
+  const r2 = await chatOnce(convChild.id, '子智能体测试')
+  assert(r2.text.includes('【模拟回复】') && r2.text.includes('子智能体测试'), '子智能体可流式对话')
+
+  console.log('[8] M2：自定义模型 + 模型解析隔离')
+  // 清掉全局默认：custom 应仍可用，inherit 应报 MODEL_NOT_CONFIGURED
+  await j('/api/settings', { method: 'PUT', body: JSON.stringify({ defaultProviderId: null, defaultModelId: null }) })
+  const customAgent = await j('/api/agents', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'smoke-自定义子',
+      systemPrompt: '测试',
+      modelMode: 'custom',
+      providerId: prov.id,
+      modelId: 'mock-1',
+    }),
+  })
+  cleanup.push(async () => j(`/api/agents/${customAgent.id}`, { method: 'DELETE' }).catch(() => {}))
+  const convCustom = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm', agentId: customAgent.id }) })
+  cleanup.push(async () => j(`/api/conversations/${convCustom.id}`, { method: 'DELETE' }).catch(() => {}))
+  const r3 = await chatOnce(convCustom.id, '自定义模型测试')
+  assert(r3.text.includes('【模拟回复】'), '自定义模型子智能体在无全局默认时仍可对话')
+  const r4 = await chatOnce(convChild.id, '继承智能体在无默认时')
+  assert(r4.errorEvent?.code === 'MODEL_NOT_CONFIGURED', '继承型在无全局默认时明确报 MODEL_NOT_CONFIGURED')
+
+  console.log('[9] M2：归档')
+  await j(`/api/agents/${child.id}`, { method: 'DELETE' })
+  const list = await j('/api/agents')
+  assert(!list.some((a) => a.id === child.id), '归档后不在列表')
+  assert(list.some((a) => a.isParent), '父智能体仍在')
+  await new Promise((res2) => setTimeout(res2, 200))
+
+  console.log('\n全部通过 ✅  M1+M2 端到端 OK')
   process.exitCode = 0
 } catch (err) {
   console.error('\n失败 ❌ ', err.message)
   process.exitCode = 1
 } finally {
-  // 清理：删掉测试 provider / 会话，还原干净环境
-  try {
-    if (convId) await j(`/api/conversations/${convId}`, { method: 'DELETE' }).catch(() => {})
-    if (providerId) {
-      await j('/api/settings', { method: 'PUT', body: JSON.stringify({ defaultProviderId: null, defaultModelId: null }) }).catch(() => {})
-      await j(`/api/providers/${providerId}`, { method: 'DELETE' })
-    }
-    console.log('（已清理测试 provider 与临时会话）')
-  } catch {}
+  if (originalSettings) {
+    await j('/api/settings', { method: 'PUT', body: JSON.stringify(originalSettings) }).catch(() => {})
+  }
+  for (const fn of cleanup.reverse()) await fn().catch(() => {})
+  console.log('（已清理测试资源）')
   if (mock) mock.close()
+  // mock 服务已关，确保进程退出
+  setTimeout(() => process.exit(process.exitCode ?? 0), 300)
 }

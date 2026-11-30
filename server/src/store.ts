@@ -3,6 +3,7 @@ import { encryptSecret, decryptSecret } from './secrets.ts'
 import { AppError, badRequest, jsonParse, newId, notFound, now, USER_MEMBER } from './utils.ts'
 import type {
   AgentDto,
+  AgentInput,
   ConversationDto,
   MemberDto,
   MessageDto,
@@ -199,6 +200,99 @@ export function getParentAgent(): AgentRaw {
 export function listAgents(): AgentDto[] {
   const rows = db.prepare('SELECT * FROM agents WHERE archived = 0 ORDER BY is_parent DESC, created_at').all() as Row[]
   return rows.map((r) => agentToDto(rowToAgent(r)))
+}
+
+// ---------------- Agent 写操作（M2） ----------------
+function clampTemperature(v: unknown): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined
+  return Math.min(Math.max(v, 0), 2)
+}
+
+function validateCustomModel(modelMode: 'inherit' | 'custom', providerId: string | null, modelId: string | null) {
+  if (modelMode !== 'custom') return
+  if (!providerId || !modelId) throw badRequest('自定义模型需要同时选择提供商与模型')
+  const p = getProviderRaw(providerId)
+  if (p.models.length && !p.models.includes(modelId)) throw badRequest('所选模型不在该提供商的模型列表中')
+}
+
+export function createAgent(input: AgentInput): AgentDto {
+  const name = String(input?.name ?? '').trim()
+  if (!name) throw badRequest('智能体名称不能为空')
+  const systemPrompt = String(input?.systemPrompt ?? '').trim()
+  if (!systemPrompt) throw badRequest('系统设定不能为空')
+  const modelMode = input?.modelMode === 'custom' ? 'custom' : 'inherit'
+  const providerId = modelMode === 'custom' ? String(input?.providerId ?? '') || null : null
+  const modelId = modelMode === 'custom' ? String(input?.modelId ?? '') || null : null
+  validateCustomModel(modelMode, providerId, modelId)
+  const temperature = clampTemperature(input?.params?.temperature)
+  const params = temperature === undefined ? {} : { temperature }
+  const tools = Array.isArray(input?.tools) ? [...new Set(input.tools.map(String).filter(Boolean))] : []
+  const id = newId('agent-')
+  db.prepare(
+    `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, provider_id, model_id, params, tools, is_parent, archived, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
+  ).run(
+    id,
+    name,
+    String(input?.avatar ?? '').trim() || '🤖',
+    String(input?.tagline ?? '').slice(0, 60),
+    systemPrompt,
+    modelMode,
+    providerId,
+    modelId,
+    JSON.stringify(params),
+    JSON.stringify(tools),
+    now(),
+  )
+  return agentToDto(getAgentRaw(id))
+}
+
+export function updateAgent(id: string, patch: AgentInput): AgentDto {
+  const a = getAgentRaw(id)
+  const name = patch.name !== undefined ? String(patch.name).trim() || a.name : a.name
+  const avatar = patch.avatar !== undefined ? String(patch.avatar).trim() || a.avatar : a.avatar
+  const tagline = patch.tagline !== undefined ? String(patch.tagline).slice(0, 60) : a.tagline
+  const systemPrompt =
+    patch.systemPrompt !== undefined ? String(patch.systemPrompt).trim() || a.systemPrompt : a.systemPrompt
+
+  let modelMode = a.modelMode
+  let providerId = a.providerId
+  let modelId = a.modelId
+  if (!a.isParent) {
+    // 父智能体模型 = 全局默认，不开放改
+    if (patch.modelMode !== undefined) modelMode = patch.modelMode === 'custom' ? 'custom' : 'inherit'
+    if (modelMode === 'custom') {
+      providerId = patch.providerId !== undefined ? (String(patch.providerId) || providerId) : providerId
+      modelId = patch.modelId !== undefined ? (String(patch.modelId) || modelId) : modelId
+      validateCustomModel('custom', providerId, modelId)
+    } else {
+      providerId = null
+      modelId = null
+    }
+  }
+
+  let paramsJson = JSON.stringify(a.params)
+  if (patch.params !== undefined) {
+    const t = clampTemperature((patch.params as { temperature?: unknown })?.temperature)
+    paramsJson = JSON.stringify(t === undefined ? {} : { temperature: t })
+  }
+  let toolsJson = JSON.stringify(a.tools)
+  if (patch.tools !== undefined) {
+    const tools = Array.isArray(patch.tools) ? [...new Set(patch.tools.map(String).filter(Boolean))] : []
+    toolsJson = JSON.stringify(tools)
+  }
+
+  db.prepare(
+    'UPDATE agents SET name = ?, avatar = ?, tagline = ?, system_prompt = ?, model_mode = ?, provider_id = ?, model_id = ?, params = ?, tools = ? WHERE id = ?',
+  ).run(name, avatar, tagline, systemPrompt, modelMode, providerId, modelId, paramsJson, toolsJson, id)
+  return agentToDto(getAgentRaw(id))
+}
+
+/** 归档（软删除）。历史消息保留；引用该智能体的会话不再由其应答。 */
+export function archiveAgent(id: string) {
+  const a = getAgentRaw(id)
+  if (a.isParent) throw badRequest('父智能体不能归档')
+  db.prepare('UPDATE agents SET archived = 1 WHERE id = ?').run(id)
 }
 
 // ---------------- 模型解析 ----------------

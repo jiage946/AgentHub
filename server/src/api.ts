@@ -58,6 +58,16 @@ export function registerApi(app: FastifyInstance) {
 
   // ---------- 智能体 ----------
   app.get('/api/agents', () => store.listAgents())
+  app.post('/api/agents', (req, reply) => {
+    const a = store.createAgent((req.body ?? {}) as any)
+    reply.code(201)
+    return a
+  })
+  app.patch('/api/agents/:id', (req) => store.updateAgent((req.params as any).id, (req.body ?? {}) as any))
+  app.delete('/api/agents/:id', (req) => {
+    store.archiveAgent((req.params as any).id)
+    return { ok: true }
+  })
 
   // ---------- 会话 ----------
   app.get('/api/conversations', () => store.listConversations())

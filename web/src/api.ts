@@ -1,4 +1,13 @@
-import type { AgentDto, ConversationDto, MessageDto, ProviderDto, ProviderInput, SettingsDto, TestResult } from '../../shared/protocol.ts'
+import type {
+  AgentDto,
+  AgentInput,
+  ConversationDto,
+  MessageDto,
+  ProviderDto,
+  ProviderInput,
+  SettingsDto,
+  TestResult,
+} from '../../shared/protocol.ts'
 
 export class ApiError extends Error {
   code?: string
@@ -6,8 +15,11 @@ export class ApiError extends Error {
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
-    headers: { 'content-type': 'application/json' },
     ...init,
+    headers: {
+      ...(init?.body ? { 'content-type': 'application/json' } : {}),
+      ...(init?.headers ?? {}),
+    },
   })
   const data = await res.json().catch(() => null)
   if (!res.ok) {
@@ -40,6 +52,10 @@ export const api = {
 
   agents: {
     list: () => http<AgentDto[]>('/api/agents'),
+    create: (input: AgentInput) => http<AgentDto>('/api/agents', { method: 'POST', body: JSON.stringify(input) }),
+    update: (id: string, patch: AgentInput) =>
+      http<AgentDto>(`/api/agents/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    archive: (id: string) => http<{ ok: boolean }>(`/api/agents/${id}`, { method: 'DELETE' }),
   },
 
   conversations: {
