@@ -50,6 +50,7 @@ interface State {
   kickMember: (convId: string, agentId: string) => Promise<void>
   updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string }) => Promise<void>
   send: (content: string) => void
+  retry: () => void
   stop: () => void
   showToast: (text: string, kind?: Toast['kind']) => void
   handleEvent: (ev: WsServerEvent) => void
@@ -232,6 +233,13 @@ export const useStore = create<State>((set, get) => ({
     wsClient.send({ type: 'chat.send', conversationId: activeId, content })
   },
 
+  retry: () => {
+    const { activeId } = get()
+    if (!activeId) return
+    set({ generating: true })
+    wsClient.send({ type: 'chat.retry', conversationId: activeId })
+  },
+
   stop: () => {
     const { activeId } = get()
     if (!activeId) return
@@ -299,6 +307,14 @@ export const useStore = create<State>((set, get) => ({
         if (convId)
           patchMessage(set, convId, ev.messageId, (m) => ({ ...m, streaming: false, errorText: ev.error }))
         set({ generating: false })
+        break
+      }
+      case 'message.deleted': {
+        set((st) => {
+          const list = st.messages[ev.conversationId]
+          if (!list) return {}
+          return { messages: { ...st.messages, [ev.conversationId]: list.filter((m) => m.id !== ev.messageId) } }
+        })
         break
       }
       case 'task.progress': {

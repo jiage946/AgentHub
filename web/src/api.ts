@@ -63,6 +63,10 @@ export const api = {
     list: () => http<ToolInfoDto[]>('/api/tools'),
   },
 
+  usage: {
+    get: () => http<import('../../shared/protocol.ts').UsageSummary>('/api/usage'),
+  },
+
   conversations: {
     list: () => http<ConversationDto[]>('/api/conversations'),
     createDm: (agentId?: string | null) =>

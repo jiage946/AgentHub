@@ -114,4 +114,17 @@ export function registerApi(app: FastifyInstance) {
   app.delete('/api/conversations/:id/members/:agentId', (req) =>
     store.removeMemberFromGroup((req.params as any).id, (req.params as any).agentId),
   )
+  app.get('/api/conversations/:id/export', (req, reply) => {
+    const id = (req.params as any).id as string
+    const md = store.exportConversationMarkdown(id)
+    const title = store.getConversationRaw(id).title ?? 'conversation'
+    const ascii = String(title).replace(/[^\x20-\x7e]/g, '_').slice(0, 40) || 'conversation'
+    reply
+      .header('content-type', 'text/markdown; charset=utf-8')
+      .header('content-disposition', `attachment; filename="agent-hub-${ascii}.md"`)
+      .send(md)
+  })
+
+  // ---------- 用量 ----------
+  app.get('/api/usage', () => store.usageSummary())
 }

@@ -577,6 +577,69 @@ export function historyForContext(conversationId: string, maxCount = 50) {
 }
 
 // ---------------- Usage ----------------
+export function usageSummary() {
+  const t = db
+    .prepare('SELECT COUNT(*) calls, COALESCE(SUM(prompt_tokens),0) p, COALESCE(SUM(completion_tokens),0) c FROM usage_log')
+    .get() as Row
+  const byModel = (
+    db
+      .prepare(
+        'SELECT provider, model, COUNT(*) calls, COALESCE(SUM(prompt_tokens),0) p, COALESCE(SUM(completion_tokens),0) c FROM usage_log GROUP BY provider, model ORDER BY (p+c) DESC LIMIT 20',
+      )
+      .all() as Row[]
+  ).map((r) => ({
+    provider: String(r.provider ?? '?'),
+    model: String(r.model ?? '?'),
+    calls: Number(r.calls),
+    promptTokens: Number(r.p),
+    completionTokens: Number(r.c),
+  }))
+  const byDay = (
+    db
+      .prepare(
+        "SELECT strftime('%Y-%m-%d', created_at/1000, 'unixepoch', 'localtime') day, COUNT(*) calls, COALESCE(SUM(prompt_tokens),0)+COALESCE(SUM(completion_tokens),0) tokens FROM usage_log GROUP BY day ORDER BY day DESC LIMIT 14",
+      )
+      .all() as Row[]
+  )
+    .reverse()
+    .map((r) => ({ day: String(r.day), calls: Number(r.calls), tokens: Number(r.tokens) }))
+  return {
+    totals: { calls: Number(t.calls), promptTokens: Number(t.p), completionTokens: Number(t.c) },
+    byModel,
+    byDay,
+  }
+}
+
+// ---------------- 会话导出 ----------------
+export function exportConversationMarkdown(id: string): string {
+  const r = getConversationRaw(id)
+  const dto = conversationToDto(r)
+  const all = (
+    db.prepare("SELECT * FROM messages WHERE conversation_id = ? AND kind IN ('text','system','task') ORDER BY created_at ASC, id ASC").all(id) as MsgRow[]
+  ).map(rowToMessageDto)
+  const fmt = (ts: number) => new Date(ts).toLocaleString('zh-CN')
+  const lines: string[] = [
+    `# ${dto.title ?? '会话导出'}`,
+    '',
+    `- 导出时间：${fmt(Date.now())}`,
+    `- 类型：${dto.kind === 'group' ? '群聊' : '单聊'}`,
+    `- 成员：${dto.members.map((m) => `${m.avatar}${m.name}`).join('、')}`,
+    '',
+    '---',
+    '',
+  ]
+  for (const m of all) {
+    if (m.senderType === 'system') {
+      lines.push(`> ⚙️ ${m.content.replace(/\n/g, ' ')}`, '')
+      continue
+    }
+    const who = m.senderType === 'user' ? '🙋 用户' : `${m.agentAvatar ?? '🤖'} ${m.agentName ?? '智能体'}`
+    const modelTag = m.meta?.model ? ` \`${m.meta.model}\`` : ''
+    lines.push(`### ${who} · ${fmt(m.createdAt)}${modelTag}`, '', m.content || '（空）', '')
+  }
+  return lines.join('\n')
+}
+
 export function recordUsage(input: {
   conversationId: string | null
   agentId: string | null

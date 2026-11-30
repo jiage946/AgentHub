@@ -293,11 +293,111 @@ export default function SettingsPage() {
             )}
           </section>
 
-          <p className="pb-8 text-center text-[10px] text-slate-600">
-            Agent Hub · M1 —— 子智能体（M2）与群聊（M3+）在路上
+          <p className="pb-2 text-center text-[10px] text-slate-600">
+            Agent Hub · M1–M5 —— 完整功能版
           </p>
+          <UsageCard />
         </div>
       </div>
     </div>
+  )
+}
+
+function fmtNum(n: number): string {
+  if (n >= 10000) return (n / 1000).toFixed(1) + 'k'
+  return String(n)
+}
+
+function UsageCard() {
+  const [usage, setUsage] = useState<import('../../../shared/protocol.ts').UsageSummary | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      setUsage(await api.usage.get())
+    } catch (e: any) {
+      useStore.getState().showToast(e?.message ?? '加载用量失败', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (!usage) {
+    return (
+      <section className={cardCls}>
+        <h2 className="mb-1 font-semibold">用量统计</h2>
+        <p className="mb-3 text-xs text-slate-500">各模型的调用次数与 token 消耗。</p>
+        <button onClick={() => void load()} disabled={loading} className={btnPrimary}>
+          {loading ? '加载中…' : '查看用量'}
+        </button>
+      </section>
+    )
+  }
+
+  const maxDay = Math.max(1, ...usage.byDay.map((d) => d.tokens))
+  return (
+    <section className={cardCls}>
+      <div className="mb-3 flex items-center">
+        <h2 className="font-semibold">用量统计</h2>
+        <button onClick={() => void load()} className={`${btnGhost} ml-auto text-xs`}>
+          刷新
+        </button>
+      </div>
+      <div className="mb-4 grid grid-cols-3 gap-3 text-center">
+        {[
+          ['调用次数', usage.totals.calls],
+          ['输入 tokens', usage.totals.promptTokens],
+          ['输出 tokens', usage.totals.completionTokens],
+        ].map(([label, val]) => (
+          <div key={label} className="rounded-lg bg-black/20 py-3">
+            <div className="text-lg font-semibold text-indigo-300">{fmtNum(val as number)}</div>
+            <div className="text-[10px] text-slate-500">{label}</div>
+          </div>
+        ))}
+      </div>
+
+      {usage.byModel.length > 0 && (
+        <table className="mb-4 w-full text-left text-xs">
+          <thead className="text-slate-500">
+            <tr>
+              <th className="py-1 font-normal">提供商 / 模型</th>
+              <th className="py-1 text-right font-normal">次数</th>
+              <th className="py-1 text-right font-normal">输入</th>
+              <th className="py-1 text-right font-normal">输出</th>
+            </tr>
+          </thead>
+          <tbody>
+            {usage.byModel.map((m, i) => (
+              <tr key={i} className="border-t border-white/5">
+                <td className="py-1.5">
+                  <span className="text-slate-400">{m.provider}/</span>
+                  {m.model}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">{m.calls}</td>
+                <td className="py-1.5 text-right tabular-nums text-slate-400">{fmtNum(m.promptTokens)}</td>
+                <td className="py-1.5 text-right tabular-nums text-slate-400">{fmtNum(m.completionTokens)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {usage.byDay.length > 0 && (
+        <div>
+          <div className="mb-1.5 text-xs text-slate-500">近期按天 token</div>
+          <div className="flex h-20 items-end gap-1">
+            {usage.byDay.map((d) => (
+              <div
+                key={d.day}
+                className="group relative flex-1 rounded-t bg-indigo-500/40 hover:bg-indigo-500/70"
+                style={{ height: `${Math.max(3, (d.tokens / maxDay) * 100)}%` }}
+                title={`${d.day}：${d.calls} 次 / ${d.tokens} tokens`}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   )
 }

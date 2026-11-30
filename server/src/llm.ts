@@ -24,7 +24,8 @@ export type LlmStreamEvent =
   | { type: 'finish'; toolCalls: AccumulatedToolCall[] }
 
 function clientFor(p: ProviderRaw): OpenAI {
-  return new OpenAI({ baseURL: p.baseUrl.replace(/\/+$/, ''), apiKey: p.apiKey || 'EMPTY' })
+  // 超时 120s、重试 1 次（设计 §6）；再失败就明确报错，配合界面的"重试"按钮使用
+  return new OpenAI({ baseURL: p.baseUrl.replace(/\/+$/, ''), apiKey: p.apiKey || 'EMPTY', timeout: 120_000, maxRetries: 1 })
 }
 
 /**

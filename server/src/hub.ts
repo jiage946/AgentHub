@@ -67,29 +67,31 @@ export class Hub implements TurnEvents {
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
       this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
 
-      const ac = new AbortController()
-      this.runs.set(conversationId, ac)
-      try {
-        if (String(conv.kind) === 'group') {
-          const settings = store.getGroupSettings(conversationId)
-          const mentioned = pickMentionedAgents(content, conversationId)
-          if (mentioned.length > 0) {
-            await this.runChain(conversationId, mentioned, ac, settings.allowHandoff)
-          } else if (settings.mode === 'auto') {
-            await this.runAutoLoop(conversationId, settings.maxRounds, settings.allowHandoff, ac)
-          }
-          // 提及模式下没人被点名：消息只入群上下文，不应答
-        } else {
-          const responders = store.responderAgentsFor(conversationId)
-          if (responders.length === 0) {
-            this.broadcastSystem(conversationId, '当前会话没有可应答的智能体成员。')
-            return
-          }
-          await this.runChain(conversationId, responders, ac, false)
-        }
-      } finally {
-        this.runs.delete(conversationId)
+      await this.runTurn(conversationId, conv, content)
+    } else if (ev?.type === 'chat.retry') {
+      const conversationId = String(ev.conversationId ?? '')
+      if (!conversationId) return
+      const conv = store.getConversationRaw(conversationId)
+      if (this.runs.has(conversationId)) {
+        return sendJson(ws, { type: 'error', code: 'BUSY', message: '该会话正在生成回复，请先停止或等待完成' })
       }
+      // 找到最后一条用户消息；移除其后所有失败/停止的智能体消息后重跑
+      const lastUser = db
+        .prepare("SELECT * FROM messages WHERE conversation_id = ? AND sender_type = 'user' ORDER BY created_at DESC, id DESC LIMIT 1")
+        .get(conversationId) as Row | undefined
+      if (!lastUser) {
+        return sendJson(ws, { type: 'error', code: 'NOTHING_TO_RETRY', message: '没有可重试的消息' })
+      }
+      const bad = db
+        .prepare(
+          "SELECT id FROM messages WHERE conversation_id = ? AND sender_type = 'agent' AND created_at > ? AND (meta LIKE '%\"error\"%' OR meta LIKE '%\"stopped\"%')",
+        )
+        .all(conversationId, Number(lastUser.created_at)) as Row[]
+      for (const b of bad) {
+        db.prepare('DELETE FROM messages WHERE id = ?').run(String(b.id))
+        this.broadcast({ type: 'message.deleted', messageId: String(b.id), conversationId })
+      }
+      await this.runTurn(conversationId, conv, String(lastUser.content ?? ''))
     } else if (ev?.type === 'chat.stop') {
       const conversationId = String(ev.conversationId ?? '')
       const ac = this.runs.get(conversationId)
@@ -97,6 +99,33 @@ export class Hub implements TurnEvents {
         ac.abort()
         this.broadcast({ type: 'chat.stopped', conversationId })
       }
+    }
+  }
+
+  /** 路由一轮应答（dm / 群提及 / 群自动）。调用方保证已做 busy 检查。 */
+  private async runTurn(conversationId: string, conv: Row, content: string) {
+    const ac = new AbortController()
+    this.runs.set(conversationId, ac)
+    try {
+      if (String(conv.kind) === 'group') {
+        const settings = store.getGroupSettings(conversationId)
+        const mentioned = pickMentionedAgents(content, conversationId)
+        if (mentioned.length > 0) {
+          await this.runChain(conversationId, mentioned, ac, settings.allowHandoff)
+        } else if (settings.mode === 'auto') {
+          await this.runAutoLoop(conversationId, settings.maxRounds, settings.allowHandoff, ac)
+        }
+        // 提及模式下没人被点名：消息只入群上下文，不应答
+      } else {
+        const responders = store.responderAgentsFor(conversationId)
+        if (responders.length === 0) {
+          this.broadcastSystem(conversationId, '当前会话没有可应答的智能体成员。')
+          return
+        }
+        await this.runChain(conversationId, responders, ac, false)
+      }
+    } finally {
+      this.runs.delete(conversationId)
     }
   }
 
@@ -134,6 +163,7 @@ export class Hub implements TurnEvents {
         signal: ac.signal,
         extraSystemNote: note,
         handoffMembers: otherNames,
+        admin: agent.isParent,
       })
 
       if (res.handoff?.to && handoffAllowed && hops < MAX_HANDOFF_HOPS && !ac.signal.aborted) {

@@ -5,9 +5,13 @@ import http from 'node:http'
  * 行为脚本：
  *  - 最后一条 user 消息含 "[[tool]]" 且请求带 tools 且尚无 tool 结果 → 返回 tool_call: now
  *  - 含 "[[handoff]]" 且 tools 里有 handoff 且尚无 tool 结果 → 返回 tool_call: handoff(to=smoke-乙)
+ *  - 含 "[[createagent]]" 且 tools 里有 create_agent 且尚无 tool 结果 → 返回 tool_call: create_agent
+ *  - 含 "[[failonce]]"：该文本第一次请求返回 500，之后正常（用于验证重试）
  *  - 非流式且提示词含 "群聊的调度器" → 返回 {"speakers":["<第一个成员id>"]}
  *  - 其他 → 流式回显文本（若已带 tool 结果会注明）
  */
+const failCounts = new Map()
+
 export function startMock(port = 9394) {
   const server = http.createServer((req, res) => {
     if (req.method === 'POST' && String(req.url).endsWith('/chat/completions')) {
@@ -25,6 +29,18 @@ export function startMock(port = 9394) {
         const userText = String(lastUser?.content ?? '')
         const hasToolResult = messages.some((m) => m.role === 'tool')
         const toolNames = (j.tools ?? []).map((t) => t.function?.name).filter(Boolean)
+
+        // 对该文本的前两次请求必失败（配合 maxRetries=1：首次调用+重试都失败 → 上层得到错误；之后成功，测试重试路径）
+        if (userText.includes('[[failonce]]') && !hasToolResult) {
+          const n = (failCounts.get(userText) ?? 0) + 1
+          failCounts.set(userText, n)
+          if (n <= 2) {
+            res.writeHead(500, { 'content-type': 'application/json' })
+            res.end(JSON.stringify({ error: { message: 'mock 故意失败（第' + n + '次）' } }))
+            return
+          }
+        }
+
 
         // 调度器路径（非流式 JSON）
         if (!j.stream && userText.includes('群聊的调度器')) {
@@ -47,6 +63,8 @@ export function startMock(port = 9394) {
           let toolCall = null
           if (userText.includes('[[handoff]]') && toolNames.includes('handoff')) {
             toolCall = { name: 'handoff', args: JSON.stringify({ to: 'smoke-乙', instruction: '接力完成第二部分' }) }
+          } else if (userText.includes('[[createagent]]') && toolNames.includes('create_agent')) {
+            toolCall = { name: 'create_agent', args: JSON.stringify({ name: 'smoke-工具建', tagline: '工具创建', system_prompt: '由父智能体用工具创建' }) }
           } else if (userText.includes('[[tool]]') && toolNames.includes('now')) {
             toolCall = { name: 'now', args: '{}' }
           }

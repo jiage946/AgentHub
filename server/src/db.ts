@@ -87,12 +87,15 @@ export function initDb() {
 }
 
 function seed() {
-  const parent = db.prepare('SELECT id FROM agents WHERE id = ?').get(PARENT_AGENT_ID)
+  const parent = db.prepare('SELECT id, system_prompt FROM agents WHERE id = ?').get(PARENT_AGENT_ID) as Row | undefined
   if (!parent) {
     db.prepare(
       `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, is_parent, created_at)
        VALUES (?, ?, ?, ?, ?, 'inherit', 1, ?)`,
     ).run(PARENT_AGENT_ID, PARENT_AGENT_NAME, PARENT_AGENT_AVATAR, '主助手与总调度', PARENT_SYSTEM_PROMPT, now())
+  } else if (!String(parent.system_prompt ?? '').includes('create_agent')) {
+    // 一次性升级：旧版提示词 → 具备管理工具的说明（用户手动改过的不动）
+    db.prepare('UPDATE agents SET system_prompt = ? WHERE id = ?').run(PARENT_SYSTEM_PROMPT, PARENT_AGENT_ID)
   }
   const anyConv = db.prepare('SELECT id FROM conversations LIMIT 1').get()
   if (!anyConv) {

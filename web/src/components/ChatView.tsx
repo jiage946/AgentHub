@@ -39,6 +39,15 @@ export default function ChatView() {
         <div className="truncate text-xs text-slate-500">
           {conv?.members.map((m) => (m.agentId === USER_MEMBER ? '我' : m.name)).join('、')}
         </div>
+        {conv && (
+          <a
+            href={`/api/conversations/${conv.id}/export`}
+            className="ml-auto shrink-0 rounded-md border border-white/10 px-2.5 py-1 text-xs text-slate-400 hover:bg-white/5"
+            title="导出为 Markdown 文件"
+          >
+            ⬇ 导出
+          </a>
+        )}
       </header>
 
       {notConfigured && (

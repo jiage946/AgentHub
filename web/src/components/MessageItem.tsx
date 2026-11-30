@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { useStore } from '../store.ts'
 import type { UiMsg } from '../store.ts'
 
 const fmtTime = (ts: number) =>
@@ -71,6 +72,14 @@ export default function MessageItem({ m }: { m: UiMsg }) {
           {m.errorText && (
             <div className="mt-2 rounded-md bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-red-400">
               生成失败：{m.errorText}
+              {!m.streaming && (
+                <button
+                  onClick={() => useStore.getState().retry()}
+                  className="ml-3 rounded border border-red-400/40 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-500/20"
+                >
+                  重试
+                </button>
+              )}
             </div>
           )}
           {m.meta?.stopped && <div className="mt-1 text-[10px] text-slate-500">（已停止生成）</div>}

@@ -2,6 +2,7 @@ import * as store from './store.ts'
 import { buildChatMessages } from './context.ts'
 import { mapLlmError, streamChat, type AccumulatedToolCall, type ChatMessage, type UsageOut } from './llm.ts'
 import { openAiToolSpecs, handoffToolSpec, runTool } from './tools/registry.ts'
+import { ADMIN_NAMES, adminToolSpecs, runAdminTool } from './tools/admin.ts'
 import type { MessageMeta, WsServerEvent } from '../../shared/protocol.ts'
 
 export interface TurnEvents {
@@ -31,6 +32,8 @@ export async function runAgentTurn(opts: {
   extraSystemNote?: string | null
   /** 允许转交时的候选成员名（不含自己） */
   handoffMembers?: string[]
+  /** 父智能体：注入管理类工具（对话式创建智能体/拉群） */
+  admin?: boolean
 }): Promise<TurnResult> {
   const { conversationId, agent, emit, signal } = opts
   let messageId: string | null = null
@@ -63,6 +66,7 @@ export async function runAgentTurn(opts: {
 
     const specs: unknown[] = openAiToolSpecs(agent.tools ?? [])
     if (opts.handoffMembers?.length) specs.push(handoffToolSpec(opts.handoffMembers))
+    if (opts.admin) specs.push(...adminToolSpecs())
     const usage: UsageOut = {}
 
     let step = 0
@@ -125,7 +129,9 @@ export async function runAgentTurn(opts: {
 
         const t0 = Date.now()
         try {
-          const out = await runTool(fc.name, fc.args)
+          const out = ADMIN_NAMES.has(fc.name)
+            ? await runAdminTool(fc.name, JSON.parse(fc.args || '{}'), { conversationId, callerName: agent.name })
+            : await runTool(fc.name, fc.args)
           entry.state = 'done'
           entry.ms = Date.now() - t0
           messages.push({ role: 'tool', tool_call_id: fc.id, content: out })

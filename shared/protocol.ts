@@ -82,10 +82,12 @@ export interface MessageDto {
 // ---------- WS 协议 ----------
 export type WsClientEvent =
   | { type: 'chat.send'; conversationId: string; content: string }
+  | { type: 'chat.retry'; conversationId: string }
   | { type: 'chat.stop'; conversationId: string }
 
 export type WsServerEvent =
   | { type: 'message.new'; message: MessageDto } // 已落库的完整消息（用户/系统）
+  | { type: 'message.deleted'; messageId: string; conversationId: string }
   | { type: 'message.started'; messageId: string; conversationId: string; senderAgentId: string; senderName: string; senderAvatar: string }
   | { type: 'message.delta'; messageId: string; text: string }
   | { type: 'message.completed'; messageId: string; content: string; meta: MessageMeta }
@@ -127,4 +129,10 @@ export interface ToolInfoDto {
   id: string
   name: string
   description: string
+}
+
+export interface UsageSummary {
+  totals: { calls: number; promptTokens: number; completionTokens: number }
+  byModel: { provider: string; model: string; calls: number; promptTokens: number; completionTokens: number }[]
+  byDay: { day: string; calls: number; tokens: number }[]
 }

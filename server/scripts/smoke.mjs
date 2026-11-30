@@ -51,6 +51,7 @@ function chatOnce(conversationId, content) {
       if (ev.type === 'message.delta') text += ev.text
       if (ev.type === 'task.progress') taskProgress.push({ step: ev.step, tool: ev.tool, state: ev.state })
       if (ev.type === 'message.completed') done({ text, sawUser, sawStarted, meta: ev.meta, taskProgress })
+      if (ev.type === 'message.error') done({ text, sawUser, sawStarted, errorText: ev.error, taskProgress })
       if (ev.type === 'error') done({ text, sawUser, sawStarted, errorEvent: ev, taskProgress })
     })
     ws.on('error', (e) => {
@@ -60,8 +61,8 @@ function chatOnce(conversationId, content) {
   })
 }
 
-/** 群聊用：收集 expect 条回复（或等待 waitMs 收满为止），返回完成事件与发送者映射 */
-function chatMulti(conversationId, content, expect, waitMs = 12000) {
+/** 群聊/重试用：收集 expect 条回复（或等待 waitMs 收满为止），返回完成事件与发送者映射 */
+function chatMulti(conversationId, content, expect, waitMs = 12000, sendEvent = null) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(WS_URL)
     const senderOf = new Map()
@@ -80,7 +81,7 @@ function chatMulti(conversationId, content, expect, waitMs = 12000) {
       resolve({ completions, errors })
     }
     const timer = setTimeout(finish, waitMs)
-    ws.on('open', () => ws.send(JSON.stringify({ type: 'chat.send', conversationId, content })))
+    ws.on('open', () => ws.send(JSON.stringify(sendEvent ?? { type: 'chat.send', conversationId, content })))
     ws.on('message', (raw) => {
       const ev = JSON.parse(String(raw))
       if (ev.type === 'message.started') senderOf.set(ev.messageId, ev.senderAgentId)
@@ -89,6 +90,7 @@ function chatMulti(conversationId, content, expect, waitMs = 12000) {
         if (completions.length >= expect) finish()
       }
       if (ev.type === 'error') errors.push(ev)
+      if (ev.type === 'message.error') errors.push({ code: 'MESSAGE_ERROR', message: ev.error })
       if (expect === 0 && ev.type === 'message.new' && ev.message.senderType === 'user') {
         quietTimer = setTimeout(finish, 1500) // 没点名：等 1.5s 确认无人应答
       }
@@ -274,9 +276,45 @@ try {
     const hmsgs = await j(`/api/conversations/${gH.id}/messages`)
     assert(hmsgs.some((m) => m.kind === 'system' && m.meta?.handoff), '转交以系统消息留痕')
   }
+  console.log('[16] M5：父智能体管理工具（一句话建智能体）')
+  const rAdm = await chatOnce(parentConv.id, '[[createagent]] 帮我建个智能体')
+  assert(rAdm.meta?.toolCalls?.[0]?.tool === 'create_agent' && rAdm.meta.toolCalls[0].state === 'done', 'create_agent 工具执行完成')
+  {
+    const list = await j('/api/agents')
+    const created = list.find((a) => a.name === 'smoke-工具建')
+    assert(!!created, '工具创建的子智能体出现在列表')
+    cleanup.push(async () => j(`/api/agents/${created.id}`, { method: 'DELETE' }).catch(() => {}))
+  }
+
+  console.log('[17] M5：用量统计')
+  const usage = await j('/api/usage')
+  assert(usage.totals.calls > 0, `调用次数 ${usage.totals.calls} 已记录`)
+  assert(usage.byModel.some((m) => m.model === 'mock-1'), '按模型汇总含 mock-1')
+  assert(usage.byDay.length >= 1, `按天统计 ${usage.byDay.length} 天`)
+
+  console.log('[18] M5：会话导出')
+  const exp = await fetch(`${BASE}/api/conversations/${parentConv.id}/export`)
+  const expText = await exp.text()
+  assert(exp.ok && exp.headers.get('content-type')?.includes('markdown'), '导出为 markdown 附件')
+  assert(expText.includes('帮我建个智能体') && expText.includes('模拟回复'), '导出内容含对话记录')
+
+  console.log('[19] M5：失败重试（chat.retry 清除失败消息并续上）')
+  const failAgent = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-重试', systemPrompt: '测试' }) })
+  cleanup.push(async () => j(`/api/agents/${failAgent.id}`, { method: 'DELETE' }).catch(() => {}))
+  const convFail = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm', agentId: failAgent.id }) })
+  cleanup.push(async () => j(`/api/conversations/${convFail.id}`, { method: 'DELETE' }).catch(() => {}))
+  const rFail = await chatOnce(convFail.id, '[[failonce]] 先失败一次')
+  assert(!!rFail.errorText, `首次生成失败并提示：${String(rFail.errorText).slice(0, 40)}…`)
+  const rRetry = await chatMulti(convFail.id, null, 1, 20000, { type: 'chat.retry', conversationId: convFail.id })
+  assert(rRetry.completions.length === 1, '重试后收到一条完整回复')
+  {
+    const fm = await j(`/api/conversations/${convFail.id}/messages`)
+    const agentsMsgs = fm.filter((m) => m.senderType === 'agent')
+    assert(agentsMsgs.length === 1 && !agentsMsgs[0].meta?.error, '失败消息已清除，历史里只有成功的回复')
+  }
   await new Promise((res2) => setTimeout(res2, 200))
 
-  console.log('\n全部通过 ✅  M1–M4 端到端 OK')
+  console.log('\n全部通过 ✅  M1–M5 端到端 OK')
   process.exitCode = 0
 } catch (err) {
   console.error('\n失败 ❌ ', err.message)
