@@ -35,6 +35,7 @@ interface State {
   agents: AgentDto[]
   tools: ToolInfoDto[]
   toast: Toast | null
+  lightboxUrl: string | null
 
   setView: (v: 'chat' | 'settings' | 'agents') => void
   init: () => Promise<void>
@@ -53,6 +54,8 @@ interface State {
   retry: () => void
   stop: () => void
   showToast: (text: string, kind?: Toast['kind']) => void
+  openLightbox: (url: string) => void
+  closeLightbox: () => void
   handleEvent: (ev: WsServerEvent) => void
 }
 
@@ -87,6 +90,7 @@ export const useStore = create<State>((set, get) => ({
   agents: [],
   tools: [],
   toast: null,
+  lightboxUrl: null,
 
   setView: (view) => set({ view }),
 
@@ -245,6 +249,9 @@ export const useStore = create<State>((set, get) => ({
     if (!activeId) return
     wsClient.send({ type: 'chat.stop', conversationId: activeId })
   },
+
+  openLightbox: (url) => set({ lightboxUrl: url }),
+  closeLightbox: () => set({ lightboxUrl: null }),
 
   showToast: (text, kind = 'info') => {
     const id = Date.now()

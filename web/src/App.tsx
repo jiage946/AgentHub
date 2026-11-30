@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar.tsx'
 import ChatView from './components/ChatView.tsx'
 import SettingsPage from './components/SettingsPage.tsx'
 import AgentsPage from './components/AgentsPage.tsx'
+import Lightbox from './components/Lightbox.tsx'
 
 export default function App() {
   const view = useStore((s) => s.view)
@@ -28,6 +29,7 @@ export default function App() {
           {toast.text}
         </div>
       )}
+      <Lightbox />
     </div>
   )
 }

@@ -32,6 +32,21 @@ function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/p
 
 const IMG_LINE = /^\s*!\[([^\]]*)\]\((\/uploads\/[^)\s]+)\)\s*$/
 
+/** 所有聊天气泡里的图片都可点击放大 */
+function ZoomImg({ src, alt, className }: { src?: string; alt?: string; className?: string }) {
+  const openLightbox = useStore((s) => s.openLightbox)
+  if (!src) return null
+  return (
+    <img
+      src={src}
+      alt={alt || '图片'}
+      onClick={() => openLightbox(src)}
+      title="点击查看大图"
+      className={`cursor-zoom-in ${className ?? ''}`}
+    />
+  )
+}
+
 /** 用户气泡：整行的图片引用渲染成图，其余保持纯文本（保真） */
 function UserContent({ text }: { text: string }) {
   const lines = text.split('\n')
@@ -40,7 +55,7 @@ function UserContent({ text }: { text: string }) {
     .filter(({ l }) => IMG_LINE.test(l))
     .map(({ l, i }) => {
       const m = IMG_LINE.exec(l)!
-      return <img key={i} src={m[2]} alt={m[1] || '图片'} className="my-1 max-h-72 rounded-lg" />
+      return <ZoomImg key={i} src={m[2]} alt={m[1]} className="my-1 max-h-72 rounded-lg" />
     })
   const rest = lines.filter((l) => !IMG_LINE.test(l)).join('\n')
   return (
@@ -87,7 +102,9 @@ export default function MessageItem({ m }: { m: UiMsg }) {
             </div>
           ) : m.content ? (
             <div className={`md prose prose-invert prose-sm max-w-none ${m.streaming ? 'cursor-blink' : ''}`}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: ZoomImg as any }}>
+                {m.content}
+              </ReactMarkdown>
             </div>
           ) : null}
           {m.errorText && (
