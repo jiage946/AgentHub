@@ -207,15 +207,26 @@ export class Hub implements TurnEvents {
       }
 
       const decided: AgentRaw[] = []
+      const judged: NonNullable<MessageMeta['judgments']> = []
       let firstErr: string | null = null
       let anyJudged = false
       for (const m of members) {
         if (ac.signal.aborted) break
+        const t0 = Date.now()
         const verdict = await selfCheckSpeaking(m, conversationId, ac.signal)
-        if (verdict.v === 'yes') decided.push(m)
-        else if (verdict.v === 'no') anyJudged = true
-        else if (!firstErr) firstErr = verdict.reason
+        const ms = Date.now() - t0
+        if (verdict.v === 'yes') {
+          decided.push(m)
+          judged.push({ name: m.name, v: 'yes', ms })
+        } else if (verdict.v === 'no') {
+          anyJudged = true
+          judged.push({ name: m.name, v: 'ignore', ms })
+        } else {
+          if (!firstErr) firstErr = verdict.reason
+          judged.push({ name: m.name, v: 'error', ms, reason: verdict.reason })
+        }
       }
+      let fallbackName: string | undefined
       if (decided.length === 0) {
         // 区分"模型故障导致的全体沉默"与"成员确实都不想接话"；只在首轮提示一次，别刷屏
         if (round === 0 && firstErr && !anyJudged) {
@@ -225,14 +236,29 @@ export class Hub implements TurnEvents {
         // 兜底：用户在找人/求互动而无人自发应答 → 让最久没说话的成员接一句（保证有人理）
         if (round === 0 && seeksEngagement(userContent)) {
           const fb = this.pickLeastRecentSpeaker(conversationId, members)
-          if (fb) decided.push(fb)
+          if (fb) {
+            decided.push(fb)
+            fallbackName = fb.name
+          }
         }
-        if (decided.length === 0) break // 无人开口且无需兜底 → 自然结束
+        if (decided.length === 0) {
+          if (round === 0 && judged.length > 0) this.emitJudgments(conversationId, judged)
+          break
+        }
       }
+      if (round === 0 && judged.length > 0) this.emitJudgments(conversationId, judged, fallbackName)
 
       const allowHandoff = store.getGroupSettings(conversationId).allowHandoff
       await this.runChain(conversationId, decided, ac, allowHandoff)
     }
+  }
+
+  /** 把本轮"要不要接话"的判定过程透明化：一条可渲染的结构化系统行（导出为纯文本） */
+  private emitJudgments(conversationId: string, judged: NonNullable<MessageMeta['judgments']>, fallback?: string) {
+    const VTEXT = { yes: '想接', ignore: '忽略', error: '失败' } as const
+    const parts = judged.map((j) => `${j.name}·${VTEXT[j.v]}${j.v === 'error' && j.reason ? `(${String(j.reason).slice(0, 40)})` : ''}`)
+    const text = `👀 接话判定：${parts.join('　')}${fallback ? `　→　无人应答，由「${fallback}」兜底` : ''}`
+    this.broadcastSystem(conversationId, text, { judgments: judged, ...(fallback ? { fallback } : {}) })
   }
 
   /** 兜底选人：最久没发言的成员（从未发言视为最久），并列取名单顺序第一 */

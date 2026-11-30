@@ -66,8 +66,35 @@ function UserContent({ text }: { text: string }) {
   )
 }
 
+const VBADGE: Record<string, string> = {
+  yes: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+  ignore: 'text-slate-500 border-white/10 bg-white/[0.03]',
+  error: 'text-red-400 border-red-500/30 bg-red-500/10',
+}
+
+function JudgmentLine({ m }: { m: UiMsg }) {
+  const judged = (m.meta?.judgments ?? []) as { name: string; v: string; ms?: number; reason?: string }[]
+  const fallback = m.meta?.fallback as string | undefined
+  return (
+    <div className="py-1 text-center text-[11px] text-slate-500">
+      <span className="mr-1.5">👀 接话判定</span>
+      {judged.map((j, i) => (
+        <span
+          key={i}
+          title={`${j.v === 'yes' ? '想接话' : j.v === 'ignore' ? '选择忽略' : '判定失败：' + (j.reason ?? '')}${j.ms ? `（${(j.ms / 1000).toFixed(1)}s）` : ''}`}
+          className={`mx-0.5 inline-block rounded border px-1.5 py-px ${VBADGE[j.v] ?? VBADGE.ignore}`}
+        >
+          {j.name}·{j.v === 'yes' ? '想接' : j.v === 'ignore' ? '忽略' : '失败'}
+        </span>
+      ))}
+      {fallback && <span className="ml-1.5 text-amber-400/80">→ 由「{fallback}」兜底</span>}
+    </div>
+  )
+}
+
 export default function MessageItem({ m }: { m: UiMsg }) {
   if (m.senderType === 'system' || m.kind === 'system') {
+    if (m.meta?.judgments) return <JudgmentLine m={m} />
     return <div className="py-1 text-center text-xs text-slate-500">{m.content}</div>
   }
 

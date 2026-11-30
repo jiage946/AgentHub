@@ -280,6 +280,11 @@ try {
       await j(`/api/conversations/${gfb.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 1 }) })
       const fb = await chatMulti(gfb.id, '你们在干什么呢？', 1, 20000)
       assert(fb.completions.length === 1, '找人的消息全员沉默时有成员兜底回应')
+      {
+        const jm = await j(`/api/conversations/${gfb.id}/messages`)
+        const jrow = jm.find((m) => m.meta?.judgments)
+        assert(jrow && jrow.meta.judgments.length >= 1 && jrow.meta.judgments[0].v === 'ignore' && jrow.meta.fallback, '判定过程可视化（meta.judgments + 兜底标记）')
+      }
       const fb2 = await chatMulti(gfb.id, '好的我睡了', 0, 12000)
       assert(fb2.completions.length === 0 && fb2.gotIdle, '不需要回应的话仍保持安静（兜底不误触发）')
     }

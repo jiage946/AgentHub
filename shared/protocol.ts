@@ -62,6 +62,10 @@ export interface MessageMeta {
   toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error' }[]
   handoff?: { from: string; to: string; instruction?: string }
   dispatch?: { speakers: string[]; reason?: string }
+  /** 自动模式判定透明化：每个成员"要不要接话"的判定结果 */
+  judgments?: { name: string; v: 'yes' | 'ignore' | 'error'; ms?: number; reason?: string }[]
+  /** 全员沉默时兜底发言的成员名 */
+  fallback?: string
   [k: string]: unknown
 }
 
