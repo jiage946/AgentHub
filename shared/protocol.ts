@@ -94,6 +94,7 @@ export type WsServerEvent =
   | { type: 'message.error'; messageId: string; error: string }
   | { type: 'task.progress'; messageId: string; step: number; tool: string; state: 'running' | 'done' | 'error'; brief?: string }
   | { type: 'chat.stopped'; conversationId: string }
+  | { type: 'chat.idle'; conversationId: string } // 本轮不会再有回复（含无人接话/调度失败），前端据此复位
   | { type: 'error'; code: string; message: string }
 
 export const USER_MEMBER = '__user__'

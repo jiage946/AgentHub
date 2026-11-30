@@ -342,6 +342,11 @@ export const useStore = create<State>((set, get) => ({
         set({ generating: false })
         break
       }
+      case 'chat.idle': {
+        // 服务端本轮已结束（含无人接话/调度失败等静默路径），按钮必须复位
+        set({ generating: false })
+        break
+      }
       case 'error': {
         set({ generating: false })
         if (ev.code === 'MODEL_NOT_CONFIGURED') {

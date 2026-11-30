@@ -44,8 +44,14 @@ export function startMock(port = 9394) {
 
         // 调度器路径（非流式 JSON）
         if (!j.stream && userText.includes('群聊的调度器')) {
-          const m = /id=([A-Za-z0-9_-]+)/.exec(userText)
-          const speakers = m ? [m[1]] : []
+          let speakers = []
+          if (userText.includes('[[vianame]]')) {
+            const nm = /名字=([^\s：:]+)/.exec(userText)
+            speakers = nm ? [nm[1]] : []
+          } else {
+            const m = /id=([A-Za-z0-9_-]+)/.exec(userText)
+            speakers = m ? [m[1]] : []
+          }
           res.writeHead(200, { 'content-type': 'application/json' })
           res.end(
             JSON.stringify({

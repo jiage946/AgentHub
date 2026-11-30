@@ -68,6 +68,7 @@ function chatMulti(conversationId, content, expect, waitMs = 12000, sendEvent = 
     const senderOf = new Map()
     const completions = []
     const errors = []
+    let gotIdle = false
     let done = false
     let quietTimer = null
     const finish = () => {
@@ -78,7 +79,7 @@ function chatMulti(conversationId, content, expect, waitMs = 12000, sendEvent = 
       try {
         ws.close()
       } catch {}
-      resolve({ completions, errors })
+      resolve({ completions, errors, gotIdle })
     }
     const timer = setTimeout(finish, waitMs)
     ws.on('open', () => ws.send(JSON.stringify(sendEvent ?? { type: 'chat.send', conversationId, content })))
@@ -91,8 +92,12 @@ function chatMulti(conversationId, content, expect, waitMs = 12000, sendEvent = 
       }
       if (ev.type === 'error') errors.push(ev)
       if (ev.type === 'message.error') errors.push({ code: 'MESSAGE_ERROR', message: ev.error })
-      if (expect === 0 && ev.type === 'message.new' && ev.message.senderType === 'user') {
-        quietTimer = setTimeout(finish, 1500) // 没点名：等 1.5s 确认无人应答
+      if (ev.type === 'chat.idle') {
+        gotIdle = true
+        if (expect === 0) finish() // 服务端明确结束且无人接话
+      }
+      if (expect === 0 && ev.type === 'message.new' && ev.message.senderType === 'user' && !quietTimer) {
+        quietTimer = setTimeout(finish, 1500) // 没点名：兜底等待
       }
     })
     ws.on('error', (e) => {
@@ -132,10 +137,10 @@ try {
   const st = await j('/api/settings')
   assert(st.defaultModelId === 'mock-1', '默认模型已设置')
 
-  console.log('[5] 父智能体 WS 流式聊天')
-  const parentConvs = await j('/api/conversations')
-  const parentConv = parentConvs.find((c) => c.title === '与父智能体')
-  assert(!!parentConv, '种子父会话存在')
+  console.log('[5] 父智能体 WS 流式聊天（自建临时会话，不碰用户数据）')
+  const parentConv = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm' }) })
+  cleanup.push(async () => j(`/api/conversations/${parentConv.id}`, { method: 'DELETE' }).catch(() => {}))
+  assert(parentConv.kind === 'dm' && parentConv.members.some((m) => m.agentId === 'agent-parent'), '与父智能体的临时会话就绪')
   const r1 = await chatOnce(parentConv.id, '你好，冒烟测试')
   assert(r1.sawUser && r1.sawStarted, '用户消息广播 + message.started')
   assert(r1.text.includes('【模拟回复】'), `流式内容完整："${r1.text.slice(0, 40)}…"`)
@@ -204,6 +209,7 @@ try {
   assert(m1.errors.length === 0 && m1.completions.length === 1 && m1.completions[0].sender === gA.id, '@甲 → 仅甲应答')
   const m2 = await chatMulti(group.id, '随便说一句（没人被点名）', 0)
   assert(m2.errors.length === 0 && m2.completions.length === 0, '未点名 → 无人应答（只入群上下文）')
+  assert(m2.gotIdle, '未点名也收到 chat.idle（按钮不会卡在"停止"）')
   const m3 = await chatMulti(group.id, '@所有人 各自报到', 2)
   assert(
     m3.completions.length === 2 && m3.completions[0].sender === gA.id && m3.completions[1].sender === gB.id,
@@ -261,6 +267,11 @@ try {
   await new Promise((r3) => setTimeout(r3, 1500))
   const afterCount = (await j(`/api/conversations/${gAuto.id}/messages`)).filter((m) => m.senderAgentId === autoA.id).length
   assert(afterCount - beforeCount === 1, `maxRounds=1 只接话一轮（实际 ${afterCount - beforeCount}）`)
+
+  // 调度器返回"名字"而非 id 也要能路由（真实模型常这样）
+  const viaName = await chatMulti(gAuto.id, '[[vianame]] 按名字调度', 1, 20000)
+  assert(viaName.completions.length === 1 && viaName.completions[0].sender === autoA.id, '调度器返回名字也能正确路由')
+  await new Promise((r3) => setTimeout(r3, 300))
 
   console.log('[15] M4：接力 handoff')
   const hB = (await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-乙', tagline: '接力乙方', systemPrompt: '乙' }) }))

@@ -126,6 +126,8 @@ export class Hub implements TurnEvents {
       }
     } finally {
       this.runs.delete(conversationId)
+      // 本轮不会再有回复（包括"无人接话""调度失败"这类静默路径），通知前端复位
+      this.broadcast({ type: 'chat.idle', conversationId })
     }
   }
 
@@ -192,7 +194,16 @@ export class Hub implements TurnEvents {
       if (ac.signal.aborted) break
       const decision = await dispatchSpeakers(conversationId, ac.signal)
       if (ac.signal.aborted) break
-      if (decision.speakers.length === 0) break
+      if (decision.failed) {
+        this.broadcastSystem(conversationId, `⚠️ 自动接话调度失败：${decision.failed}（本次无人接话；可在设置检查模型配置）`)
+        break
+      }
+      if (decision.speakers.length === 0) {
+        if (round === 0) {
+          this.broadcastSystem(conversationId, `🧭 无人接话${decision.reason ? '：' + decision.reason : ''}`)
+        }
+        break
+      }
 
       const agents = decision.speakers
         .map((id) => {

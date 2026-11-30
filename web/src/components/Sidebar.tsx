@@ -109,7 +109,7 @@ export default function Sidebar() {
         >
           ⚙️ 设置
         </button>
-        <div className="px-2 pt-2 text-[10px] text-slate-600">v0.5.0 · 本地单人版</div>
+        <div className="px-2 pt-2 text-[10px] text-slate-600">v0.5.1 · 本地单人版</div>
       </div>
       {showNewGroup && <NewGroupDialog onClose={() => setShowNewGroup(false)} />}
     </aside>
