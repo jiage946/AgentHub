@@ -7,6 +7,7 @@ import { mapLlmError, testChat } from './llm.ts'
 import { toolInfoList } from './tools/registry.ts'
 import { APP_VERSION, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
+import { pushSystemMessage } from './hub.ts'
 
 export function registerApi(app: FastifyInstance) {
   // 原始二进制请求体（文件上传，放宽到 20MB）
@@ -93,6 +94,22 @@ export function registerApi(app: FastifyInstance) {
     if (kind === 'group') {
       const agentIds = Array.isArray(body.agentIds) ? body.agentIds.map(String) : []
       const conv = store.createGroupConversation((body.title as string) ?? null, agentIds)
+      const names = agentIds
+        .map((id) => {
+          try {
+            return store.getAgentRaw(id).name
+          } catch {
+            return null
+          }
+        })
+        .filter(Boolean) as string[]
+      const title = String(conv.title ?? '群聊')
+      pushSystemMessage(
+        conv.id,
+        names.length > 0
+          ? `🎉 群聊「${title}」创建了，${names.join('、')} 加入了群聊。`
+          : `🎉 群聊「${title}」创建了。还没有成员，可在右上角「群设置」邀请智能体加入。`,
+      )
       reply.code(201)
       return conv
     }
@@ -117,12 +134,32 @@ export function registerApi(app: FastifyInstance) {
     store.deleteConversation((req.params as any).id)
     return { ok: true }
   })
-  app.post('/api/conversations/:id/members', (req) =>
-    store.addMemberToGroup((req.params as any).id, String((req.body as any)?.agentId ?? '')),
-  )
-  app.delete('/api/conversations/:id/members/:agentId', (req) =>
-    store.removeMemberFromGroup((req.params as any).id, (req.params as any).agentId),
-  )
+  app.post('/api/conversations/:id/members', (req) => {
+    const p = req.params as { id: string }
+    const agentId = String((req.body as any)?.agentId ?? '')
+    const name = (() => {
+      try {
+        return store.getAgentRaw(agentId).name
+      } catch {
+        return null
+      }
+    })()
+    const result = store.addMemberToGroup(p.id, agentId) // 重复成员会先抛错，走到这里即新加入
+    if (name) pushSystemMessage(p.id, `${name} 加入了群聊。`)
+    return result
+  })
+  app.delete('/api/conversations/:id/members/:agentId', (req) => {
+    const p = req.params as { id: string; agentId: string }
+    let name: string | null = null
+    try {
+      name = store.getAgentRaw(p.agentId).name
+    } catch {
+      /* ignore */
+    }
+    const result = store.removeMemberFromGroup(p.id, p.agentId)
+    if (name) pushSystemMessage(p.id, `${name} 退出了群聊。`)
+    return result
+  })
   app.get('/api/conversations/:id/export', (req, reply) => {
     const id = (req.params as any).id as string
     const md = store.exportConversationMarkdown(id)

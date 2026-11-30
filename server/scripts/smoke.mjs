@@ -202,6 +202,11 @@ try {
   cleanup.push(async () => j(`/api/conversations/${group.id}`, { method: 'DELETE' }).catch(() => {}))
   assert(group.kind === 'group' && group.members.length === 3, '建群成功：1 用户 + 2 智能体')
   assert(group.group?.mode === 'mention' && group.group?.maxRounds === 2, '群默认 mention / 2 轮')
+  {
+    const gmsgs0 = await j(`/api/conversations/${group.id}/messages`)
+    const join = gmsgs0.find((m) => m.kind === 'system' && String(m.content).includes('加入了群聊'))
+    assert(join && join.content.includes('smoke-甲') && join.content.includes('smoke-乙'), '建群自动发系统提示：谁加入了群聊')
+  }
 
   console.log('[11] M3：@单人 / 无人名 / @所有人')
   const m1 = await chatMulti(group.id, '@smoke-甲 在吗', 1)
@@ -226,6 +231,11 @@ try {
   assert(withParent.members.length === 4, '邀请父智能体入群')
   const kicked = await j(`/api/conversations/${group.id}/members/${parent.id}`, { method: 'DELETE' })
   assert(kicked.members.length === 3, '移出成员')
+  {
+    const gmsgs1 = await j(`/api/conversations/${group.id}/messages`)
+    assert(gmsgs1.some((m) => m.kind === 'system' && String(m.content).includes(parent.name) && String(m.content).includes('加入了群聊')), '邀请成员有系统提示')
+    assert(gmsgs1.some((m) => m.kind === 'system' && String(m.content).includes(parent.name) && String(m.content).includes('退出了群聊')), '移出成员有系统提示')
+  }
   const renamed = await j(`/api/conversations/${group.id}`, { method: 'PATCH', body: JSON.stringify({ title: 'smoke群2', maxRounds: 3 }) })
   assert(renamed.title === 'smoke群2' && renamed.group.maxRounds === 3, '改名 + 改轮次上限')
   console.log('[13] M4：工具任务（web 工具循环）')

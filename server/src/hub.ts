@@ -10,6 +10,15 @@ import type { MessageMeta, WsClientEvent, WsServerEvent } from '../../shared/pro
 const MAX_CONTENT = 32_000
 const MAX_HANDOFF_HOPS = 2
 
+let hubSingleton: Hub | null = null
+
+/** 插入一条系统消息并实时广播（API 层可用于群事件留痕，如建群/成员进出） */
+export function pushSystemMessage(conversationId: string, content: string, meta?: MessageMeta) {
+  const id = store.insertMessage({ conversationId, senderType: 'system', kind: 'system', content, meta: meta ?? null })
+  const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as Row
+  hubSingleton?.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
+}
+
 /** 消息是否明显在找人/求互动（用于全员沉默时的兜底应答判定） */
 function seeksEngagement(text: string): boolean {
   const t = String(text ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '') // 忽略图片引用
@@ -22,6 +31,7 @@ export class Hub implements TurnEvents {
   private queues = new Map<string, string[]>() // 排队待处理的用户消息内容
 
   constructor(server: http.Server) {
+    hubSingleton = this
     this.wss = new WebSocketServer({ server, path: '/ws' })
     this.wss.on('connection', (ws) => {
       ws.on('message', (raw) => {
@@ -50,9 +60,7 @@ export class Hub implements TurnEvents {
   }
 
   private broadcastSystem(conversationId: string, content: string, meta?: MessageMeta) {
-    const id = store.insertMessage({ conversationId, senderType: 'system', kind: 'system', content, meta: meta ?? null })
-    const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as Row
-    this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
+    pushSystemMessage(conversationId, content, meta)
   }
 
   private async dispatch(ws: import('ws').WebSocket, ev: WsClientEvent) {
