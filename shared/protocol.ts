@@ -7,6 +7,8 @@ export interface ProviderDto {
   baseUrl: string
   models: string[]
   hasKey: boolean
+  /** 自动压缩阈值（字符）。该提供商的上下文超过此长度时，把近期窗口以外的旧消息折叠进摘要；0=关闭 */
+  ctxThreshold?: number
   createdAt: number
 }
 
@@ -45,6 +47,9 @@ export interface ConversationDto {
   lastMessageAt: number | null
   lastMessagePreview: string | null
   group?: GroupSettingsDto | null // kind === 'group' 时存在
+  /** 滚动摘要（前情提要）与其覆盖到的消息水位 */
+  summary?: string | null
+  summaryUpto?: number | null
 }
 
 export interface GroupSettingsDto {
@@ -111,6 +116,7 @@ export interface ProviderInput {
   baseUrl: string
   apiKey?: string
   models: string[]
+  ctxThreshold?: number
 }
 
 export interface AgentInput {

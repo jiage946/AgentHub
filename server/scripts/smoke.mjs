@@ -489,6 +489,41 @@ try {
     assert(!degraded.errorText && !degraded.errorEvent && degraded.text.length > 0, '模型不支持视觉时自动降级为纯文本，不报错')
   }
 
+  console.log('[22] v0.8.0：滚动上下文压缩（前情提要）')
+  {
+    // 把 mock 提供商阈值调小以便触发
+    await j(`/api/providers/${prov.id}`, { method: 'PATCH', body: JSON.stringify({ ctxThreshold: 100 }) })
+    const pDto = await j('/api/providers').then((all) => all.find((p) => p.id === prov.id))
+    assert(pDto.ctxThreshold === 100, '提供商接受压缩阈值配置')
+
+    const mem1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-记忆1', systemPrompt: '长对话测试' }) })
+    cleanup.push(async () => j(`/api/agents/${mem1.id}`, { method: 'DELETE' }).catch(() => {}))
+    const memConv = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm', agentId: mem1.id }) })
+    cleanup.push(async () => j(`/api/conversations/${memConv.id}`, { method: 'DELETE' }).catch(() => {}))
+
+    for (let i = 1; i <= 16; i++) {
+      await chatOnce(memConv.id, `第${i}条消息，用来把上下文撑过阈值`)
+    }
+    // 压缩是回合后异步的：轮询最多 10s
+    let summary = null
+    for (let t = 0; t < 20; t++) {
+      const convs = await j('/api/conversations')
+      const c = convs.find((x) => x.id === memConv.id)
+      summary = c?.summary ?? null
+      if (summary) break
+      await new Promise((r3) => setTimeout(r3, 500))
+    }
+    assert(summary && summary.length > 0, `超阈值后自动生成前情摘要（长度 ${summary ? summary.length : 0}）`)
+
+    // 压缩后继续对话正常（上下文=摘要+最近窗口）
+    const after = await chatOnce(memConv.id, '压缩后还记得我吗')
+    assert(!after.errorText && after.text.length > 0, '压缩后对话正常')
+    const c2 = (await j('/api/conversations')).find((x) => x.id === memConv.id)
+    assert(typeof c2.summaryUpto === 'number' && c2.summaryUpto > 0, '摘要水位记录并可继续滚动')
+
+    await j(`/api/providers/${prov.id}`, { method: 'PATCH', body: JSON.stringify({ ctxThreshold: 40000 }) })
+  }
+
   console.log('\n全部通过 ✅  M1–M5 端到端 OK')
   process.exitCode = 0
 } catch (err) {

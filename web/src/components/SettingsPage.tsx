@@ -15,9 +15,10 @@ interface FormState {
   baseUrl: string
   apiKey: string
   modelsText: string
+  ctxThresholdText: string
 }
 
-const emptyForm: FormState = { name: '', baseUrl: '', apiKey: '', modelsText: '' }
+const emptyForm: FormState = { name: '', baseUrl: '', apiKey: '', modelsText: '', ctxThresholdText: '40000' }
 
 export default function SettingsPage() {
   const providers = useStore((s) => s.providers)
@@ -41,7 +42,13 @@ export default function SettingsPage() {
     setEditing('new')
   }
   const startEdit = (p: ProviderDto) => {
-    setForm({ name: p.name, baseUrl: p.baseUrl, apiKey: '', modelsText: p.models.join('\n') })
+    setForm({
+      name: p.name,
+      baseUrl: p.baseUrl,
+      apiKey: '',
+      modelsText: p.models.join('\n'),
+      ctxThresholdText: String(p.ctxThreshold ?? 40000),
+    })
     setEditing(p)
   }
 
@@ -56,6 +63,7 @@ export default function SettingsPage() {
           .map((m) => m.trim())
           .filter(Boolean),
         ...(form.apiKey ? { apiKey: form.apiKey } : {}),
+        ctxThreshold: Math.max(0, Math.round(Number(form.ctxThresholdText) || 0)),
       }
       if (editing === 'new') await api.providers.create(payload)
       else if (editing) await api.providers.update(editing.id, payload)
@@ -275,6 +283,21 @@ export default function SettingsPage() {
                       value={form.modelsText}
                       onChange={(e) => setForm((f) => ({ ...f, modelsText: e.target.value }))}
                     />
+                  </div>
+                  <div>
+                    <label className={labelCls}>上下文自动压缩阈值（字符，0 = 关闭）</label>
+                    <input
+                      className={inputCls}
+                      type="number"
+                      min={0}
+                      step={1000}
+                      placeholder="40000"
+                      value={form.ctxThresholdText}
+                      onChange={(e) => setForm((f) => ({ ...f, ctxThresholdText: e.target.value }))}
+                    />
+                    <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+                      对话历史中"最近窗口之外"的旧消息累计超过这个长度时，自动把它们折叠成一段"前情提要"——上下文保持有界，成员依然记得之前的事。默认 40000；上下文窗口小的模型建议调低。
+                    </p>
                   </div>
                   <div className="flex gap-2">
                     <button

@@ -4,6 +4,7 @@ import * as store from './store.ts'
 import { db, type Row } from './db.ts'
 import { runAgentTurn, type TurnEvents } from './runner.ts'
 import { selfCheckSpeaking } from './autoTalk.ts'
+import { maybeCompress } from './memory.ts'
 import type { AgentRaw } from './store.ts'
 import type { MessageMeta, WsClientEvent, WsServerEvent } from '../../shared/protocol.ts'
 
@@ -111,6 +112,7 @@ export class Hub implements TurnEvents {
       this.runs.set(conversationId, ac)
       try {
         await this.respondTo(conversationId, conv, String(lastUser.content ?? ''), ac)
+        void maybeCompress(conversationId)
       } finally {
         this.runs.delete(conversationId)
         this.broadcast({ type: 'chat.idle', conversationId })
@@ -161,6 +163,7 @@ export class Hub implements TurnEvents {
         continue // 会话已被删除，跳过
       }
       await this.respondTo(conversationId, conv, content, ac)
+      void maybeCompress(conversationId) // 超阈值则后台折叠，不阻塞下一条
     }
   }
 

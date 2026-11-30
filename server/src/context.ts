@@ -77,11 +77,15 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
       }
     : null
   const rows = historyForContext(conversationId)
+  // 滚动摘要：已折叠进"前情提要"的消息不再逐字携带
+  const upto = Number((conv as any).summary_upto ?? 0)
+  const oldSummary = (conv as any).summary == null ? '' : String((conv as any).summary)
 
   const history: ChatMessage[] = []
   let total = 0
   for (let i = rows.length - 1; i >= 0; i--) {
     const r: Row = rows[i]
+    if (upto && Number(r.created_at) <= upto) break // 更早的都在摘要里了
     const meta = jsonParse<{ error?: string } | null>(r.meta, null)
     if (meta?.error) continue // 生成失败的消息不进入上下文
     let content = String(r.content ?? '')
@@ -119,5 +123,7 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
     if (total > CHAR_BUDGET) break // 最近的已保留，更旧的丢弃
   }
 
-  return [{ role: 'system', content: composeSystemPrompt(agent, group) }, ...history]
+  const sys: ChatMessage[] = [{ role: 'system', content: composeSystemPrompt(agent, group) }]
+  if (oldSummary) sys.push({ role: 'system', content: `【前情提要：更早对话的摘要，当作已知背景，不要向用户复述它】\n${oldSummary}` })
+  return [...sys, ...history]
 }

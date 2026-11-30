@@ -83,7 +83,24 @@ CREATE TABLE IF NOT EXISTS usage_log(
 export function initDb() {
   db.exec('PRAGMA journal_mode = WAL;')
   db.exec(SCHEMA)
+  migrate()
   seed()
+}
+
+/** 增量列迁移：重复执行安全（duplicate column 直接忽略） */
+function migrate() {
+  const adds: string[] = [
+    "ALTER TABLE providers ADD COLUMN ctx_threshold INTEGER NOT NULL DEFAULT 40000",
+    'ALTER TABLE conversations ADD COLUMN summary TEXT',
+    'ALTER TABLE conversations ADD COLUMN summary_upto INTEGER',
+  ]
+  for (const sql of adds) {
+    try {
+      db.exec(sql)
+    } catch {
+      /* 已存在 */
+    }
+  }
 }
 
 function seed() {

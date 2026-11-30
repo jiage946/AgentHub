@@ -25,7 +25,15 @@ export interface ProviderRaw {
   baseUrl: string
   apiKey: string // 明文，仅服务端内部使用，绝不出 REST/WS
   models: string[]
+  ctxThreshold: number
   createdAt: number
+}
+
+/** 归一化压缩阈值（字符）：0=关闭；默认 40000 */
+export function normCtxThreshold(v: unknown): number {
+  const n = Math.round(Number(v))
+  if (!Number.isFinite(n) || n < 0) return 40000
+  return Math.min(n, 5_000_000)
 }
 
 function rowToProviderRaw(r: Row): ProviderRaw {
@@ -35,6 +43,7 @@ function rowToProviderRaw(r: Row): ProviderRaw {
     baseUrl: String(r.base_url),
     apiKey: decryptSecret(String(r.api_key_enc ?? '')),
     models: jsonParse<string[]>(r.models, []),
+    ctxThreshold: Number(r.ctx_threshold ?? 40000),
     createdAt: Number(r.created_at),
   }
 }
@@ -46,6 +55,7 @@ export function providerToDto(p: ProviderRaw): ProviderDto {
     baseUrl: p.baseUrl,
     models: p.models,
     hasKey: p.apiKey.length > 0,
+    ctxThreshold: p.ctxThreshold,
     createdAt: p.createdAt,
   }
 }
@@ -74,8 +84,16 @@ export function createProvider(input: ProviderInput): ProviderDto {
   const models = normalizeModels(input?.models)
   const id = newId('prov-')
   db.prepare(
-    'INSERT INTO providers (id, name, base_url, api_key_enc, models, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-  ).run(id, name, baseUrl, encryptSecret(String(input?.apiKey ?? '')), JSON.stringify(models), now())
+    'INSERT INTO providers (id, name, base_url, api_key_enc, models, ctx_threshold, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(
+    id,
+    name,
+    baseUrl,
+    encryptSecret(String(input?.apiKey ?? '')),
+    JSON.stringify(models),
+    normCtxThreshold(input?.ctxThreshold),
+    now(),
+  )
   autoSetDefaultIfUnset() // 还没有任何默认模型时，新添加的提供商自动顶上
   return providerToDto(getProviderRaw(id))
 }
@@ -106,11 +124,13 @@ export function updateProvider(id: string, patch: Partial<ProviderInput>): Provi
   const models = patch.models !== undefined ? normalizeModels(patch.models) : p.models
   // apiKey：undefined=保持不变；''=清除；其他=替换
   const apiKey = patch.apiKey !== undefined ? String(patch.apiKey) : p.apiKey
-  db.prepare('UPDATE providers SET name = ?, base_url = ?, api_key_enc = ?, models = ? WHERE id = ?').run(
+  const ctxThreshold = patch.ctxThreshold !== undefined ? normCtxThreshold(patch.ctxThreshold) : p.ctxThreshold
+  db.prepare('UPDATE providers SET name = ?, base_url = ?, api_key_enc = ?, models = ?, ctx_threshold = ? WHERE id = ?').run(
     name,
     baseUrl,
     encryptSecret(apiKey),
     JSON.stringify(models),
+    ctxThreshold,
     id,
   )
   return providerToDto(getProviderRaw(id))
@@ -369,7 +389,14 @@ export function conversationToDto(r: ConvRow): ConversationDto {
     lastMessageAt: last ? Number(last.created_at ?? null) : null,
     lastMessagePreview: preview,
     group: String(r.kind) === 'group' ? getGroupSettings(String(r.id)) : null,
+    summary: r.summary == null ? null : String(r.summary),
+    summaryUpto: r.summary_upto == null ? null : Number(r.summary_upto),
   }
+}
+
+/** 写入/更新会话滚动摘要（memory 模块使用） */
+export function setConversationSummary(conversationId: string, summary: string, upto: number) {
+  db.prepare('UPDATE conversations SET summary = ?, summary_upto = ? WHERE id = ?').run(summary, upto, conversationId)
 }
 
 export function createDmConversation(agentId?: string | null): ConversationDto {
@@ -589,10 +616,17 @@ export function updateMessage(id: string, content: string, meta?: MessageMeta | 
 export function historyForContext(conversationId: string, maxCount = 50) {
   const rows = db
     .prepare(
-      "SELECT * FROM (SELECT * FROM messages WHERE conversation_id = ? AND kind = 'text' ORDER BY created_at DESC, id DESC LIMIT ?) ORDER BY created_at ASC, id ASC",
+      "SELECT * FROM (SELECT * FROM messages WHERE conversation_id = ? AND (kind = 'text' OR (kind = 'system' AND meta LIKE '%\"event\":true%')) ORDER BY created_at DESC, id DESC LIMIT ?) ORDER BY created_at ASC, id ASC",
     )
     .all(conversationId, maxCount) as MsgRow[]
   return rows
+}
+
+/** 记忆压缩用：全会话消息按时间升序（含事件系统行，过滤在调用方） */
+export function allMessagesForMemory(conversationId: string) {
+  return db
+    .prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, id ASC')
+    .all(conversationId) as MsgRow[]
 }
 
 // ---------------- Usage ----------------
