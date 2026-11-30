@@ -8,6 +8,7 @@ import type {
   MessageDto,
   ProviderDto,
   SettingsDto,
+  ToolInfoDto,
   WsServerEvent,
 } from '../../shared/protocol.ts'
 
@@ -32,6 +33,7 @@ interface State {
   providers: ProviderDto[]
   settings: SettingsDto
   agents: AgentDto[]
+  tools: ToolInfoDto[]
   toast: Toast | null
 
   setView: (v: 'chat' | 'settings' | 'agents') => void
@@ -82,6 +84,7 @@ export const useStore = create<State>((set, get) => ({
   providers: [],
   settings: { defaultProviderId: null, defaultModelId: null },
   agents: [],
+  tools: [],
   toast: null,
 
   setView: (view) => set({ view }),
@@ -99,13 +102,14 @@ export const useStore = create<State>((set, get) => ({
 
   refreshStatic: async () => {
     try {
-      const [conversations, providers, settings, agents] = await Promise.all([
+      const [conversations, providers, settings, agents, tools] = await Promise.all([
         api.conversations.list(),
         api.providers.list(),
         api.settings.get(),
         api.agents.list(),
+        api.tools.list().catch(() => [] as ToolInfoDto[]),
       ])
-      set({ conversations, providers, settings, agents })
+      set({ conversations, providers, settings, agents, tools })
     } catch (e: any) {
       get().showToast(e?.message ?? '加载失败，请确认后端已启动', 'error')
     }
@@ -295,6 +299,27 @@ export const useStore = create<State>((set, get) => ({
         if (convId)
           patchMessage(set, convId, ev.messageId, (m) => ({ ...m, streaming: false, errorText: ev.error }))
         set({ generating: false })
+        break
+      }
+      case 'task.progress': {
+        const convId = locateConv(get().messages, ev.messageId)
+        if (convId)
+          patchMessage(set, convId, ev.messageId, (m) => {
+            const meta = { ...(m.meta ?? {}) }
+            const list = [...(meta.toolCalls ?? [])]
+            if (ev.state === 'running') {
+              list.push({ tool: ev.tool, state: 'running', argsBrief: ev.brief })
+            } else {
+              for (let i = list.length - 1; i >= 0; i--) {
+                if (list[i].tool === ev.tool && list[i].state === 'running') {
+                  list[i] = { ...list[i], state: ev.state }
+                  break
+                }
+              }
+            }
+            meta.toolCalls = list
+            return { ...m, meta }
+          })
         break
       }
       case 'chat.stopped': {

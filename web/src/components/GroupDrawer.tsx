@@ -100,14 +100,19 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
             />
             @提及（点名才回答）
           </label>
-          <label className="flex cursor-not-allowed items-center gap-1.5 py-0.5 opacity-50" title="自动接话模式在 M4 上线">
-            <input type="radio" name={`mode-${conv.id}`} disabled checked={false} />
-            自动接话（即将上线）
+          <label className="flex cursor-pointer items-center gap-1.5 py-0.5">
+            <input
+              type="radio"
+              name={`mode-${conv.id}`}
+              checked={settings.mode === 'auto'}
+              onChange={() => void updateGroup(conv.id, { mode: 'auto' })}
+            />
+            自动接话（调度器决定）
           </label>
         </div>
 
         <div>
-          <div className="mb-1 text-slate-500">自动模式轮次上限（M4 生效）</div>
+          <div className="mb-1 text-slate-500">自动模式轮次上限（1~5）</div>
           <input
             className={inputCls}
             type="number"
@@ -122,7 +127,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
         </div>
 
         <p className="leading-relaxed text-[10px] text-slate-600">
-          提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话。不带 @ 的消息只作为群上下文保留。
+          提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话模式下每条新消息都会触发调度器判断谁该说话（决策以灰色系统行展示，可点"停止"中断）；成员配置了工具会出现可展开的任务卡片，成员间还能互相转交任务（上限 2 次）。
         </p>
       </div>
     </aside>

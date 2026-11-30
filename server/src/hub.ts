@@ -2,12 +2,15 @@ import type http from 'node:http'
 import { WebSocketServer, WebSocket } from 'ws'
 import * as store from './store.ts'
 import { db, type Row } from './db.ts'
-import { runAgentTurn } from './runner.ts'
-import type { WsClientEvent, WsServerEvent } from '../../shared/protocol.ts'
+import { runAgentTurn, type TurnEvents } from './runner.ts'
+import { dispatchSpeakers } from './dispatcher.ts'
+import type { AgentRaw } from './store.ts'
+import type { MessageMeta, WsClientEvent, WsServerEvent } from '../../shared/protocol.ts'
 
 const MAX_CONTENT = 32_000
+const MAX_HANDOFF_HOPS = 2
 
-export class Hub {
+export class Hub implements TurnEvents {
   private wss: WebSocketServer
   runs = new Map<string, AbortController>()
 
@@ -39,16 +42,21 @@ export class Hub {
     }
   }
 
+  private broadcastSystem(conversationId: string, content: string, meta?: MessageMeta) {
+    const id = store.insertMessage({ conversationId, senderType: 'system', kind: 'system', content, meta: meta ?? null })
+    const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as Row
+    this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
+  }
+
   private async dispatch(ws: import('ws').WebSocket, ev: WsClientEvent) {
     if (ev?.type === 'chat.send') {
       const conversationId = String(ev.conversationId ?? '')
       const content = String(ev.content ?? '').trim()
-      if (!conversationId) return
-      if (!content) return
+      if (!conversationId || !content) return
       if (content.length > MAX_CONTENT) {
         return sendJson(ws, { type: 'error', code: 'BAD_REQUEST', message: `消息过长（上限 ${MAX_CONTENT} 字）` })
       }
-      store.getConversationRaw(conversationId) // 不存在则抛错 → 走 catch 发 error 事件
+      const conv = store.getConversationRaw(conversationId)
 
       if (this.runs.has(conversationId)) {
         return sendJson(ws, { type: 'error', code: 'BUSY', message: '该会话正在生成回复，请先停止或等待完成' })
@@ -59,26 +67,28 @@ export class Hub {
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
       this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
 
-      let responders: store.AgentRaw[]
-      if (String((store.getConversationRaw(conversationId) as any).kind) === 'group') {
-        responders = pickMentionedAgents(content, conversationId)
-        if (responders.length === 0) return // 提及模式：没点名就只入群上下文
-      } else {
-        responders = store.responderAgentsFor(conversationId)
-      }
-      if (responders.length === 0) {
-        const sysId = store.insertMessage({
-          conversationId,
-          senderType: 'system',
-          kind: 'system',
-          content: '当前会话没有可应答的智能体成员。',
-        })
-        const sysRow = db.prepare('SELECT * FROM messages WHERE id = ?').get(sysId) as Row
-        this.broadcast({ type: 'message.new', message: store.rowToMessageDto(sysRow as any) })
-        return
-      }
-      for (const agent of responders) {
-        await runAgentTurn({ conversationId, agent, emit: this, runs: this.runs })
+      const ac = new AbortController()
+      this.runs.set(conversationId, ac)
+      try {
+        if (String(conv.kind) === 'group') {
+          const settings = store.getGroupSettings(conversationId)
+          const mentioned = pickMentionedAgents(content, conversationId)
+          if (mentioned.length > 0) {
+            await this.runChain(conversationId, mentioned, ac, settings.allowHandoff)
+          } else if (settings.mode === 'auto') {
+            await this.runAutoLoop(conversationId, settings.maxRounds, settings.allowHandoff, ac)
+          }
+          // 提及模式下没人被点名：消息只入群上下文，不应答
+        } else {
+          const responders = store.responderAgentsFor(conversationId)
+          if (responders.length === 0) {
+            this.broadcastSystem(conversationId, '当前会话没有可应答的智能体成员。')
+            return
+          }
+          await this.runChain(conversationId, responders, ac, false)
+        }
+      } finally {
+        this.runs.delete(conversationId)
       }
     } else if (ev?.type === 'chat.stop') {
       const conversationId = String(ev.conversationId ?? '')
@@ -87,6 +97,89 @@ export class Hub {
         ac.abort()
         this.broadcast({ type: 'chat.stopped', conversationId })
       }
+    }
+  }
+
+  /**
+   * 依次运行一组智能体；支持 handoff 接力（上限 MAX_HANDOFF_HOPS，防环）。
+   * handoffAllowed 且处于群里时，把其他成员名提供给模型作为可转交对象。
+   */
+  private async runChain(
+    conversationId: string,
+    initial: AgentRaw[],
+    ac: AbortController,
+    handoffAllowed: boolean,
+  ) {
+    const visited = new Set<string>()
+    const queue: { agent: AgentRaw; note: string | null }[] = initial.map((agent) => ({ agent, note: null }))
+    let hops = 0
+
+    while (queue.length > 0) {
+      const { agent, note } = queue.shift()!
+      if (ac.signal.aborted) break
+      if (visited.has(agent.id)) continue
+      visited.add(agent.id)
+
+      const otherNames = handoffAllowed
+        ? store
+            .responderAgentsFor(conversationId)
+            .filter((a) => a.id !== agent.id && !visited.has(a.id))
+            .map((a) => a.name)
+        : undefined
+
+      const res = await runAgentTurn({
+        conversationId,
+        agent,
+        emit: this,
+        signal: ac.signal,
+        extraSystemNote: note,
+        handoffMembers: otherNames,
+      })
+
+      if (res.handoff?.to && handoffAllowed && hops < MAX_HANDOFF_HOPS && !ac.signal.aborted) {
+        const target = store
+          .responderAgentsFor(conversationId)
+          .find((a) => a.name === res.handoff!.to && !visited.has(a.id))
+        if (target) {
+          hops++
+          this.broadcastSystem(
+            conversationId,
+            `⛓️ 「${agent.name}」把任务转交给「${target.name}」${res.handoff.instruction ? '：' + res.handoff.instruction.slice(0, 200) : ''}`,
+            { handoff: { from: agent.name, to: target.name, instruction: res.handoff.instruction } },
+          )
+          queue.push({
+            agent: target,
+            note: `【任务转交】${agent.name} 把任务转交给了你${res.handoff.instruction ? `：${res.handoff.instruction}` : ''}。请完成属于你的部分，结果直接发到群里。`,
+          })
+        }
+      }
+    }
+  }
+
+  /** 自动模式：调度器逐轮决定谁接话，直到无人接话或达到轮次上限 */
+  private async runAutoLoop(conversationId: string, maxRounds: number, allowHandoff: boolean, ac: AbortController) {
+    for (let round = 0; round < Math.max(1, Math.min(maxRounds || 2, 5)); round++) {
+      if (ac.signal.aborted) break
+      const decision = await dispatchSpeakers(conversationId, ac.signal)
+      if (ac.signal.aborted) break
+      if (decision.speakers.length === 0) break
+
+      const agents = decision.speakers
+        .map((id) => {
+          try {
+            const a = store.getAgentRaw(id)
+            return a.archived ? null : a
+          } catch {
+            return null
+          }
+        })
+        .filter(Boolean) as AgentRaw[]
+      if (agents.length === 0) break
+
+      this.broadcastSystem(conversationId, `🧭 接话：${agents.map((a) => a.name).join('、')}`, {
+        dispatch: { speakers: agents.map((a) => a.id), reason: decision.reason },
+      })
+      await this.runChain(conversationId, agents, ac, allowHandoff)
     }
   }
 }
@@ -100,7 +193,7 @@ function sendJson(ws: import('ws').WebSocket, ev: WsServerEvent) {
  * - @所有人 / @全体成员 → 全员按名单顺序
  * - 否则返回被 @ 到的成员（按群内名单顺序去重）
  */
-export function pickMentionedAgents(content: string, conversationId: string): store.AgentRaw[] {
+export function pickMentionedAgents(content: string, conversationId: string): AgentRaw[] {
   const members = store.responderAgentsFor(conversationId)
   if (content.includes('@所有人') || content.includes('@全体成员') || /(^|\s)@all\b/i.test(content)) {
     return members

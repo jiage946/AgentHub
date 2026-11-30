@@ -59,6 +59,9 @@ export interface MessageMeta {
   usage?: { promptTokens?: number; completionTokens?: number }
   error?: string
   stopped?: boolean
+  toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error' }[]
+  handoff?: { from: string; to: string; instruction?: string }
+  dispatch?: { speakers: string[]; reason?: string }
   [k: string]: unknown
 }
 
@@ -87,6 +90,7 @@ export type WsServerEvent =
   | { type: 'message.delta'; messageId: string; text: string }
   | { type: 'message.completed'; messageId: string; content: string; meta: MessageMeta }
   | { type: 'message.error'; messageId: string; error: string }
+  | { type: 'task.progress'; messageId: string; step: number; tool: string; state: 'running' | 'done' | 'error'; brief?: string }
   | { type: 'chat.stopped'; conversationId: string }
   | { type: 'error'; code: string; message: string }
 
@@ -117,4 +121,10 @@ export interface TestResult {
   latencyMs?: number
   reply?: string
   error?: string
+}
+
+export interface ToolInfoDto {
+  id: string
+  name: string
+  description: string
 }

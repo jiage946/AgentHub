@@ -1,31 +1,49 @@
 import * as store from './store.ts'
 import { buildChatMessages } from './context.ts'
-import { mapLlmError, streamChat, type UsageOut } from './llm.ts'
+import { mapLlmError, streamChat, type AccumulatedToolCall, type ChatMessage, type UsageOut } from './llm.ts'
+import { openAiToolSpecs, handoffToolSpec, runTool } from './tools/registry.ts'
 import type { MessageMeta, WsServerEvent } from '../../shared/protocol.ts'
 
 export interface TurnEvents {
   broadcast(ev: WsServerEvent): void
 }
 
-/** 执行一轮智能体回复：落库 → 流式转发 → 定稿。错误/停止都写入消息 meta。 */
+export interface TurnResult {
+  messageId: string | null
+  content: string
+  meta: MessageMeta
+  handoff: { to: string; instruction: string } | null
+  aborted: boolean
+  failed: boolean
+}
+
+const MAX_TOOL_STEPS = 6
+
+/**
+ * 执行一轮智能体回复（支持工具循环与 handoff 提议）。
+ * 取消信号由调用方（Hub 的整链）传入；错误/停止都写入消息 meta。
+ */
 export async function runAgentTurn(opts: {
   conversationId: string
   agent: store.AgentRaw
   emit: TurnEvents
-  runs: Map<string, AbortController>
-}) {
-  const { conversationId, agent, emit, runs } = opts
-  const ac = new AbortController()
-  runs.set(conversationId, ac)
-
+  signal: AbortSignal
+  extraSystemNote?: string | null
+  /** 允许转交时的候选成员名（不含自己） */
+  handoffMembers?: string[]
+}): Promise<TurnResult> {
+  const { conversationId, agent, emit, signal } = opts
   let messageId: string | null = null
   let full = ''
   let metaSeed: MessageMeta = {}
+  const toolCallsMeta: NonNullable<MessageMeta['toolCalls']> = []
+  let handoff: { to: string; instruction: string } | null = null
 
   try {
     const { provider, model } = store.resolveModelForAgent(agent)
     metaSeed = { model, provider: provider.name }
-    const messages = buildChatMessages(agent, conversationId)
+    const messages: ChatMessage[] = buildChatMessages(agent, conversationId)
+    if (opts.extraSystemNote) messages.push({ role: 'system', content: opts.extraSystemNote })
 
     messageId = store.insertMessage({
       conversationId,
@@ -43,53 +61,123 @@ export async function runAgentTurn(opts: {
       senderAvatar: agent.avatar,
     })
 
+    const specs: unknown[] = openAiToolSpecs(agent.tools ?? [])
+    if (opts.handoffMembers?.length) specs.push(handoffToolSpec(opts.handoffMembers))
     const usage: UsageOut = {}
-    for await (const delta of streamChat({
-      provider,
-      model,
-      messages,
-      temperature: agent.params?.temperature,
-      signal: ac.signal,
-      usage,
-    })) {
-      full += delta
-      emit.broadcast({ type: 'message.delta', messageId, text: delta })
+
+    let step = 0
+    for (;;) {
+      if (signal.aborted) break
+      step++
+      let turnText = ''
+      let finish: AccumulatedToolCall[] = []
+      for await (const ev of streamChat({
+        provider,
+        model,
+        messages,
+        tools: specs.length ? specs : undefined,
+        temperature: agent.params?.temperature,
+        signal,
+        usage,
+      })) {
+        if (ev.type === 'text') {
+          turnText += ev.text
+          full += ev.text
+          emit.broadcast({ type: 'message.delta', messageId, text: ev.text })
+        } else {
+          finish = ev.toolCalls
+        }
+      }
+      if (!finish.length || step >= MAX_TOOL_STEPS) break
+
+      messages.push({
+        role: 'assistant',
+        content: turnText || null,
+        tool_calls: finish.map((fc) => ({
+          id: fc.id,
+          type: 'function',
+          function: { name: fc.name, arguments: fc.args || '{}' },
+        })),
+      })
+
+      for (const [i, fc] of finish.entries()) {
+        const entry: NonNullable<MessageMeta['toolCalls']>[number] = {
+          tool: fc.name,
+          argsBrief: (fc.args || '').slice(0, 100),
+          state: 'running',
+        }
+        toolCallsMeta.push(entry)
+        emit.broadcast({ type: 'task.progress', messageId, step: toolCallsMeta.length, tool: fc.name, state: 'running', brief: entry.argsBrief })
+
+        if (fc.name === 'handoff') {
+          try {
+            const a = JSON.parse(fc.args || '{}')
+            handoff = { to: String(a.to ?? ''), instruction: String(a.instruction ?? '') }
+          } catch {
+            handoff = null
+          }
+          entry.state = 'done'
+          entry.ms = 0
+          messages.push({ role: 'tool', tool_call_id: fc.id, content: handoff ? '已记录转交请求。' : '转交失败：参数无效。' })
+          emit.broadcast({ type: 'task.progress', messageId, step: toolCallsMeta.length, tool: fc.name, state: 'done' })
+          continue
+        }
+
+        const t0 = Date.now()
+        try {
+          const out = await runTool(fc.name, fc.args)
+          entry.state = 'done'
+          entry.ms = Date.now() - t0
+          messages.push({ role: 'tool', tool_call_id: fc.id, content: out })
+          emit.broadcast({ type: 'task.progress', messageId, step: toolCallsMeta.length, tool: fc.name, state: 'done', brief: out.slice(0, 60) })
+        } catch (e: any) {
+          entry.state = 'error'
+          entry.ms = Date.now() - t0
+          const msg = String(e?.message ?? e)
+          messages.push({ role: 'tool', tool_call_id: fc.id, content: `工具执行失败：${msg}` })
+          emit.broadcast({ type: 'task.progress', messageId, step: toolCallsMeta.length, tool: fc.name, state: 'error', brief: msg.slice(0, 80) })
+        }
+      }
     }
 
     const meta: MessageMeta = { ...metaSeed }
     if (usage.promptTokens || usage.completionTokens) meta.usage = usage
+    if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
+    if (handoff) meta.handoff = { from: agent.name, ...handoff }
     store.updateMessage(messageId, full, meta)
     store.recordUsage({
       conversationId,
       agentId: agent.id,
-      purpose: 'chat',
+      purpose: toolCallsMeta.length ? 'task' : 'chat',
       provider: provider.name,
       model,
       ...usage,
     })
     emit.broadcast({ type: 'message.completed', messageId, content: full, meta })
+    return { messageId, content: full, meta, handoff, aborted: signal.aborted, failed: false }
   } catch (err: any) {
-    const aborted = ac.signal.aborted
+    const aborted = signal.aborted
     if (messageId) {
       if (aborted) {
         const meta: MessageMeta = { ...metaSeed, stopped: true }
+        if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
         store.updateMessage(messageId, full, meta)
         emit.broadcast({ type: 'message.completed', messageId, content: full, meta })
-      } else {
-        const text = mapLlmError(err)
-        const meta: MessageMeta = { ...metaSeed, error: text }
-        store.updateMessage(messageId, full, meta)
-        emit.broadcast({ type: 'message.error', messageId, error: text })
+        return { messageId, content: full, meta, handoff: null, aborted: true, failed: false }
       }
-    } else {
-      // 模型配置错误等在流开始前抛出的 AppError
-      emit.broadcast({
-        type: 'error',
-        code: typeof err?.code === 'string' ? err.code : 'LLM_ERROR',
-        message: typeof err?.message === 'string' && err.code ? err.message : mapLlmError(err),
-      })
+      const text = mapLlmError(err)
+      const meta: MessageMeta = { ...metaSeed, error: text }
+      if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
+      store.updateMessage(messageId, full, meta)
+      emit.broadcast({ type: 'message.error', messageId, error: text })
+      return { messageId, content: full, meta, handoff: null, aborted: false, failed: true }
     }
-  } finally {
-    runs.delete(conversationId)
+    // 流开始前的配置类错误（如 MODEL_NOT_CONFIGURED）
+    emit.broadcast({
+      type: 'error',
+      code: typeof err?.code === 'string' ? err.code : 'LLM_ERROR',
+      message: typeof err?.message === 'string' && err.code ? err.message : mapLlmError(err),
+    })
+    return { messageId: null, content: '', meta: {}, handoff: null, aborted: false, failed: true }
   }
 }

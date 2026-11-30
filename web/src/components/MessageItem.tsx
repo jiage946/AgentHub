@@ -5,6 +5,30 @@ import type { UiMsg } from '../store.ts'
 const fmtTime = (ts: number) =>
   new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
 
+const STATE_ICON: Record<string, string> = { running: '⏳', done: '✓', error: '✗' }
+
+function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/protocol.ts').MessageMeta>['toolCalls'] }) {
+  if (!calls?.length) return null
+  const allDone = calls.every((c) => c.state !== 'running')
+  return (
+    <details className={`mb-2 rounded-lg border px-3 py-2 text-xs ${allDone ? 'border-white/10 bg-black/20' : 'border-indigo-500/30 bg-indigo-500/5'}`}>
+      <summary className="cursor-pointer select-none text-slate-400">
+        🔧 任务执行 · {calls.length} 步{!allDone && '（进行中…）'}
+      </summary>
+      <ol className="mt-2 space-y-1">
+        {calls.map((c, i) => (
+          <li key={i} className="flex items-center gap-2 text-slate-400">
+            <span className="w-4 text-center">{STATE_ICON[c.state ?? 'done'] ?? '•'}</span>
+            <span className="font-mono text-[11px] text-slate-300">{c.tool}</span>
+            {c.argsBrief && <span className="truncate text-[10px] text-slate-600">{c.argsBrief}</span>}
+            {c.ms !== undefined && <span className="ml-auto shrink-0 text-[10px] text-slate-600">{c.ms}ms</span>}
+          </li>
+        ))}
+      </ol>
+    </details>
+  )
+}
+
 export default function MessageItem({ m }: { m: UiMsg }) {
   if (m.senderType === 'system' || m.kind === 'system') {
     return <div className="py-1 text-center text-xs text-slate-500">{m.content}</div>
@@ -32,17 +56,18 @@ export default function MessageItem({ m }: { m: UiMsg }) {
           <span className="text-[10px] text-slate-600">{fmtTime(m.createdAt)}</span>
         </div>
         <div className="rounded-2xl rounded-tl-sm bg-[#161b24] px-4 py-2.5">
+          {m.meta?.toolCalls && <ToolCallsCard calls={m.meta.toolCalls} />}
           {m.streaming && !m.content ? (
             <div className="flex gap-1 py-1.5">
               <span className="typing-dot" />
               <span className="typing-dot" />
               <span className="typing-dot" />
             </div>
-          ) : (
+          ) : m.content ? (
             <div className={`md prose prose-invert prose-sm max-w-none ${m.streaming ? 'cursor-blink' : ''}`}>
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
             </div>
-          )}
+          ) : null}
           {m.errorText && (
             <div className="mt-2 rounded-md bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-red-400">
               生成失败：{m.errorText}

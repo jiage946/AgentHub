@@ -7,6 +7,7 @@ import type {
   ProviderInput,
   SettingsDto,
   TestResult,
+  ToolInfoDto,
 } from '../../shared/protocol.ts'
 
 export class ApiError extends Error {
@@ -56,6 +57,10 @@ export const api = {
     update: (id: string, patch: AgentInput) =>
       http<AgentDto>(`/api/agents/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
     archive: (id: string) => http<{ ok: boolean }>(`/api/agents/${id}`, { method: 'DELETE' }),
+  },
+
+  tools: {
+    list: () => http<ToolInfoDto[]>('/api/tools'),
   },
 
   conversations: {

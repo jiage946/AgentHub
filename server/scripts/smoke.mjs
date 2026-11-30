@@ -32,6 +32,7 @@ function chatOnce(conversationId, content) {
     let sawUser = false
     let sawStarted = false
     let resolved = false
+    const taskProgress = []
     const timer = setTimeout(() => reject(new Error('等待流式回复超时 20s')), 20000)
     const done = (v) => {
       if (resolved) return
@@ -48,8 +49,9 @@ function chatOnce(conversationId, content) {
       if (ev.type === 'message.new' && ev.message.senderType === 'user') sawUser = true
       if (ev.type === 'message.started') sawStarted = true
       if (ev.type === 'message.delta') text += ev.text
-      if (ev.type === 'message.completed') done({ text, sawUser, sawStarted, meta: ev.meta })
-      if (ev.type === 'error') done({ text, sawUser, sawStarted, errorEvent: ev })
+      if (ev.type === 'task.progress') taskProgress.push({ step: ev.step, tool: ev.tool, state: ev.state })
+      if (ev.type === 'message.completed') done({ text, sawUser, sawStarted, meta: ev.meta, taskProgress })
+      if (ev.type === 'error') done({ text, sawUser, sawStarted, errorEvent: ev, taskProgress })
     })
     ws.on('error', (e) => {
       clearTimeout(timer)
@@ -219,9 +221,62 @@ try {
   assert(kicked.members.length === 3, '移出成员')
   const renamed = await j(`/api/conversations/${group.id}`, { method: 'PATCH', body: JSON.stringify({ title: 'smoke群2', maxRounds: 3 }) })
   assert(renamed.title === 'smoke群2' && renamed.group.maxRounds === 3, '改名 + 改轮次上限')
+  console.log('[13] M4：工具任务（web 工具循环）')
+  const toolAgent = await j('/api/agents', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'smoke-工具子', systemPrompt: '测试', tools: ['now', 'calculator'] }),
+  })
+  cleanup.push(async () => j(`/api/agents/${toolAgent.id}`, { method: 'DELETE' }).catch(() => {}))
+  const convTool = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm', agentId: toolAgent.id }) })
+  cleanup.push(async () => j(`/api/conversations/${convTool.id}`, { method: 'DELETE' }).catch(() => {}))
+  const rTool = await chatOnce(convTool.id, '[[tool]] 现在几点了')
+  assert(rTool.taskProgress.some((p) => p.tool === 'now' && p.state === 'running'), 'task.progress running 事件')
+  assert(rTool.taskProgress.some((p) => p.tool === 'now' && p.state === 'done'), 'task.progress done 事件')
+  assert(rTool.text.includes('【工具结果已收到】'), '工具结果回喂模型后生成最终回复')
+  assert(
+    Array.isArray(rTool.meta?.toolCalls) && rTool.meta.toolCalls[0]?.tool === 'now',
+    '消息 meta 记录 toolCalls',
+  )
+
+  console.log('[14] M4：自动模式（调度器逐轮接话 + 轮次上限）')
+  const autoA = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-自动A', tagline: '接话测试', systemPrompt: '自动成员A' }) })
+  cleanup.push(async () => j(`/api/agents/${autoA.id}`, { method: 'DELETE' }).catch(() => {}))
+  const gAuto = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke自动群', agentIds: [autoA.id] }) })
+  cleanup.push(async () => j(`/api/conversations/${gAuto.id}`, { method: 'DELETE' }).catch(() => {}))
+  await j(`/api/conversations/${gAuto.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 2 }) })
+  const autoRes = await chatMulti(gAuto.id, '自动模式测试消息', 2, 20000)
+  assert(autoRes.errors.length === 0, '自动模式无错误')
+  assert(autoRes.completions.length === 2 && autoRes.completions.every((c) => c.sender === autoA.id), 'mock调度器两轮接话，第二轮后受 maxRounds 截断')
+  {
+    const gmsgs2 = await j(`/api/conversations/${gAuto.id}/messages`)
+    const disp = gmsgs2.filter((m) => m.kind === 'system' && m.meta?.dispatch)
+    assert(disp.length >= 2, '调度决策以系统行展示（meta.dispatch）')
+  }
+  // 轮次上限=1：只应有一轮接话
+  await j(`/api/conversations/${gAuto.id}`, { method: 'PATCH', body: JSON.stringify({ maxRounds: 1 }) })
+  const beforeCount = (await j(`/api/conversations/${gAuto.id}/messages`)).filter((m) => m.senderAgentId === autoA.id).length
+  await chatMulti(gAuto.id, '轮次上限1测试', 1, 20000)
+  await new Promise((r3) => setTimeout(r3, 1500))
+  const afterCount = (await j(`/api/conversations/${gAuto.id}/messages`)).filter((m) => m.senderAgentId === autoA.id).length
+  assert(afterCount - beforeCount === 1, `maxRounds=1 只接话一轮（实际 ${afterCount - beforeCount}）`)
+
+  console.log('[15] M4：接力 handoff')
+  const hB = (await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-乙', tagline: '接力乙方', systemPrompt: '乙' }) }))
+  cleanup.push(async () => j(`/api/agents/${hB.id}`, { method: 'DELETE' }).catch(() => {}))
+  const hA = (await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-甲', tagline: '接力甲方', systemPrompt: '甲' }) }))
+  cleanup.push(async () => j(`/api/agents/${hA.id}`, { method: 'DELETE' }).catch(() => {}))
+  const gH = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke接力群', agentIds: [hA.id, hB.id] }) })
+  cleanup.push(async () => j(`/api/conversations/${gH.id}`, { method: 'DELETE' }).catch(() => {}))
+  const hRes = await chatMulti(gH.id, '@smoke-甲 [[handoff]] 协作测试', 2, 20000)
+  assert(hRes.completions.length === 2, '甲、乙各完成一次')
+  assert(hRes.completions[0].sender === hA.id && hRes.completions[1].sender === hB.id, '转交顺序 甲→乙')
+  {
+    const hmsgs = await j(`/api/conversations/${gH.id}/messages`)
+    assert(hmsgs.some((m) => m.kind === 'system' && m.meta?.handoff), '转交以系统消息留痕')
+  }
   await new Promise((res2) => setTimeout(res2, 200))
 
-  console.log('\n全部通过 ✅  M1+M2+M3 端到端 OK')
+  console.log('\n全部通过 ✅  M1–M4 端到端 OK')
   process.exitCode = 0
 } catch (err) {
   console.error('\n失败 ❌ ', err.message)

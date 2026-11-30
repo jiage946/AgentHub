@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import * as store from './store.ts'
 import { mapLlmError, testChat } from './llm.ts'
+import { toolInfoList } from './tools/registry.ts'
 import { APP_VERSION } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
 
@@ -58,6 +59,7 @@ export function registerApi(app: FastifyInstance) {
 
   // ---------- 智能体 ----------
   app.get('/api/agents', () => store.listAgents())
+  app.get('/api/tools', () => toolInfoList())
   app.post('/api/agents', (req, reply) => {
     const a = store.createAgent((req.body ?? {}) as any)
     reply.code(201)

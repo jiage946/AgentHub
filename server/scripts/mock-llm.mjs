@@ -1,6 +1,13 @@
 import http from 'node:http'
 
-/** 一个极简 OpenAI 兼容假服务，用于无 Key 的端到端验证 */
+/**
+ * 一个极简 OpenAI 兼容假服务，用于无 Key 的端到端验证。
+ * 行为脚本：
+ *  - 最后一条 user 消息含 "[[tool]]" 且请求带 tools 且尚无 tool 结果 → 返回 tool_call: now
+ *  - 含 "[[handoff]]" 且 tools 里有 handoff 且尚无 tool 结果 → 返回 tool_call: handoff(to=smoke-乙)
+ *  - 非流式且提示词含 "群聊的调度器" → 返回 {"speakers":["<第一个成员id>"]}
+ *  - 其他 → 流式回显文本（若已带 tool 结果会注明）
+ */
 export function startMock(port = 9394) {
   const server = http.createServer((req, res) => {
     if (req.method === 'POST' && String(req.url).endsWith('/chat/completions')) {
@@ -13,8 +20,50 @@ export function startMock(port = 9394) {
         } catch {
           /* ignore */
         }
-        const lastUser = [...(j.messages ?? [])].reverse().find((m) => m.role === 'user')
-        const reply = `【模拟回复】收到：${String(lastUser?.content ?? '').slice(0, 60)}`
+        const messages = j.messages ?? []
+        const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+        const userText = String(lastUser?.content ?? '')
+        const hasToolResult = messages.some((m) => m.role === 'tool')
+        const toolNames = (j.tools ?? []).map((t) => t.function?.name).filter(Boolean)
+
+        // 调度器路径（非流式 JSON）
+        if (!j.stream && userText.includes('群聊的调度器')) {
+          const m = /id=([A-Za-z0-9_-]+)/.exec(userText)
+          const speakers = m ? [m[1]] : []
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(
+            JSON.stringify({
+              choices: [{ message: { role: 'assistant', content: JSON.stringify({ speakers, reason: 'mock调度' }) } }],
+            }),
+          )
+          return
+        }
+
+        let reply = `【模拟回复】收到：${userText.slice(0, 60)}`
+        if (hasToolResult) reply = `【工具结果已收到】${reply}`
+
+        // 工具/转交路径
+        if (j.stream && toolNames.length && !hasToolResult) {
+          let toolCall = null
+          if (userText.includes('[[handoff]]') && toolNames.includes('handoff')) {
+            toolCall = { name: 'handoff', args: JSON.stringify({ to: 'smoke-乙', instruction: '接力完成第二部分' }) }
+          } else if (userText.includes('[[tool]]') && toolNames.includes('now')) {
+            toolCall = { name: 'now', args: '{}' }
+          }
+          if (toolCall) {
+            res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
+            res.write(
+              `data: ${JSON.stringify({
+                choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name: toolCall.name, arguments: toolCall.args } }] } }],
+              })}\n\n`,
+            )
+            res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] })}\n\n`)
+            res.write('data: [DONE]\n\n')
+            res.end()
+            return
+          }
+        }
+
         if (j.stream) {
           res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
           const chunks = reply.match(/.{1,8}/gsu) ?? [reply]
@@ -34,9 +83,6 @@ export function startMock(port = 9394) {
           res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: reply } }] }))
         }
       })
-    } else if (String(req.url).includes('404')) {
-      res.writeHead(404)
-      res.end()
     } else {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end('{}')
