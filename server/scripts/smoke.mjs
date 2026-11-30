@@ -238,6 +238,14 @@ try {
   }
   const renamed = await j(`/api/conversations/${group.id}`, { method: 'PATCH', body: JSON.stringify({ title: 'smoke群2', maxRounds: 3 }) })
   assert(renamed.title === 'smoke群2' && renamed.group.maxRounds === 3, '改名 + 改轮次上限')
+  {
+    const gmsgsR = await j(`/api/conversations/${group.id}/messages`)
+    assert(gmsgsR.some((m) => m.kind === 'system' && m.meta?.event && String(m.content).includes('smoke群2')), '改群名有系统提示（事件类，可进模型上下文）')
+    await j(`/api/conversations/${group.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto' }) })
+    const gmsgsM = await j(`/api/conversations/${group.id}/messages`)
+    assert(gmsgsM.some((m) => m.kind === 'system' && m.meta?.event && String(m.content).includes('驱动模式')), '切驱动模式有系统提示')
+    await j(`/api/conversations/${group.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'mention' }) })
+  }
   console.log('[13] M4：工具任务（web 工具循环）')
   const toolAgent = await j('/api/agents', {
     method: 'POST',

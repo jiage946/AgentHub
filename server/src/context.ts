@@ -61,7 +61,7 @@ export function composeSystemPrompt(
     const roster = group.members
       .map((m) => (m.name === agent.name ? `- ${m.name}（这是你自己）${m.tagline ? '：' + m.tagline : ''}` : `- ${m.name}${m.tagline ? '：' + m.tagline : ''}`))
       .join('\n')
-    p += `\n\n【群聊环境】你正在群聊「${group.title}」中。成员名单：\n${roster}\n\n发言归属标记（务必分清）：\n- "（用户·真人）："开头 = 真人用户说的话，你的主要交流对象\n- "（成员·名字）："开头 = 那位群成员说的，不是你说的；可以回应或接话茬，但不要替他们说、不要声称是他们让你说的\n- 没有上述标记的 assistant 消息 = 你自己之前的发言\n规则：\n- 只以「${agent.name}」的身份发言，绝不代替其他成员或用户说话\n- 群聊风格：简洁直接，控制在必要长度内，不要复述别人的话`
+    p += `\n\n【群聊环境】你正在群聊「${group.title}」中。成员名单：\n${roster}\n\n发言归属标记（务必分清）：\n- "（用户·真人）："开头 = 真人用户说的话，你的主要交流对象\n- "（成员·名字）："开头 = 那位群成员说的，不是你说的；可以回应或接话茬，但不要替他们说、不要声称是他们让你说的\n- 没有上述标记的 assistant 消息 = 你自己之前的发言\n- "（系统提示）："开头 = 群管理事件（成员进出、改名、改设置等）；有想法可以自然吐槽或回应，不必郑重其事\n规则：\n- 只以「${agent.name}」的身份发言，绝不代替其他成员或用户说话\n- 群聊风格：简洁直接，控制在必要长度内，不要复述别人的话`
   }
   p += `\n\n（今天的日期是 ${today}。）`
   return p
@@ -107,7 +107,13 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
         history.unshift({ role: 'user', content: `（成员·${name}）：${content}` })
       }
     } else {
-      continue // 系统行不进模型
+      // 系统行：群事件与转交留痕进入上下文（成员能知情、可发表意见）；调试行（判定/错误）不进
+      const sysMeta = meta as { event?: boolean; handoff?: unknown } | null
+      if (sysMeta?.event || sysMeta?.handoff) {
+        history.unshift({ role: 'user', content: `（系统提示）：${content}` })
+      } else {
+        continue
+      }
     }
     total += content.length
     if (total > CHAR_BUDGET) break // 最近的已保留，更旧的丢弃

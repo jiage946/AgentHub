@@ -66,6 +66,8 @@ export interface MessageMeta {
   judgments?: { name: string; v: 'yes' | 'ignore' | 'error'; ms?: number; reason?: string }[]
   /** 全员沉默时兜底发言的成员名 */
   fallback?: string
+  /** 系统行子类型：event=群事件（可见、进上下文），缺省为仅展示用的调试行 */
+  event?: boolean
   [k: string]: unknown
 }
 

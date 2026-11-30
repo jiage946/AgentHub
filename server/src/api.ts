@@ -109,6 +109,7 @@ export function registerApi(app: FastifyInstance) {
         names.length > 0
           ? `🎉 群聊「${title}」创建了，${names.join('、')} 加入了群聊。`
           : `🎉 群聊「${title}」创建了。还没有成员，可在右上角「群设置」邀请智能体加入。`,
+        { event: true },
       )
       reply.code(201)
       return conv
@@ -124,11 +125,30 @@ export function registerApi(app: FastifyInstance) {
   })
   app.patch('/api/conversations/:id', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>
+    const id = (req.params as any).id as string
+    const before = (() => {
+      try {
+        return store.getConversationRaw(id)
+      } catch {
+        return null
+      }
+    })()
     const patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number } = {}
     if (body.title !== undefined) patch.title = String(body.title)
     if (body.mode !== undefined) patch.mode = body.mode as 'mention' | 'auto'
     if (body.maxRounds !== undefined) patch.maxRounds = Number(body.maxRounds)
-    return store.updateConversation((req.params as any).id, patch)
+    const prevMode = before && String(before.kind) === 'group' ? store.getGroupSettings(id).mode : null
+    const result = store.updateConversation((req.params as any).id, patch)
+    // 群设置变更留痕（成员之后能看到并可发表意见）
+    if (before && String(before.kind) === 'group' && result.kind === 'group') {
+      if (patch.title !== undefined && patch.title !== String(before.title ?? '')) {
+        pushSystemMessage(result.id, `📝 用户把群名称改成了「${patch.title}」。`, { event: true })
+      }
+      if (patch.mode !== undefined && prevMode && patch.mode !== prevMode) {
+        pushSystemMessage(result.id, `🔄 用户把驱动模式切换为${patch.mode === 'auto' ? '"自动接话"（大家可自由参与）' : '"@提及"（只有被点名才回应）'}。`, { event: true })
+      }
+    }
+    return result
   })
   app.delete('/api/conversations/:id', (req) => {
     store.deleteConversation((req.params as any).id)
@@ -145,7 +165,7 @@ export function registerApi(app: FastifyInstance) {
       }
     })()
     const result = store.addMemberToGroup(p.id, agentId) // 重复成员会先抛错，走到这里即新加入
-    if (name) pushSystemMessage(p.id, `${name} 加入了群聊。`)
+    if (name) pushSystemMessage(p.id, `${name} 加入了群聊。`, { event: true })
     return result
   })
   app.delete('/api/conversations/:id/members/:agentId', (req) => {
@@ -157,7 +177,7 @@ export function registerApi(app: FastifyInstance) {
       /* ignore */
     }
     const result = store.removeMemberFromGroup(p.id, p.agentId)
-    if (name) pushSystemMessage(p.id, `${name} 退出了群聊。`)
+    if (name) pushSystemMessage(p.id, `${name} 退出了群聊。`, { event: true })
     return result
   })
   app.get('/api/conversations/:id/export', (req, reply) => {

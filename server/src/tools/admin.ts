@@ -160,7 +160,7 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
       const names: string[] = Array.isArray(args.agent_names) ? args.agent_names.map(String) : []
       const ids = [...new Set(names.map((n) => findAgent(n).id))]
       const conv = store.createGroupConversation(args.title, ids)
-      pushSystemMessage(conv.id, `🎉 群聊「${conv.title}」创建了，${ids.map((id) => store.getAgentRaw(id).name).join('、')} 加入了群聊。`)
+      pushSystemMessage(conv.id, `🎉 群聊「${conv.title}」创建了，${ids.map((id) => store.getAgentRaw(id).name).join('、')} 加入了群聊。`, { event: true })
       return `已创建群聊「${conv.title}」(id=${conv.id})，成员：${ids.map((id) => '「' + store.getAgentRaw(id).name + '」').join('')}。用户可直接在左侧进入该群。`
     }
     case 'invite_to_group': {
@@ -172,7 +172,7 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
       }
       const a = findAgent(args.agent_name)
       store.addMemberToGroup(convId, a.id) // 重复成员会先抛错
-      pushSystemMessage(convId, `${a.name} 加入了群聊。`)
+      pushSystemMessage(convId, `${a.name} 加入了群聊。`, { event: true })
       return `已把「${a.name}」邀请进群 (id=${convId})。`
     }
     default:
