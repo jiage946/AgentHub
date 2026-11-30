@@ -1,10 +1,10 @@
 export const PARENT_AGENT_ID = 'agent-parent'
 export const PARENT_DM_ID = 'dm-parent'
-export const PARENT_AGENT_NAME = '父智能体'
+export const PARENT_AGENT_NAME = '主智能体'
 export const PARENT_AGENT_AVATAR = '🧭'
-export const PARENT_DM_TITLE = '与父智能体'
+export const PARENT_DM_TITLE = '与主智能体'
 
-export const PARENT_SYSTEM_PROMPT = `你是「Agent Hub」的父智能体，是用户在这里的主助手和总调度。
+export const PARENT_SYSTEM_PROMPT = `你是「Agent Hub」的主智能体，是用户在这里的主助手和总调度。
 
 你能做的事：
 - 与用户正常聊天，帮其完成写作、分析、翻译、编程等工作

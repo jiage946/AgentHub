@@ -251,7 +251,7 @@ export function getAgentRaw(id: string): AgentRaw {
 
 export function getParentAgent(): AgentRaw {
   const r = db.prepare('SELECT * FROM agents WHERE is_parent = 1 LIMIT 1').get()
-  if (!r) throw new AppError('INTERNAL', '父智能体缺失（数据异常）', 500)
+  if (!r) throw new AppError('INTERNAL', '主智能体缺失（数据异常）', 500)
   return rowToAgent(r as Row)
 }
 
@@ -352,7 +352,7 @@ export function updateAgent(id: string, patch: AgentInput): AgentDto {
 /** 归档（软删除）。历史消息保留；引用该智能体的会话不再由其应答。 */
 export function archiveAgent(id: string) {
   const a = getAgentRaw(id)
-  if (a.isParent) throw badRequest('父智能体不能归档')
+  if (a.isParent) throw badRequest('主智能体不能归档')
   db.prepare('UPDATE agents SET archived = 1 WHERE id = ?').run(id)
 }
 

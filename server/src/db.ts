@@ -104,6 +104,13 @@ function migrate() {
       /* 已存在 */
     }
   }
+  // 一次性更名：父智能体 → 主智能体（用户手动改过的名字不动）
+  try {
+    db.prepare("UPDATE agents SET name = '主智能体' WHERE id = ? AND name = '父智能体'").run(PARENT_AGENT_ID)
+    db.prepare("UPDATE conversations SET title = '与主智能体' WHERE id = ? AND title = '与父智能体'").run(PARENT_DM_ID)
+  } catch {
+    /* ignore */
+  }
 }
 
 /** 内置角色与工具智能体：仅播种一次（settings 标记），用户删了不会复活 */

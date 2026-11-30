@@ -56,7 +56,7 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
                   <span className="select-none text-lg">{a.avatar}</span>
                   <span className="min-w-0">
                     <span className="font-medium">{a.name}</span>
-                    {a.isParent && <span className="ml-1.5 rounded bg-indigo-500/20 px-1 py-0.5 text-[10px] text-indigo-300">父</span>}
+                    {a.isParent && <span className="ml-1.5 rounded bg-indigo-500/20 px-1 py-0.5 text-[10px] text-indigo-300">主</span>}
                     <span className="block truncate text-xs text-slate-500">{a.tagline || '（无简介）'}</span>
                   </span>
                 </label>

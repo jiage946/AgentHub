@@ -111,7 +111,7 @@ export default function AgentsPage() {
 
   const modelLabel = (a: AgentDto) => {
     if (a.isParent) return '全局默认模型'
-    if (a.modelMode === 'inherit') return '继承父智能体'
+    if (a.modelMode === 'inherit') return '继承主智能体'
     const p = providers.find((x) => x.id === a.providerId)
     return `${p?.name ?? '?'}/${a.modelId ?? '?'}`
   }
@@ -132,7 +132,9 @@ export default function AgentsPage() {
         <div className="mx-auto max-w-3xl">
           {/* 列表 */}
           <div className="grid grid-cols-2 gap-3">
-            {agents.map((a) => (
+            {agents
+              .filter((a) => !a.isParent)
+              .map((a) => (
               <div
                 key={a.id}
                 className="group rounded-xl border border-white/10 bg-white/[0.03] p-4 transition-colors hover:border-white/20"
@@ -144,11 +146,6 @@ export default function AgentsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">{a.name}</span>
-                      {a.isParent && (
-                        <span className="shrink-0 rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] text-indigo-300">
-                          父
-                        </span>
-                      )}
                       {a.kind === 'tool' && !a.isParent && (
                         <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300" title="只在被 @ 时回应，不主动参与自动接话">
                           🛠 工具
@@ -184,7 +181,7 @@ export default function AgentsPage() {
             ))}
           </div>
           <p className="pb-8 pt-4 text-[10px] leading-relaxed text-slate-600">
-            说明：「继承父智能体」= 使用设置中的全局默认模型；选择「自定义」可换到其他已配置的提供商。需要给智能体挂能力工具（网页抓取/天气等）时，直接对父智能体说"给××挂上天气工具"。
+            说明：「继承主智能体」= 使用设置中的全局默认模型；选择「自定义」可换到其他已配置的提供商。需要给智能体挂能力工具（网页抓取/天气等）时，直接对主智能体说"给××挂上天气工具"。
           </p>
         </div>
       </div>
@@ -281,7 +278,7 @@ export default function AgentsPage() {
                         checked={draft.modelMode === 'inherit'}
                         onChange={() => set({ modelMode: 'inherit' })}
                       />
-                      继承父智能体（推荐）
+                      继承主智能体（推荐）
                     </label>
                     <label className="flex cursor-pointer items-center gap-1.5">
                       <input
@@ -320,7 +317,7 @@ export default function AgentsPage() {
                 </div>
               )}
               {isParentEdit && (
-                <p className="text-[10px] text-slate-500">父智能体使用「设置 → 全局默认模型」，此处不可改。</p>
+                <p className="text-[10px] text-slate-500">主智能体使用「设置 → 全局默认模型」，此处不可改。</p>
               )}
 
               <details className="text-xs text-slate-400">

@@ -168,7 +168,7 @@ export default function SettingsPage() {
           <section className={cardCls}>
             <h2 className="mb-1 font-semibold">全局默认模型</h2>
             <p className="mb-4 text-xs text-slate-500">
-              父智能体与所有「继承模型」的子智能体都使用这里的配置。
+              主智能体与所有「继承模型」的子智能体都使用这里的配置。
             </p>
             <div className="grid grid-cols-2 gap-3">
               <div>

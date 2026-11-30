@@ -59,7 +59,7 @@ export function adminToolSpecs(): unknown[] {
       type: 'function',
       function: {
         name: 'archive_agent',
-        description: '归档（软删除）一个智能体。历史消息保留。父智能体不可归档。',
+        description: '归档（软删除）一个智能体。历史消息保留。主智能体不可归档。',
         parameters: {
           type: 'object',
           properties: { target: { type: 'string', description: '目标智能体的 id 或名字' } },
@@ -154,7 +154,7 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
     case 'list_agents': {
       const rows = store
         .listAgents()
-        .map((a) => `- id=${a.id} 「${a.name}」${a.tagline ? '：' + a.tagline : ''}${a.kind === 'tool' ? '〔工具型·仅被@回应〕' : ''}${a.tools.length ? '（能力：' + a.tools.join('、') + '）' : ''}${a.isParent ? '（父智能体）' : ''}`)
+        .map((a) => `- id=${a.id} 「${a.name}」${a.tagline ? '：' + a.tagline : ''}${a.kind === 'tool' ? '〔工具型·仅被@回应〕' : ''}${a.tools.length ? '（能力：' + a.tools.join('、') + '）' : ''}${a.isParent ? '（主智能体·你自己）' : ''}`)
         .join('\n')
       return `当前智能体：\n${rows || '（只有你自己）'}`
     }
