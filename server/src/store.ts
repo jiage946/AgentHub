@@ -352,6 +352,7 @@ export function conversationToDto(r: ConvRow): ConversationDto {
     createdAt: Number(r.created_at),
     lastMessageAt: last ? Number(last.created_at ?? null) : null,
     lastMessagePreview: preview,
+    group: String(r.kind) === 'group' ? getGroupSettings(String(r.id)) : null,
   }
 }
 
@@ -371,20 +372,106 @@ export function createDmConversation(agentId?: string | null): ConversationDto {
   return conversationToDto(getConversationRaw(id))
 }
 
+export function createGroupConversation(title: string | null | undefined, agentIds: string[]): ConversationDto {
+  const seen = new Set(agentIds ?? [])
+  const members: AgentRaw[] = []
+  for (const id of seen) {
+    const a = getAgentRaw(id)
+    if (a.archived) throw badRequest(`智能体「${a.name}」已归档`)
+    members.push(a)
+  }
+  if (members.length === 0) throw badRequest('群聊至少需要一个智能体成员')
+  if (members.length > 10) throw badRequest('群聊智能体上限 10 个')
+  const id = newId('conv-')
+  const t = String(title ?? '').trim().slice(0, 60) || '未命名群聊'
+  db.prepare('INSERT INTO conversations (id, kind, title, created_at) VALUES (?, ?, ?, ?)').run(id, 'group', t, now())
+  const stmt = db.prepare('INSERT INTO group_members (conversation_id, agent_id, position) VALUES (?, ?, ?)')
+  stmt.run(id, USER_MEMBER, 0)
+  members.forEach((a, i) => stmt.run(id, a.id, i + 1))
+  db.prepare('INSERT INTO group_settings (conversation_id, mode, max_rounds, allow_handoff) VALUES (?, ?, ?, ?)').run(
+    id,
+    'mention',
+    2,
+    1,
+  )
+  return conversationToDto(getConversationRaw(id))
+}
+
+export function getGroupSettings(conversationId: string) {
+  const r = db.prepare('SELECT * FROM group_settings WHERE conversation_id = ?').get(conversationId) as Row | undefined
+  if (!r) return { mode: 'mention' as const, maxRounds: 2, allowHandoff: true }
+  return {
+    mode: (String(r.mode) === 'auto' ? 'auto' : 'mention') as 'mention' | 'auto',
+    maxRounds: Number(r.max_rounds ?? 2),
+    allowHandoff: b(r.allow_handoff),
+  }
+}
+
+export function updateConversation(
+  id: string,
+  patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number },
+): ConversationDto {
+  const r = getConversationRaw(id)
+  if (patch.title !== undefined) {
+    const t = String(patch.title).trim()
+    if (!t) throw badRequest('标题不能为空')
+    db.prepare('UPDATE conversations SET title = ? WHERE id = ?').run(t.slice(0, 60), id)
+  }
+  if (String(r.kind) === 'group') {
+    let touched = false
+    let mode = patch.mode
+    let maxRounds = patch.maxRounds
+    if (mode !== undefined) {
+      if (!['mention', 'auto'].includes(mode)) throw badRequest('mode 仅支持 mention / auto')
+      touched = true
+    }
+    if (maxRounds !== undefined) {
+      maxRounds = Math.min(Math.max(Math.round(Number(maxRounds) || 2), 1), 5)
+      touched = true
+    }
+    if (touched) {
+      const cur = getGroupSettings(id)
+      db.prepare(
+        `INSERT INTO group_settings (conversation_id, mode, max_rounds, allow_handoff) VALUES (?, ?, ?, ?)
+         ON CONFLICT(conversation_id) DO UPDATE SET mode = excluded.mode, max_rounds = excluded.max_rounds`,
+      ).run(id, mode ?? cur.mode, maxRounds ?? cur.maxRounds, cur.allowHandoff ? 1 : 0)
+    }
+  } else if (patch.mode !== undefined || patch.maxRounds !== undefined) {
+    throw badRequest('单聊没有群设置')
+  }
+  return conversationToDto(getConversationRaw(id))
+}
+
+export function addMemberToGroup(convId: string, agentId: string): ConversationDto {
+  const conv = getConversationRaw(convId)
+  if (String(conv.kind) !== 'group') throw badRequest('只能向群聊邀请成员')
+  const a = getAgentRaw(agentId)
+  if (a.archived) throw badRequest(`智能体「${a.name}」已归档`)
+  const exists = db.prepare('SELECT 1 FROM group_members WHERE conversation_id = ? AND agent_id = ?').get(convId, agentId)
+  if (exists) throw badRequest('该成员已在群里')
+  const max = db.prepare('SELECT COALESCE(MAX(position), 0) m FROM group_members WHERE conversation_id = ?').get(convId) as Row
+  db.prepare('INSERT INTO group_members (conversation_id, agent_id, position) VALUES (?, ?, ?)').run(
+    convId,
+    agentId,
+    Number(max.m) + 1,
+  )
+  return conversationToDto(getConversationRaw(convId))
+}
+
+export function removeMemberFromGroup(convId: string, agentId: string): ConversationDto {
+  const conv = getConversationRaw(convId)
+  if (String(conv.kind) !== 'group') throw badRequest('只能从群聊移除成员')
+  if (agentId === USER_MEMBER) throw badRequest('不能把用户移出群聊')
+  db.prepare('DELETE FROM group_members WHERE conversation_id = ? AND agent_id = ?').run(convId, agentId)
+  return conversationToDto(getConversationRaw(convId))
+}
+
 export function deleteConversation(id: string) {
   getConversationRaw(id)
   db.prepare('DELETE FROM messages WHERE conversation_id = ?').run(id)
   db.prepare('DELETE FROM group_members WHERE conversation_id = ?').run(id)
   db.prepare('DELETE FROM group_settings WHERE conversation_id = ?').run(id)
   db.prepare('DELETE FROM conversations WHERE id = ?').run(id)
-}
-
-export function renameConversation(id: string, title: string) {
-  getConversationRaw(id)
-  const t = String(title ?? '').trim()
-  if (!t) throw badRequest('标题不能为空')
-  db.prepare('UPDATE conversations SET title = ? WHERE id = ?').run(t.slice(0, 60), id)
-  return conversationToDto(getConversationRaw(id))
 }
 
 // 会话中应答的智能体（M1：dm 里唯一的那个 agent；群逻辑在 M3 扩展）

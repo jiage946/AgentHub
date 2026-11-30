@@ -58,6 +58,46 @@ function chatOnce(conversationId, content) {
   })
 }
 
+/** 群聊用：收集 expect 条回复（或等待 waitMs 收满为止），返回完成事件与发送者映射 */
+function chatMulti(conversationId, content, expect, waitMs = 12000) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(WS_URL)
+    const senderOf = new Map()
+    const completions = []
+    const errors = []
+    let done = false
+    let quietTimer = null
+    const finish = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      if (quietTimer) clearTimeout(quietTimer)
+      try {
+        ws.close()
+      } catch {}
+      resolve({ completions, errors })
+    }
+    const timer = setTimeout(finish, waitMs)
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'chat.send', conversationId, content })))
+    ws.on('message', (raw) => {
+      const ev = JSON.parse(String(raw))
+      if (ev.type === 'message.started') senderOf.set(ev.messageId, ev.senderAgentId)
+      if (ev.type === 'message.completed') {
+        completions.push({ id: ev.messageId, sender: senderOf.get(ev.messageId) })
+        if (completions.length >= expect) finish()
+      }
+      if (ev.type === 'error') errors.push(ev)
+      if (expect === 0 && ev.type === 'message.new' && ev.message.senderType === 'user') {
+        quietTimer = setTimeout(finish, 1500) // 没点名：等 1.5s 确认无人应答
+      }
+    })
+    ws.on('error', (e) => {
+      clearTimeout(timer)
+      reject(e)
+    })
+  })
+}
+
 let mock
 const cleanup = []
 let originalSettings = null
@@ -140,9 +180,48 @@ try {
   const list = await j('/api/agents')
   assert(!list.some((a) => a.id === child.id), '归档后不在列表')
   assert(list.some((a) => a.isParent), '父智能体仍在')
+  console.log('[10] M3：建群 + @提及模式')
+  // 恢复默认模型供群成员使用
+  await j('/api/settings', { method: 'PUT', body: JSON.stringify({ defaultProviderId: prov.id, defaultModelId: 'mock-1' }) })
+  const gA = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-甲', tagline: '测试甲', systemPrompt: '甲' }) })
+  const gB = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-乙', tagline: '测试乙', systemPrompt: '乙' }) })
+  cleanup.push(async () => j(`/api/agents/${gA.id}`, { method: 'DELETE' }).catch(() => {}))
+  cleanup.push(async () => j(`/api/agents/${gB.id}`, { method: 'DELETE' }).catch(() => {}))
+  const group = await j('/api/conversations', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'group', title: 'smoke群', agentIds: [gA.id, gB.id] }),
+  })
+  cleanup.push(async () => j(`/api/conversations/${group.id}`, { method: 'DELETE' }).catch(() => {}))
+  assert(group.kind === 'group' && group.members.length === 3, '建群成功：1 用户 + 2 智能体')
+  assert(group.group?.mode === 'mention' && group.group?.maxRounds === 2, '群默认 mention / 2 轮')
+
+  console.log('[11] M3：@单人 / 无人名 / @所有人')
+  const m1 = await chatMulti(group.id, '@smoke-甲 在吗', 1)
+  assert(m1.errors.length === 0 && m1.completions.length === 1 && m1.completions[0].sender === gA.id, '@甲 → 仅甲应答')
+  const m2 = await chatMulti(group.id, '随便说一句（没人被点名）', 0)
+  assert(m2.errors.length === 0 && m2.completions.length === 0, '未点名 → 无人应答（只入群上下文）')
+  const m3 = await chatMulti(group.id, '@所有人 各自报到', 2)
+  assert(
+    m3.completions.length === 2 && m3.completions[0].sender === gA.id && m3.completions[1].sender === gB.id,
+    '@所有人 → 按名单顺序甲、乙应答',
+  )
+  const gmsgs = await j(`/api/conversations/${group.id}/messages`)
+  assert(
+    gmsgs.some((m) => m.senderAgentId === gA.id && m.content.includes('【模拟回复】')),
+    '群消息落库且带发送者',
+  )
+
+  console.log('[12] M3：群成员管理与设置')
+  const parent = (await j('/api/agents')).find((a) => a.isParent)
+  const withParent = await j(`/api/conversations/${group.id}/members`, { method: 'POST', body: JSON.stringify({ agentId: parent.id }) })
+  assert(withParent.members.length === 4, '邀请父智能体入群')
+  const kicked = await j(`/api/conversations/${group.id}/members/${parent.id}`, { method: 'DELETE' })
+  assert(kicked.members.length === 3, '移出成员')
+  const renamed = await j(`/api/conversations/${group.id}`, { method: 'PATCH', body: JSON.stringify({ title: 'smoke群2', maxRounds: 3 }) })
+  assert(renamed.title === 'smoke群2' && renamed.group.maxRounds === 3, '改名 + 改轮次上限')
   await new Promise((res2) => setTimeout(res2, 200))
 
-  console.log('\n全部通过 ✅  M1+M2 端到端 OK')
+  console.log('\n全部通过 ✅  M1+M2+M3 端到端 OK')
   process.exitCode = 0
 } catch (err) {
   console.error('\n失败 ❌ ', err.message)

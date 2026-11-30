@@ -59,7 +59,13 @@ export class Hub {
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
       this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
 
-      const responders = store.responderAgentsFor(conversationId)
+      let responders: store.AgentRaw[]
+      if (String((store.getConversationRaw(conversationId) as any).kind) === 'group') {
+        responders = pickMentionedAgents(content, conversationId)
+        if (responders.length === 0) return // 提及模式：没点名就只入群上下文
+      } else {
+        responders = store.responderAgentsFor(conversationId)
+      }
       if (responders.length === 0) {
         const sysId = store.insertMessage({
           conversationId,
@@ -87,4 +93,17 @@ export class Hub {
 
 function sendJson(ws: import('ws').WebSocket, ev: WsServerEvent) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(ev))
+}
+
+/**
+ * 提及模式：解析内容里的 @名字。
+ * - @所有人 / @全体成员 → 全员按名单顺序
+ * - 否则返回被 @ 到的成员（按群内名单顺序去重）
+ */
+export function pickMentionedAgents(content: string, conversationId: string): store.AgentRaw[] {
+  const members = store.responderAgentsFor(conversationId)
+  if (content.includes('@所有人') || content.includes('@全体成员') || /(^|\s)@all\b/i.test(content)) {
+    return members
+  }
+  return members.filter((a) => a.name && content.includes('@' + a.name))
 }

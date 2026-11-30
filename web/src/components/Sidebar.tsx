@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useStore } from '../store.ts'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
+import NewGroupDialog from './NewGroupDialog.tsx'
 
 function timeAgo(ts?: number | null): string {
   if (!ts) return ''
@@ -22,6 +24,7 @@ export default function Sidebar() {
   const openConv = useStore((s) => s.openConv)
   const newDm = useStore((s) => s.newDm)
   const deleteConv = useStore((s) => s.deleteConv)
+  const [showNewGroup, setShowNewGroup] = useState(false)
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-white/5 bg-[#0e1218]">
@@ -41,6 +44,12 @@ export default function Sidebar() {
         >
           ＋ 新建对话
         </button>
+        <button
+          onClick={() => setShowNewGroup(true)}
+          className="mt-1.5 w-full rounded-lg border border-white/10 px-3 py-2 text-left text-slate-300 transition-colors hover:bg-white/5"
+        >
+          👥 新建群聊
+        </button>
       </div>
 
       <div className="mt-1 flex-1 overflow-y-auto px-2 pb-2">
@@ -59,7 +68,7 @@ export default function Sidebar() {
               }`}
             >
               <span className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-white/10 text-base">
-                {bot?.avatar ?? (c.kind === 'group' ? '👥' : '🤖')}
+                {c.kind === 'group' ? '👥' : (bot?.avatar ?? '🤖')}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{c.title ?? '对话'}</div>
@@ -100,8 +109,9 @@ export default function Sidebar() {
         >
           ⚙️ 设置
         </button>
-        <div className="px-2 pt-2 text-[10px] text-slate-600">v0.2.0 · 本地单人版</div>
+        <div className="px-2 pt-2 text-[10px] text-slate-600">v0.3.0 · 本地单人版</div>
       </div>
+      {showNewGroup && <NewGroupDialog onClose={() => setShowNewGroup(false)} />}
     </aside>
   )
 }

@@ -44,6 +44,13 @@ export interface ConversationDto {
   createdAt: number
   lastMessageAt: number | null
   lastMessagePreview: string | null
+  group?: GroupSettingsDto | null // kind === 'group' 时存在
+}
+
+export interface GroupSettingsDto {
+  mode: 'mention' | 'auto'
+  maxRounds: number
+  allowHandoff: boolean
 }
 
 export interface MessageMeta {

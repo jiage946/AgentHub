@@ -3,6 +3,7 @@ import { useStore } from '../store.ts'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
 import MessageItem from './MessageItem.tsx'
 import Composer from './Composer.tsx'
+import GroupDrawer from './GroupDrawer.tsx'
 
 export default function ChatView() {
   const conversations = useStore((s) => s.conversations)
@@ -31,7 +32,8 @@ export default function ChatView() {
   const notConfigured = providers.length === 0 || !settings.defaultProviderId || !settings.defaultModelId
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
       <header className="flex items-baseline gap-3 border-b border-white/5 bg-[#0d1117] px-5 py-3">
         <div className="font-semibold">{conv?.title ?? 'Agent Hub'}</div>
         <div className="truncate text-xs text-slate-500">
@@ -67,7 +69,9 @@ export default function ChatView() {
         )}
       </div>
 
-      <Composer />
-    </>
+        <Composer />
+      </div>
+      {conv?.kind === 'group' && <GroupDrawer conv={conv} />}
+    </div>
   )
 }

@@ -65,9 +65,20 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ kind: 'dm', agentId: agentId ?? null }),
       }),
+    createGroup: (title: string, agentIds: string[]) =>
+      http<ConversationDto>('/api/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'group', title, agentIds }),
+      }),
     messages: (id: string) => http<MessageDto[]>(`/api/conversations/${id}/messages`),
     del: (id: string) => http<{ ok: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
     rename: (id: string, title: string) =>
       http<ConversationDto>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+    update: (id: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number }) =>
+      http<ConversationDto>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    addMember: (id: string, agentId: string) =>
+      http<ConversationDto>(`/api/conversations/${id}/members`, { method: 'POST', body: JSON.stringify({ agentId }) }),
+    removeMember: (id: string, agentId: string) =>
+      http<ConversationDto>(`/api/conversations/${id}/members/${agentId}`, { method: 'DELETE' }),
   },
 }

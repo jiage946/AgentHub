@@ -74,10 +74,18 @@ export function registerApi(app: FastifyInstance) {
   app.post('/api/conversations', (req, reply) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     const kind = String(body.kind ?? 'dm')
-    if (kind !== 'dm') throw badRequest('M1 暂只支持 dm 会话（群聊在 M3 上线）')
-    const conv = store.createDmConversation((body.agentId as string) ?? null)
-    reply.code(201)
-    return conv
+    if (kind === 'dm') {
+      const conv = store.createDmConversation((body.agentId as string) ?? null)
+      reply.code(201)
+      return conv
+    }
+    if (kind === 'group') {
+      const agentIds = Array.isArray(body.agentIds) ? body.agentIds.map(String) : []
+      const conv = store.createGroupConversation((body.title as string) ?? null, agentIds)
+      reply.code(201)
+      return conv
+    }
+    throw badRequest('kind 仅支持 dm / group')
   })
   app.get('/api/conversations/:id/messages', (req) => {
     const q = req.query as Record<string, string | undefined>
@@ -86,11 +94,22 @@ export function registerApi(app: FastifyInstance) {
       before: q.before ? Number(q.before) : undefined,
     })
   })
-  app.patch('/api/conversations/:id', (req) =>
-    store.renameConversation((req.params as any).id, String((req.body as any)?.title ?? '')),
-  )
+  app.patch('/api/conversations/:id', (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number } = {}
+    if (body.title !== undefined) patch.title = String(body.title)
+    if (body.mode !== undefined) patch.mode = body.mode as 'mention' | 'auto'
+    if (body.maxRounds !== undefined) patch.maxRounds = Number(body.maxRounds)
+    return store.updateConversation((req.params as any).id, patch)
+  })
   app.delete('/api/conversations/:id', (req) => {
     store.deleteConversation((req.params as any).id)
     return { ok: true }
   })
+  app.post('/api/conversations/:id/members', (req) =>
+    store.addMemberToGroup((req.params as any).id, String((req.body as any)?.agentId ?? '')),
+  )
+  app.delete('/api/conversations/:id/members/:agentId', (req) =>
+    store.removeMemberFromGroup((req.params as any).id, (req.params as any).agentId),
+  )
 }

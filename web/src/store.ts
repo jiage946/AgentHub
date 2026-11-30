@@ -43,6 +43,10 @@ interface State {
   createAgent: (input: AgentInput) => Promise<AgentDto | null>
   updateAgent: (id: string, patch: AgentInput) => Promise<boolean>
   archiveAgent: (id: string) => Promise<void>
+  createGroup: (title: string, agentIds: string[]) => Promise<void>
+  inviteMember: (convId: string, agentId: string) => Promise<void>
+  kickMember: (convId: string, agentId: string) => Promise<void>
+  updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string }) => Promise<void>
   send: (content: string) => void
   stop: () => void
   showToast: (text: string, kind?: Toast['kind']) => void
@@ -176,6 +180,44 @@ export const useStore = create<State>((set, get) => ({
       await get().refreshStatic()
     } catch (e: any) {
       get().showToast(e?.message ?? '归档失败', 'error')
+    }
+  },
+
+  createGroup: async (title, agentIds) => {
+    try {
+      const conv = await api.conversations.createGroup(title, agentIds)
+      set((st) => ({ conversations: [...st.conversations, conv] }))
+      await get().openConv(conv.id)
+      set({ view: 'chat' })
+    } catch (e: any) {
+      get().showToast(e?.message ?? '建群失败', 'error')
+    }
+  },
+
+  inviteMember: async (convId, agentId) => {
+    try {
+      const conv = await api.conversations.addMember(convId, agentId)
+      set((st) => ({ conversations: st.conversations.map((c) => (c.id === conv.id ? conv : c)) }))
+    } catch (e: any) {
+      get().showToast(e?.message ?? '邀请失败', 'error')
+    }
+  },
+
+  kickMember: async (convId, agentId) => {
+    try {
+      const conv = await api.conversations.removeMember(convId, agentId)
+      set((st) => ({ conversations: st.conversations.map((c) => (c.id === conv.id ? conv : c)) }))
+    } catch (e: any) {
+      get().showToast(e?.message ?? '移除失败', 'error')
+    }
+  },
+
+  updateGroup: async (convId, patch) => {
+    try {
+      const conv = await api.conversations.update(convId, patch)
+      set((st) => ({ conversations: st.conversations.map((c) => (c.id === conv.id ? conv : c)) }))
+    } catch (e: any) {
+      get().showToast(e?.message ?? '设置已还原（保存失败）', 'error')
     }
   },
 
