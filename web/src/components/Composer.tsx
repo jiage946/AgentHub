@@ -10,6 +10,7 @@ export default function Composer() {
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null)
   const [idx, setIdx] = useState(0)
   const [uploading, setUploading] = useState(false)
+  const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([])
   const ta = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const send = useStore((s) => s.send)
@@ -96,8 +97,12 @@ export default function Composer() {
     setUploading(true)
     try {
       const { url } = await api.upload(file)
-      if (file.type.startsWith('image/')) insertText(`![${file.name}](${url})`)
-      else insertText(`📎 附件：[${file.name}](${url})`)
+      if (file.type.startsWith('image/')) {
+        setAttachments((a) => [...a, { name: file.name, url }])
+        ta.current?.focus()
+      } else {
+        insertText(`📎 附件：[${file.name}](${url})`)
+      }
     } catch (e: any) {
       showToast(e?.message ?? '上传失败', 'error')
     } finally {
@@ -106,15 +111,33 @@ export default function Composer() {
   }
 
   const doSend = () => {
-    const text = value.trim()
-    if (!text || !canSend) return
+    const text = [...attachments.map((a) => `![${a.name}](${a.url})`), value.trim()].filter(Boolean).join('\n')
+    if (!text.trim() || !canSend) return
     send(text)
     setValue('')
+    setAttachments([])
     requestAnimationFrame(autoResize)
   }
 
   return (
     <div className="relative border-t border-white/5 bg-[#0d1117] px-4 py-3">
+      {attachments.length > 0 && (
+        <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2">
+          {attachments.map((a, i) => (
+            <div key={a.url} className="relative flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 py-1 pl-1 pr-7">
+              <img src={a.url} alt={a.name} className="h-12 w-12 rounded object-cover" />
+              <span className="max-w-[160px] truncate text-xs text-slate-300">{a.name}</span>
+              <button
+                title="移除"
+                onClick={() => setAttachments((list) => list.filter((_, j) => j !== i))}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-red-400"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="mx-auto flex max-w-3xl items-end gap-2">
         <input
           ref={fileInput}
@@ -124,8 +147,7 @@ export default function Composer() {
             void onPickFile(e.target.files?.[0])
             e.target.value = ''
           }}
-        />
-        <button
+        />        <button
           onClick={() => fileInput.current?.click()}
           disabled={uploading}
           title={uploading ? '上传中…' : '发送文件（文本类内联引用；图片/其他将上传为链接）'}
@@ -212,7 +234,7 @@ export default function Composer() {
           )}
           <button
             onClick={doSend}
-            disabled={!canSend || !value.trim()}
+            disabled={!canSend || (!value.trim() && attachments.length === 0)}
             className="h-11 rounded-xl bg-indigo-600 px-4 font-medium text-white enabled:hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
           >
             发送
