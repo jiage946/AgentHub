@@ -61,7 +61,7 @@ export function composeSystemPrompt(
     const roster = group.members
       .map((m) => (m.name === agent.name ? `- ${m.name}（这是你自己）${m.tagline ? '：' + m.tagline : ''}` : `- ${m.name}${m.tagline ? '：' + m.tagline : ''}`))
       .join('\n')
-    p += `\n\n【群聊环境】你正在群聊「${group.title}」中，其他成员：用户（与你对话的真人）。\n成员名单：\n${roster}\n规则：\n- 群消息中【名字】开头的内容是其他智能体的发言，普通内容默认是用户说的\n- 只以「${agent.name}」的身份发言，绝不代替其他成员或用户说话\n- 群聊风格：简洁直接，控制在必要长度内，不要复述别人的话`
+    p += `\n\n【群聊环境】你正在群聊「${group.title}」中。成员名单：\n${roster}\n\n发言归属标记（务必分清）：\n- "（用户·真人）："开头 = 真人用户说的话，你的主要交流对象\n- "（成员·名字）："开头 = 那位群成员说的，不是你说的；可以回应或接话茬，但不要替他们说、不要声称是他们让你说的\n- 没有上述标记的 assistant 消息 = 你自己之前的发言\n规则：\n- 只以「${agent.name}」的身份发言，绝不代替其他成员或用户说话\n- 群聊风格：简洁直接，控制在必要长度内，不要复述别人的话`
   }
   p += `\n\n（今天的日期是 ${today}。）`
   return p
@@ -88,19 +88,24 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
     if (!content.trim()) continue
     const senderType = String(r.sender_type)
     if (senderType === 'user') {
-      history.unshift({ role: 'user', content: toMultimodal(content) })
+      const text = isGroup ? `（用户·真人）：${content}` : content
+      history.unshift({ role: 'user', content: toMultimodal(text) })
     } else if (senderType === 'agent') {
       const senderId = String(r.sender_agent_id ?? '')
-      if (senderId !== agent.id && isGroup) {
+      if (senderId === agent.id || !isGroup) {
+        // 仅"我自己的历史发言"使用 assistant —— 协议里 assistant 的语义就是"你"
+        history.unshift({ role: 'assistant', content })
+      } else {
+        // 其他成员的话绝不能用 assistant 角色（会被当成模型自己说的）——
+        // 放进 user 并带显式来源标注，角色=是不是我，前缀=具体谁
         let name = '某成员'
         try {
           name = getAgentRaw(senderId).name
         } catch {
           /* ignore */
         }
-        content = `【${name}】\n${content}`
+        history.unshift({ role: 'user', content: `（成员·${name}）：${content}` })
       }
-      history.unshift({ role: 'assistant', content })
     } else {
       continue // 系统行不进模型
     }
