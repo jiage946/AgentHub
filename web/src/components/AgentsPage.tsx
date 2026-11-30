@@ -20,7 +20,6 @@ interface Draft {
   providerId: string
   modelId: string
   temperature: string
-  tools: string[]
 }
 
 const emptyDraft: Draft = {
@@ -33,7 +32,6 @@ const emptyDraft: Draft = {
   providerId: '',
   modelId: '',
   temperature: '',
-  tools: [],
 }
 
 function draftOf(a: AgentDto): Draft {
@@ -47,14 +45,12 @@ function draftOf(a: AgentDto): Draft {
     providerId: a.providerId ?? '',
     modelId: a.modelId ?? '',
     temperature: '',
-    tools: a.tools ?? [],
   }
 }
 
 export default function AgentsPage() {
   const agents = useStore((s) => s.agents)
   const providers = useStore((s) => s.providers)
-  const availableTools = useStore((s) => s.tools)
   const createAgent = useStore((s) => s.createAgent)
   const updateAgent = useStore((s) => s.updateAgent)
   const archiveAgent = useStore((s) => s.archiveAgent)
@@ -87,7 +83,6 @@ export default function AgentsPage() {
           payload.modelId = draft.modelId
         }
       }
-      payload.tools = draft.tools
       const t = Number(draft.temperature)
       if (draft.temperature !== '' && Number.isFinite(t)) payload.params = { temperature: t }
 
@@ -180,7 +175,7 @@ export default function AgentsPage() {
             ))}
           </div>
           <p className="pb-8 pt-4 text-[10px] leading-relaxed text-slate-600">
-            说明：「继承父智能体」= 使用设置中的全局默认模型；选择「自定义」可换到其他已配置的提供商。勾选的能力工具会在被点名干活、自动接话时由模型自主调用。
+            说明：「继承父智能体」= 使用设置中的全局默认模型；选择「自定义」可换到其他已配置的提供商。需要给智能体挂能力工具（网页抓取/天气等）时，直接对父智能体说"给××挂上天气工具"。
           </p>
         </div>
       </div>
@@ -295,33 +290,6 @@ export default function AgentsPage() {
               )}
               {isParentEdit && (
                 <p className="text-[10px] text-slate-500">父智能体使用「设置 → 全局默认模型」，此处不可改。</p>
-              )}
-
-              {availableTools.length > 0 && (
-                <div className="rounded-lg border border-white/10 bg-black/20 p-3">
-                  <label className={labelCls}>能力工具（被点名干活或自动接话时可调用，过程显示为任务卡片）</label>
-                  <div className="flex flex-col gap-1.5">
-                    {availableTools.map((t) => (
-                      <label key={t.id} className="flex cursor-pointer items-start gap-2 text-xs" title={t.description}>
-                        <input
-                          type="checkbox"
-                          className="mt-0.5"
-                          checked={draft.tools.includes(t.id)}
-                          onChange={(e) =>
-                            set({
-                              tools: e.target.checked ? [...draft.tools, t.id] : draft.tools.filter((x) => x !== t.id),
-                            })
-                          }
-                        />
-                        <span>
-                          <span className="font-medium text-slate-300">{t.name}</span>
-                          <span className="ml-1.5 font-mono text-[10px] text-slate-600">{t.id}</span>
-                          <span className="block text-[10px] leading-relaxed text-slate-500">{t.description}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
               )}
 
               <details className="text-xs text-slate-400">
