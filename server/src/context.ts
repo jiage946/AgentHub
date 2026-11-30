@@ -1,10 +1,55 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { getAgentRaw, getConversationRaw, historyForContext, responderAgentsFor, type AgentRaw } from './store.ts'
-import type { ChatMessage } from './llm.ts'
+import type { ChatContentPart, ChatMessage } from './llm.ts'
 import { jsonParse, USER_MEMBER } from './utils.ts'
+import { UPLOADS_DIR } from './config.ts'
 import type { Row } from './db.ts'
 
 // M1 简单预算：按字符数截断（估算），始终保留最近一条消息
 const CHAR_BUDGET = 60_000
+
+const IMG_MD_RE = /!\[[^\]]*\]\((\/uploads\/[^\s)]+)\)/g
+const IMG_MIME: Record<string, string> = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+}
+const MAX_IMG_BYTES = 10 * 1024 * 1024
+
+function fileToDataUrl(urlPath: string): string | null {
+  try {
+    const rel = decodeURIComponent(urlPath.replace(/^\/uploads\//, ''))
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null
+    const full = path.join(UPLOADS_DIR, path.normalize(rel))
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return null
+    const mime = IMG_MIME[path.extname(full).toLowerCase()]
+    if (!mime) return null
+    if (fs.statSync(full).size > MAX_IMG_BYTES) return null
+    return `data:${mime};base64,${fs.readFileSync(full).toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
+/** 把用户消息中的图片引用转成多模态内容；一张都没有（或都读不到）就原样返回文本 */
+export function toMultimodal(content: string): string | ChatContentPart[] {
+  if (!content.includes('/uploads/')) return content
+  const parts: ChatContentPart[] = []
+  let last = 0
+  let hadImage = false
+  for (const m of content.matchAll(IMG_MD_RE)) {
+    const dataUrl = fileToDataUrl(m[1])
+    if (!dataUrl) continue
+    hadImage = true
+    const before = content.slice(last, m.index).trim()
+    if (before) parts.push({ type: 'text', text: before })
+    parts.push({ type: 'image_url', image_url: { url: dataUrl } })
+    last = m.index + m[0].length
+  }
+  if (!hadImage) return content
+  const tail = content.slice(last).trim()
+  if (tail) parts.push({ type: 'text', text: tail })
+  return parts
+}
 
 export function composeSystemPrompt(
   agent: AgentRaw,
@@ -43,7 +88,7 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
     if (!content.trim()) continue
     const senderType = String(r.sender_type)
     if (senderType === 'user') {
-      history.unshift({ role: 'user', content })
+      history.unshift({ role: 'user', content: toMultimodal(content) })
     } else if (senderType === 'agent') {
       const senderId = String(r.sender_agent_id ?? '')
       if (senderId !== agent.id && isGroup) {

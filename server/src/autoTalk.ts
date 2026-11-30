@@ -9,7 +9,10 @@ export function buildTranscript(conversationId: string, members: AgentRaw[], lim
   const rows = store.historyForContext(conversationId, limit) as Row[]
   return rows
     .map((r) => {
-      const content = String(r.content ?? '').replace(/\s+/g, ' ').slice(0, 200)
+      const content = String(r.content ?? '')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '[图片]')
+        .replace(/\s+/g, ' ')
+        .slice(0, 200)
       if (!content) return ''
       const who =
         String(r.sender_type) === 'user' ? '用户' : nameById.get(String(r.sender_agent_id ?? '')) ?? '成员'

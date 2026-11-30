@@ -26,7 +26,18 @@ export function startMock(port = 9394) {
         }
         const messages = j.messages ?? []
         const lastUser = [...messages].reverse().find((m) => m.role === 'user')
-        const userText = String(lastUser?.content ?? '')
+        const flat = (c) =>
+          Array.isArray(c)
+            ? c.map((p) => (p.type === 'text' ? p.text : '[图片]')).join('\n')
+            : String(c ?? '')
+        const userText = flat(lastUser?.content)
+        const hasImagePart = Array.isArray(lastUser?.content) && lastUser.content.some((p) => p.type === 'image_url')
+        // 模拟"不支持视觉的模型"：带图片的请求返回 400
+        if (hasImagePart && userText.includes('[[noread]]')) {
+          res.writeHead(400, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ error: { message: 'model does not support images' } }))
+          return
+        }
         const hasToolResult = messages.some((m) => m.role === 'tool')
         const toolNames = (j.tools ?? []).map((t) => t.function?.name).filter(Boolean)
 
@@ -52,7 +63,7 @@ export function startMock(port = 9394) {
           return
         }
 
-        let reply = `【模拟回复】收到：${userText.slice(0, 60)}`
+        let reply = hasImagePart ? '我看到了这张图片。' : `【模拟回复】收到：${userText.slice(0, 60)}`
         if (hasToolResult) reply = `【工具结果已收到】${reply}`
 
         // 工具/转交路径

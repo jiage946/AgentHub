@@ -425,6 +425,29 @@ try {
     assert(got.ok && text === 'hello agent hub', '静态可访问且内容一致')
   }
 
+  console.log('[21] v0.6.4：视觉——图片真正送达模型（多模态）+ 不支持时降级')
+  {
+    const vAgent = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-视觉1', systemPrompt: '视觉测试' }) })
+    cleanup.push(async () => j(`/api/agents/${vAgent.id}`, { method: 'DELETE' }).catch(() => {}))
+    const vConv = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'dm', agentId: vAgent.id }) })
+    cleanup.push(async () => j(`/api/conversations/${vConv.id}`, { method: 'DELETE' }).catch(() => {}))
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    const upRes = await fetch(`${BASE}/api/upload?filename=px.png`, {
+      method: 'POST',
+      headers: { 'content-type': 'image/png' },
+      body: png,
+    })
+    const up = await upRes.json()
+    assert(upRes.status === 201 && /^\/uploads\//.test(up.url), '图片上传成功')
+
+    const seen = await chatOnce(vConv.id, `![px.png](${up.url}) 图里有什么`)
+    assert(!seen.errorText && !seen.errorEvent && seen.text.includes('看到了这张图片'), '图片转为多模态 parts 并送达模型')
+
+    const degraded = await chatOnce(vConv.id, `![px.png](${up.url}) [[noread]] 这张图呢`)
+    assert(!degraded.errorText && !degraded.errorEvent && degraded.text.length > 0, '模型不支持视觉时自动降级为纯文本，不报错')
+  }
+
   console.log('\n全部通过 ✅  M1–M5 端到端 OK')
   process.exitCode = 0
 } catch (err) {

@@ -6,11 +6,28 @@ export interface UsageOut {
   completionTokens?: number
 }
 
+export type ChatContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
-  content: string | null
+  content: string | null | ChatContentPart[]
   tool_calls?: unknown[]
   tool_call_id?: string
+}
+
+function hasImages(msgs: ChatMessage[]): boolean {
+  return msgs.some((m) => Array.isArray(m.content) && m.content.some((p) => p.type === 'image_url'))
+}
+
+/** 模型不支持视觉时降级：图片部分替换为文字说明后重试 */
+function degradeImages(msgs: ChatMessage[]): ChatMessage[] {
+  return msgs.map((m) => {
+    if (!Array.isArray(m.content)) return m
+    const t = m.content.map((p) => (p.type === 'text' ? p.text : '【用户发送了一张图片，当前模型不支持查看】')).join('\n')
+    return { ...m, content: t }
+  })
 }
 
 export interface AccumulatedToolCall {
@@ -60,7 +77,20 @@ export async function* streamChat(opts: {
   } catch (err: any) {
     const status = err?.status ?? 0
     if (status >= 400 && status < 500) {
-      stream = (await client.chat.completions.create(base as any)) as unknown as AsyncIterable<any>
+      try {
+        stream = (await client.chat.completions.create(base as any)) as unknown as AsyncIterable<any>
+      } catch (err2: any) {
+        // 带图片且再次 4xx：很可能模型不支持视觉，降级为纯文本重试一次
+        const s2 = err2?.status ?? 0
+        if (s2 >= 400 && s2 < 500 && hasImages(opts.messages)) {
+          stream = (await client.chat.completions.create({
+            ...base,
+            messages: degradeImages(opts.messages),
+          } as any)) as unknown as AsyncIterable<any>
+        } else {
+          throw err2
+        }
+      }
     } else {
       throw err
     }
