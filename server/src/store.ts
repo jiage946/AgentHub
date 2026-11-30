@@ -194,6 +194,7 @@ export interface AgentRaw {
   name: string
   avatar: string
   tagline: string
+  kind: 'role' | 'tool'
   systemPrompt: string
   modelMode: 'inherit' | 'custom'
   providerId: string | null
@@ -211,6 +212,7 @@ function rowToAgent(r: Row): AgentRaw {
     name: String(r.name),
     avatar: String(r.avatar ?? '🤖'),
     tagline: String(r.tagline ?? ''),
+    kind: (r.kind === 'tool' ? 'tool' : 'role') as 'role' | 'tool',
     systemPrompt: String(r.system_prompt ?? ''),
     modelMode: (r.model_mode === 'custom' ? 'custom' : 'inherit') as AgentRaw['modelMode'],
     providerId: s(r.provider_id),
@@ -229,6 +231,7 @@ export function agentToDto(a: AgentRaw): AgentDto {
     name: a.name,
     avatar: a.avatar,
     tagline: a.tagline,
+    kind: a.kind,
     systemPrompt: a.systemPrompt,
     modelMode: a.modelMode,
     providerId: a.providerId,
@@ -282,10 +285,11 @@ export function createAgent(input: AgentInput): AgentDto {
   const temperature = clampTemperature(input?.params?.temperature)
   const params = temperature === undefined ? {} : { temperature }
   const tools = Array.isArray(input?.tools) ? [...new Set(input.tools.map(String).filter(Boolean))] : []
+  const kind = input?.kind === 'tool' ? 'tool' : 'role'
   const id = newId('agent-')
   db.prepare(
-    `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, provider_id, model_id, params, tools, is_parent, archived, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
+    `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, provider_id, model_id, params, tools, kind, is_parent, archived, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
   ).run(
     id,
     name,
@@ -297,6 +301,7 @@ export function createAgent(input: AgentInput): AgentDto {
     modelId,
     JSON.stringify(params),
     JSON.stringify(tools),
+    kind,
     now(),
   )
   return agentToDto(getAgentRaw(id))
@@ -336,10 +341,11 @@ export function updateAgent(id: string, patch: AgentInput): AgentDto {
     const tools = Array.isArray(patch.tools) ? [...new Set(patch.tools.map(String).filter(Boolean))] : []
     toolsJson = JSON.stringify(tools)
   }
+  const kind = patch.kind === 'tool' ? 'tool' : patch.kind === 'role' ? 'role' : a.kind
 
   db.prepare(
-    'UPDATE agents SET name = ?, avatar = ?, tagline = ?, system_prompt = ?, model_mode = ?, provider_id = ?, model_id = ?, params = ?, tools = ? WHERE id = ?',
-  ).run(name, avatar, tagline, systemPrompt, modelMode, providerId, modelId, paramsJson, toolsJson, id)
+    'UPDATE agents SET name = ?, avatar = ?, tagline = ?, system_prompt = ?, model_mode = ?, provider_id = ?, model_id = ?, params = ?, tools = ?, kind = ? WHERE id = ?',
+  ).run(name, avatar, tagline, systemPrompt, modelMode, providerId, modelId, paramsJson, toolsJson, a.isParent ? 'role' : kind, id)
   return agentToDto(getAgentRaw(id))
 }
 

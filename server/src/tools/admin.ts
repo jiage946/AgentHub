@@ -30,6 +30,7 @@ export function adminToolSpecs(): unknown[] {
             tagline: { type: 'string', description: '一句话简介（群成员名单会展示）' },
             system_prompt: { type: 'string', description: '完整的系统设定：这个角色是谁、擅长什么、怎么说话、边界' },
             tools: { type: 'array', items: { type: 'string', enum: Object.keys(TOOL_REGISTRY) }, description: '授权的能力工具，可不填' },
+            kind: { type: 'string', enum: ['role', 'tool'], description: 'role=角色（群自动接话可自由搭话，默认）；tool=工具（只在被 @ 时回应，不主动接话）。给查资料/计算/天气这类实用型选 tool' },
           },
           required: ['name', 'system_prompt'],
         },
@@ -131,8 +132,9 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
         tagline: args.tagline,
         systemPrompt: args.system_prompt,
         tools: Array.isArray(args.tools) ? args.tools : [],
+        ...(args.kind === 'tool' || args.kind === 'role' ? { kind: args.kind } : {}),
       })
-      return `已创建智能体「${a.name}」(id=${a.id})。用户可以在界面左侧与它单聊。`
+      return `已创建${a.kind === 'tool' ? '工具型' : '角色'}智能体「${a.name}」(id=${a.id})。用户可以在界面左侧与它单聊。`
     }
     case 'update_agent': {
       const a = store.updateAgent(findAgent(args.target).id, {
@@ -152,7 +154,7 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
     case 'list_agents': {
       const rows = store
         .listAgents()
-        .map((a) => `- id=${a.id} 「${a.name}」${a.tagline ? '：' + a.tagline : ''}${a.tools.length ? '（工具：' + a.tools.join('、') + '）' : ''}${a.isParent ? '（父智能体）' : ''}`)
+        .map((a) => `- id=${a.id} 「${a.name}」${a.tagline ? '：' + a.tagline : ''}${a.kind === 'tool' ? '〔工具型·仅被@回应〕' : ''}${a.tools.length ? '（能力：' + a.tools.join('、') + '）' : ''}${a.isParent ? '（父智能体）' : ''}`)
         .join('\n')
       return `当前智能体：\n${rows || '（只有你自己）'}`
     }

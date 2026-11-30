@@ -203,7 +203,10 @@ export class Hub implements TurnEvents {
       // 复读模式：中途切到 @提及即终止
       if (store.getGroupSettings(conversationId).mode !== 'auto') break
 
-      const members = store.responderAgentsFor(conversationId).filter((m) => !(round === 0 && skipFirst?.has(m.id)))
+      // 只有角色成员会被询问；工具成员只在被 @ 时回应（显式 @ 路径不受影响）
+      const members = store
+        .responderAgentsFor(conversationId)
+        .filter((m) => m.kind !== 'tool' && !(round === 0 && skipFirst?.has(m.id)))
       if (members.length === 0) {
         if (round === 0) continue
         break

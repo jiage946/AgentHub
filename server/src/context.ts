@@ -55,13 +55,18 @@ export function toMultimodal(content: string): string | ChatContentPart[] {
 
 export function composeSystemPrompt(
   agent: AgentRaw,
-  group: { title: string; members: { name: string; tagline: string }[] } | null,
+  group: { title: string; members: { name: string; tagline: string; kind?: 'role' | 'tool' }[] } | null,
 ): string {
   const today = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
   let p = agent.systemPrompt || '你是一个乐于助人的 AI 助手。'
   if (group) {
     const roster = group.members
-      .map((m) => (m.name === agent.name ? `- ${m.name}（这是你自己）${m.tagline ? '：' + m.tagline : ''}` : `- ${m.name}${m.tagline ? '：' + m.tagline : ''}`))
+      .map((m) => {
+        const toolTag = m.kind === 'tool' ? ' 🛠工具型：平时保持安静，只有被 @ 时回应' : ''
+        return m.name === agent.name
+          ? `- ${m.name}（这是你自己）${m.tagline ? '：' + m.tagline : ''}${toolTag}`
+          : `- ${m.name}${m.tagline ? '：' + m.tagline : ''}${toolTag}`
+      })
       .join('\n')
     p += `\n\n【群聊环境】你正在群聊「${group.title}」中。成员名单：\n${roster}\n\n发言归属标记（务必分清）：\n- "（用户·真人）："开头 = 真人用户说的话，你的主要交流对象\n- "（成员·名字）："开头 = 那位群成员说的，不是你说的；可以回应或接话茬，但不要替他们说、不要声称是他们让你说的\n- 没有上述标记的 assistant 消息 = 你自己之前的发言\n- "（系统提示）："开头 = 群管理事件（成员进出、改名、改设置等）；有想法可以自然吐槽或回应，不必郑重其事\n规则：\n- 只以「${agent.name}」的身份发言，绝不代替其他成员或用户说话\n- 群聊风格：简洁直接，控制在必要长度内，不要复述别人的话`
   }
@@ -75,7 +80,7 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
   const group = isGroup
     ? {
         title: String(conv.title ?? '群聊'),
-        members: responderAgentsFor(conversationId).map((a) => ({ name: a.name, tagline: a.tagline })),
+        members: responderAgentsFor(conversationId).map((a) => ({ name: a.name, tagline: a.tagline, kind: a.kind })),
       }
     : null
   const rows0 = historyForContext(conversationId, 500)

@@ -25,6 +25,8 @@ export interface AgentDto {
   avatar: string
   tagline: string
   systemPrompt: string
+  /** role=角色（自动接话可自由参与）| tool=工具（仅被 @ 时回应） */
+  kind: 'role' | 'tool'
   modelMode: 'inherit' | 'custom'
   providerId: string | null
   modelId: string | null
@@ -126,6 +128,7 @@ export interface AgentInput {
   name?: string
   avatar?: string
   tagline?: string
+  kind?: 'role' | 'tool'
   systemPrompt?: string
   modelMode?: 'inherit' | 'custom'
   providerId?: string | null

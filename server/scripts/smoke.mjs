@@ -539,6 +539,26 @@ try {
     await j(`/api/providers/${prov.id}`, { method: 'PATCH', body: JSON.stringify({ ctxPercent: 90, modelCtx: {} }) })
   }
 
+  console.log('[23] v0.9.0：内置角色/工具 + 工具只在被 @ 时回应')
+  {
+    const all = await j('/api/agents')
+    const suanpan = all.find((a) => a.name === '算盘')
+    const zhiwei = all.find((a) => a.name === '知微')
+    assert(suanpan && suanpan.kind === 'tool' && suanpan.tools.includes('calculator'), '内置工具智能体「算盘」(kind=tool, 带计算器)')
+    assert(zhiwei && zhiwei.kind === 'role', '内置角色智能体「知微」(kind=role)')
+
+    // 纯工具群：自动模式下无人可问 → 不发言、无报错、正常 idle
+    const gTool = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke工具群', agentIds: [suanpan.id] }) })
+    cleanup.push(async () => j(`/api/conversations/${gTool.id}`, { method: 'DELETE' }).catch(() => {}))
+    await j(`/api/conversations/${gTool.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto' }) })
+    const noAuto = await chatMulti(gTool.id, '[[selfall]] 你们在干什么呢？', 0, 15000)
+    assert(noAuto.errors.length === 0 && noAuto.completions.length === 0 && noAuto.gotIdle, '工具成员不参与自动接话（含兜底也不选它）')
+
+    // 被 @ 时必须回应（自动模式下显式 @ 优先）
+    const mentioned = await chatMulti(gTool.id, `@算盘 [[selfall]] 3+4等于几`, 1, 20000)
+    assert(mentioned.completions.length === 1 && mentioned.completions[0].sender === suanpan.id, '工具被 @ 时正常回应')
+  }
+
   console.log('\n全部通过 ✅  M1–M5 端到端 OK')
   process.exitCode = 0
 } catch (err) {

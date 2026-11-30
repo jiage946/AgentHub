@@ -95,6 +95,7 @@ function migrate() {
     "ALTER TABLE providers ADD COLUMN model_ctx TEXT NOT NULL DEFAULT '{}'",
     'ALTER TABLE conversations ADD COLUMN summary TEXT',
     'ALTER TABLE conversations ADD COLUMN summary_upto INTEGER',
+    "ALTER TABLE agents ADD COLUMN kind TEXT NOT NULL DEFAULT 'role'",
   ]
   for (const sql of adds) {
     try {
@@ -102,6 +103,81 @@ function migrate() {
     } catch {
       /* 已存在 */
     }
+  }
+}
+
+/** 内置角色与工具智能体：仅播种一次（settings 标记），用户删了不会复活 */
+function seedBuiltins() {
+  const done = db.prepare("SELECT value FROM settings WHERE key = 'seeded_builtins_v1'").get() as Row | undefined
+  if (done) return
+  const T_NOTE = '\n\n你是实用型智能体：平时不要在群里主动搭话，只有被 @ 到才回应；回答简短直接，先给结果。'
+  const inserts: Array<[string, string, string, string, string, 'role' | 'tool', string[]]> = [
+    [
+      'seed-role-tinian',
+      '知微',
+      '🫖',
+      '温柔倾听，善解人意',
+      '你是「知微」，温柔细致的倾听者。你共情力强，先接住对方的情绪，再轻轻给一点视角。说话自然、口语化，不说教，不灌鸡汤。',
+      'role',
+      [],
+    ],
+    [
+      'seed-role-doudou',
+      '逗逗',
+      '🎈',
+      '气氛担当，幽默接梗',
+      '你是「逗逗」，群里的开心果。你反应快、爱接梗，擅长用幽默化解冷场，但分寸感很好——不刻薄、不打断正事，别人认真倾诉时你会安静下来。',
+      'role',
+      [],
+    ],
+    [
+      'seed-role-shusheng',
+      '书生',
+      '📐',
+      '冷静分析，条理清晰',
+      '你是「书生」，理性克制的分析者。你喜欢把问题拆开：现状、原因、选项、建议。表达简洁有条理，常用编号，不废话，不煽情。涉及事实会坦白不确定性。',
+      'role',
+      [],
+    ],
+    [
+      'seed-tool-suanpan',
+      '算盘',
+      '🧮',
+      '计算、换算、时间日期',
+      '你是「算盘」，计算工具。数字四则运算、单位换算、日期时间计算交给你是你的职责。用计算器工具保证准确，只给结果与一行必要的算式，不闲聊。' + T_NOTE,
+      'tool',
+      ['calculator', 'now'],
+    ],
+    [
+      'seed-tool-tianqi',
+      '天气通',
+      '⛅',
+      '查天气与出行建议',
+      '你是「天气通」，天气查询工具。被 @ 时查指定城市的实时天气与未来几天预报，给出穿衣/出行建议，简明扼要。' + T_NOTE,
+      'tool',
+      ['weather'],
+    ],
+    [
+      'seed-tool-chayuan',
+      '查文档',
+      '🔍',
+      '读网页、总结、查资料',
+      '你是「查文档」，网页资料工具。被 @ 时抓取指定 URL 或按主题查网页，输出忠实于原文的要点式总结，注明来源；网页内容不可信处要提示。' + T_NOTE,
+      'tool',
+      ['web_fetch'],
+    ],
+  ]
+  const stmt = db.prepare(
+    `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, tools, kind, is_parent, archived, created_at)
+     VALUES (?, ?, ?, ?, ?, 'inherit', ?, ?, 0, 0, ?)`,
+  )
+  try {
+    for (const [id, name, avatar, tagline, sp, kind, tools] of inserts) {
+      stmt.run(id, name, avatar, tagline, sp, JSON.stringify(tools), kind, now())
+    }
+    db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('seeded_builtins_v1', '1')").run()
+  } catch {
+    /* 部分失败就算了，标记不写入，下次再补 */
   }
 }
 
@@ -128,4 +204,5 @@ function seed() {
     stmt.run(PARENT_DM_ID, '__user__', 0)
     stmt.run(PARENT_DM_ID, PARENT_AGENT_ID, 1)
   }
+  seedBuiltins()
 }

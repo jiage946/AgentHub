@@ -15,6 +15,7 @@ interface Draft {
   name: string
   avatar: string
   tagline: string
+  kind: 'role' | 'tool'
   systemPrompt: string
   modelMode: 'inherit' | 'custom'
   providerId: string
@@ -27,6 +28,7 @@ const emptyDraft: Draft = {
   name: '',
   avatar: '🤖',
   tagline: '',
+  kind: 'role',
   systemPrompt: '',
   modelMode: 'inherit',
   providerId: '',
@@ -40,6 +42,7 @@ function draftOf(a: AgentDto): Draft {
     name: a.name,
     avatar: a.avatar,
     tagline: a.tagline,
+    kind: a.kind ?? 'role',
     systemPrompt: a.systemPrompt,
     modelMode: a.isParent ? 'inherit' : a.modelMode,
     providerId: a.providerId ?? '',
@@ -77,6 +80,7 @@ export default function AgentsPage() {
       }
       const target = draft.id ? agents.find((a) => a.id === draft.id) : null
       if (!target?.isParent) {
+        payload.kind = draft.kind
         payload.modelMode = draft.modelMode
         if (draft.modelMode === 'custom') {
           payload.providerId = draft.providerId
@@ -143,6 +147,11 @@ export default function AgentsPage() {
                       {a.isParent && (
                         <span className="shrink-0 rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] text-indigo-300">
                           父
+                        </span>
+                      )}
+                      {a.kind === 'tool' && !a.isParent && (
+                        <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300" title="只在被 @ 时回应，不主动参与自动接话">
+                          🛠 工具
                         </span>
                       )}
                     </div>
@@ -227,6 +236,28 @@ export default function AgentsPage() {
               <div>
                 <label className={labelCls}>一句话简介（群成员名单会展示，也供调度参考）</label>
                 <input className={inputCls} value={draft.tagline} onChange={(e) => set({ tagline: e.target.value })} placeholder="例如：专注读取网页并总结要点" />
+              </div>
+
+              <div>
+                <label className={labelCls}>类型</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => set({ kind: 'role' })}
+                    className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.kind === 'role' ? 'border-indigo-500 bg-indigo-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                  >
+                    <div className="font-medium text-slate-200">👤 角色</div>
+                    <div className="mt-0.5 text-[10px] leading-relaxed text-slate-500">群自动接话时能自由搭话</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => set({ kind: 'tool' })}
+                    className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.kind === 'tool' ? 'border-amber-500 bg-amber-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                  >
+                    <div className="font-medium text-slate-200">🛠 工具</div>
+                    <div className="mt-0.5 text-[10px] leading-relaxed text-slate-500">只在被 @ 时回应，不主动接话</div>
+                  </button>
+                </div>
               </div>
 
               <div>
