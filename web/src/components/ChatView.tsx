@@ -1,14 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../store.ts'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
+import type { UiMsg } from '../store.ts'
 import MessageItem from './MessageItem.tsx'
 import Composer from './Composer.tsx'
 import GroupDrawer from './GroupDrawer.tsx'
 
+// 稳定引用：selector 每次返回新数组会让 zustand(v5) 陷入无限重渲染（黑屏根因）
+const NO_MSGS: UiMsg[] = []
+
 export default function ChatView() {
   const conversations = useStore((s) => s.conversations)
   const activeId = useStore((s) => s.activeId)
-  const messages = useStore((s) => (s.activeId ? (s.messages[s.activeId] ?? []) : []))
+  const messages = useStore((s) => (s.activeId ? (s.messages[s.activeId] ?? NO_MSGS) : NO_MSGS))
   const providers = useStore((s) => s.providers)
   const settings = useStore((s) => s.settings)
   const setView = useStore((s) => s.setView)

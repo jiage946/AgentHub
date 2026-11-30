@@ -13,6 +13,23 @@
         background: #0a0d12;
       }
     </style>
+    <script>
+      // 兜底：应用崩溃时不再黑屏，把真实错误显示出来
+      function showFatal(msg) {
+        var el = document.getElementById('root')
+        if (!el || el.childNodes.length > 0) return
+        el.innerHTML =
+          '<pre style="color:#f87171;padding:24px;white-space:pre-wrap;font:12px/1.6 monospace">页面启动出错：\n\n' +
+          String(msg).replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] }) +
+          '</pre>'
+      }
+      window.addEventListener('error', function (e) {
+        showFatal((e.error && e.error.stack) || e.message)
+      })
+      window.addEventListener('unhandledrejection', function (e) {
+        showFatal((e.reason && (e.reason.stack || e.reason.message)) || e.reason)
+      })
+    </script>
   </head>
   <body>
     <div id="root"></div>
