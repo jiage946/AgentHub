@@ -11,7 +11,6 @@ import http from 'node:http'
  *  - 其他 → 流式回显文本（若已带 tool 结果会注明）
  */
 const failCounts = new Map()
-const emptyDispatchCount = { n: 0 }
 
 export function startMock(port = 9394) {
   const server = http.createServer((req, res) => {
@@ -43,25 +42,13 @@ export function startMock(port = 9394) {
         }
 
 
-        // 调度器路径（非流式）
-        if (!j.stream && userText.includes('群聊的调度器')) {
-          const firstName = () => {
-            const nm = /名字=([^\s：:]+)/.exec(userText)
-            return nm ? nm[1] : null
-          }
-          let content
-          if (userText.includes('[[empty]]')) {
-            // 第一次返回空（考验空输出重试），第二次返回"无"
-            emptyDispatchCount.n += 1
-            content = emptyDispatchCount.n === 1 ? '' : '无'
-          } else if (userText.includes('[[garbage]]')) {
-            content = `我觉得${firstName() ?? '谁'}应该会回答吧。`
-          } else {
-            const nm = firstName()
-            content = JSON.stringify({ speakers: nm ? [nm] : [], reason: 'mock调度' })
-          }
+        // 自判决路径（非流式）：群成员是否接话
+        if (!j.stream && userText.includes('群聊自动接话器')) {
+          let d = '忽略'
+          if (userText.includes('[[selfall]]')) d = '要接话'
+          else if (userText.includes('[[selfgarbage]]')) d = '这个嘛我不太会说清楚呢'
           res.writeHead(200, { 'content-type': 'application/json' })
-          res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content } }] }))
+          res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: d } }] }))
           return
         }
 

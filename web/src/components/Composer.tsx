@@ -24,7 +24,8 @@ export default function Composer() {
   )
 
   const configured = providers.length > 0 && Boolean(settings.defaultProviderId) && Boolean(settings.defaultModelId)
-  const canSend = Boolean(activeId) && connected && configured && !generating
+  // 允许生成中继续发送：消息进服务端队列按序处理
+  const canSend = Boolean(activeId) && connected && configured
 
   // 光标前的 @token 解析（简化：按 value 尾部匹配）
   const mentionQuery = useMemo(() => {
@@ -139,11 +140,16 @@ export default function Composer() {
             className="max-h-40 w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 leading-relaxed outline-none placeholder:text-slate-600 focus:border-indigo-500/50"
           />
         </div>
-        {generating ? (
-          <button onClick={stop} className="h-10 rounded-xl bg-red-600/90 px-4 font-medium text-white hover:bg-red-500">
-            停止
-          </button>
-        ) : (
+        <div className="flex items-center gap-2">
+          {generating && (
+            <button
+              onClick={stop}
+              title="停止当前回复并清空排队"
+              className="h-10 rounded-xl bg-red-600/90 px-3 font-medium text-white hover:bg-red-500"
+            >
+              停止
+            </button>
+          )}
           <button
             onClick={doSend}
             disabled={!canSend || !value.trim()}
@@ -151,7 +157,7 @@ export default function Composer() {
           >
             发送
           </button>
-        )}
+        </div>
       </div>
       {connected && !configured && (
         <div className="mx-auto mt-1.5 max-w-3xl text-right text-[10px] text-amber-400/80">

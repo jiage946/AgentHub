@@ -3,16 +3,18 @@ import { WebSocketServer, WebSocket } from 'ws'
 import * as store from './store.ts'
 import { db, type Row } from './db.ts'
 import { runAgentTurn, type TurnEvents } from './runner.ts'
-import { dispatchSpeakers } from './dispatcher.ts'
+import { selfCheckSpeaking } from './autoTalk.ts'
 import type { AgentRaw } from './store.ts'
 import type { MessageMeta, WsClientEvent, WsServerEvent } from '../../shared/protocol.ts'
 
 const MAX_CONTENT = 32_000
 const MAX_HANDOFF_HOPS = 2
+const MAX_SPEAKERS_PER_ROUND = 3 // 去中心化下的防刷屏护栏：单轮最多几人接话
 
 export class Hub implements TurnEvents {
   private wss: WebSocketServer
-  runs = new Map<string, AbortController>()
+  runs = new Map<string, AbortController>() // 正在处理（含排队消费）的循环
+  private queues = new Map<string, string[]>() // 排队待处理的用户消息内容
 
   constructor(server: http.Server) {
     this.wss = new WebSocketServer({ server, path: '/ws' })
@@ -56,18 +58,18 @@ export class Hub implements TurnEvents {
       if (content.length > MAX_CONTENT) {
         return sendJson(ws, { type: 'error', code: 'BAD_REQUEST', message: `消息过长（上限 ${MAX_CONTENT} 字）` })
       }
-      const conv = store.getConversationRaw(conversationId)
+      store.getConversationRaw(conversationId) // 不存在则抛错
 
-      if (this.runs.has(conversationId)) {
-        return sendJson(ws, { type: 'error', code: 'BUSY', message: '该会话正在生成回复，请先停止或等待完成' })
-      }
-
-      // 用户消息落库并广播（前端以此为准，不做乐观渲染）
+      // 用户消息立即落库并广播（输入不阻塞：不排队等待即可继续发下一条）
       const userMsgId = store.insertMessage({ conversationId, senderType: 'user', content })
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
       this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
 
-      await this.runTurn(conversationId, conv, content)
+      // 入队并驱动处理循环
+      const q = this.queues.get(conversationId) ?? []
+      q.push(content)
+      this.queues.set(conversationId, q)
+      this.kick(conversationId)
     } else if (ev?.type === 'chat.retry') {
       const conversationId = String(ev.conversationId ?? '')
       if (!conversationId) return
@@ -91,56 +93,130 @@ export class Hub implements TurnEvents {
         db.prepare('DELETE FROM messages WHERE id = ?').run(String(b.id))
         this.broadcast({ type: 'message.deleted', messageId: String(b.id), conversationId })
       }
-      await this.runTurn(conversationId, conv, String(lastUser.content ?? ''))
+      // 重试发生在 idle 时；用独立 ac 直接跑一次，结束发 idle
+      const ac = new AbortController()
+      this.runs.set(conversationId, ac)
+      try {
+        await this.respondTo(conversationId, conv, String(lastUser.content ?? ''), ac)
+      } finally {
+        this.runs.delete(conversationId)
+        this.broadcast({ type: 'chat.idle', conversationId })
+      }
     } else if (ev?.type === 'chat.stop') {
       const conversationId = String(ev.conversationId ?? '')
       const ac = this.runs.get(conversationId)
       if (ac) {
+        this.queues.set(conversationId, []) // 停止 = 清空未处理的排队
         ac.abort()
         this.broadcast({ type: 'chat.stopped', conversationId })
       }
     }
   }
 
-  /** 路由一轮应答（dm / 群提及 / 群自动）。调用方保证已做 busy 检查。 */
-  private async runTurn(conversationId: string, conv: Row, content: string) {
+  /** 若该会话没有正在运行的处理循环，则启动一个去消费队列。 */
+  private kick(conversationId: string) {
+    if (this.runs.has(conversationId)) return // 已有循环在跑，会自行消费新入队的消息
     const ac = new AbortController()
     this.runs.set(conversationId, ac)
-    try {
-      if (String(conv.kind) === 'group') {
-        const settings = store.getGroupSettings(conversationId)
-        const mentioned = pickMentionedAgents(content, conversationId)
-        if (mentioned.length > 0) {
-          await this.runChain(conversationId, mentioned, ac, settings.allowHandoff)
-        } else if (settings.mode === 'auto') {
-          await this.runAutoLoop(conversationId, settings.maxRounds, settings.allowHandoff, ac)
-        }
-        // 提及模式下没人被点名：消息只入群上下文，不应答
-      } else {
-        const responders = store.responderAgentsFor(conversationId)
-        if (responders.length === 0) {
-          this.broadcastSystem(conversationId, '当前会话没有可应答的智能体成员。')
+    ;(async () => {
+      try {
+        await this.runProcessor(conversationId, ac)
+      } finally {
+        this.runs.delete(conversationId)
+        // 收尾竞态：若期间又有新消息入队（且未停止），重启处理；否则发 idle 让前端复位
+        if (!ac.signal.aborted && (this.queues.get(conversationId) ?? []).length > 0) {
+          this.kick(conversationId)
           return
         }
-        await this.runChain(conversationId, responders, ac, false)
+        this.queues.delete(conversationId)
+        this.broadcast({ type: 'chat.idle', conversationId })
       }
-    } finally {
-      this.runs.delete(conversationId)
-      // 本轮不会再有回复（包括"无人接话""调度失败"这类静默路径），通知前端复位
-      this.broadcast({ type: 'chat.idle', conversationId })
+    })()
+  }
+
+  /** 按 FIFO 逐条消费用户消息；每条独立触发应答（含自动连锁）。 */
+  private async runProcessor(conversationId: string, ac: AbortController) {
+    for (;;) {
+      if (ac.signal.aborted) return
+      const q = this.queues.get(conversationId)
+      if (!q || q.length === 0) return
+      const content = q.shift()!
+      let conv: Row
+      try {
+        conv = store.getConversationRaw(conversationId)
+      } catch {
+        continue // 会话已被删除，跳过
+      }
+      await this.respondTo(conversationId, conv, content, ac)
+    }
+  }
+
+  /** 对一条用户消息做出应答：dm / 群（显式@ 或 去中心化自动接话）。 */
+  private async respondTo(conversationId: string, conv: Row, content: string, ac: AbortController) {
+    if (String(conv.kind) === 'group') {
+      const settings = store.getGroupSettings(conversationId)
+      const mentioned = pickMentionedAgents(content, conversationId)
+      const seeded = new Set(mentioned.map((m) => m.id))
+      if (mentioned.length > 0) {
+        // 显式 @ 的成员保证回应（两种模式都如此）
+        await this.runChain(conversationId, mentioned, ac, settings.allowHandoff)
+      }
+      // 自动模式：其余成员各自判断是否接话（首轮排除已显式回应的，避免重复）
+      if (settings.mode === 'auto') {
+        await this.selfTalkLoop(conversationId, settings.maxRounds, ac, seeded)
+      }
+    } else {
+      const responders = store.responderAgentsFor(conversationId)
+      if (responders.length === 0) {
+        this.broadcastSystem(conversationId, '当前会话没有可应答的智能体成员。')
+        return
+      }
+      await this.runChain(conversationId, responders, ac, false)
+    }
+  }
+
+  /**
+   * 去中心化自动接话：每一轮询问每位成员"你是否要接话"，愿意者发言。
+   * 护栏：轮次上限 maxRounds；每轮发言人数上限 MAX_SPEAKERS_PER_ROUND；
+   * 每轮开始复读群模式，若已切到 @提及或已停止则立即终止整个连锁。
+   * skipFirst 用于排除本轮已显式 @ 过的成员。
+   */
+  private async selfTalkLoop(
+    conversationId: string,
+    maxRounds: number,
+    ac: AbortController,
+    skipFirst?: Set<string>,
+  ) {
+    const rounds = Math.max(1, Math.min(maxRounds || 2, 5))
+    for (let round = 0; round < rounds; round++) {
+      if (ac.signal.aborted) break
+      // 复读模式：中途切到 @提及即终止自动接话
+      if (store.getGroupSettings(conversationId).mode !== 'auto') break
+
+      const members = store.responderAgentsFor(conversationId).filter((m) => !(round === 0 && skipFirst?.has(m.id)))
+      if (members.length === 0) {
+        if (round === 0) continue
+        break
+      }
+
+      const decided: AgentRaw[] = []
+      for (const m of members) {
+        if (ac.signal.aborted) break
+        const want = await selfCheckSpeaking(m, conversationId, ac.signal)
+        if (want) decided.push(m)
+        if (decided.length >= MAX_SPEAKERS_PER_ROUND) break
+      }
+      if (decided.length === 0) break // 无人愿接 → 结束连锁
+
+      const allowHandoff = store.getGroupSettings(conversationId).allowHandoff
+      await this.runChain(conversationId, decided, ac, allowHandoff)
     }
   }
 
   /**
    * 依次运行一组智能体；支持 handoff 接力（上限 MAX_HANDOFF_HOPS，防环）。
-   * handoffAllowed 且处于群里时，把其他成员名提供给模型作为可转交对象。
    */
-  private async runChain(
-    conversationId: string,
-    initial: AgentRaw[],
-    ac: AbortController,
-    handoffAllowed: boolean,
-  ) {
+  private async runChain(conversationId: string, initial: AgentRaw[], ac: AbortController, handoffAllowed: boolean) {
     const visited = new Set<string>()
     const queue: { agent: AgentRaw; note: string | null }[] = initial.map((agent) => ({ agent, note: null }))
     let hops = 0
@@ -187,42 +263,6 @@ export class Hub implements TurnEvents {
       }
     }
   }
-
-  /** 自动模式：调度器逐轮决定谁接话，直到无人接话或达到轮次上限 */
-  private async runAutoLoop(conversationId: string, maxRounds: number, allowHandoff: boolean, ac: AbortController) {
-    for (let round = 0; round < Math.max(1, Math.min(maxRounds || 2, 5)); round++) {
-      if (ac.signal.aborted) break
-      const decision = await dispatchSpeakers(conversationId, ac.signal)
-      if (ac.signal.aborted) break
-      if (decision.failed) {
-        this.broadcastSystem(conversationId, `⚠️ 自动接话调度失败：${decision.failed}（本次无人接话；可在设置检查模型配置）`)
-        break
-      }
-      if (decision.speakers.length === 0) {
-        if (round === 0) {
-          this.broadcastSystem(conversationId, `🧭 无人接话${decision.reason ? '：' + decision.reason : ''}`)
-        }
-        break
-      }
-
-      const agents = decision.speakers
-        .map((id) => {
-          try {
-            const a = store.getAgentRaw(id)
-            return a.archived ? null : a
-          } catch {
-            return null
-          }
-        })
-        .filter(Boolean) as AgentRaw[]
-      if (agents.length === 0) break
-
-      this.broadcastSystem(conversationId, `🧭 接话：${agents.map((a) => a.name).join('、')}`, {
-        dispatch: { speakers: agents.map((a) => a.id), reason: decision.reason },
-      })
-      await this.runChain(conversationId, agents, ac, allowHandoff)
-    }
-  }
 }
 
 function sendJson(ws: import('ws').WebSocket, ev: WsServerEvent) {
@@ -230,7 +270,7 @@ function sendJson(ws: import('ws').WebSocket, ev: WsServerEvent) {
 }
 
 /**
- * 提及模式：解析内容里的 @名字。
+ * 显式提及解析（两种模式都优先尊重显式 @）：
  * - @所有人 / @全体成员 → 全员按名单顺序
  * - 否则返回被 @ 到的成员（按群内名单顺序去重）
  */

@@ -12,6 +12,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
   const inviteMember = useStore((s) => s.inviteMember)
   const kickMember = useStore((s) => s.kickMember)
   const updateGroup = useStore((s) => s.updateGroup)
+  const stop = useStore((s) => s.stop)
   const [invitePick, setInvitePick] = useState('')
 
   const memberIds = new Set(conv.members.map((m) => m.agentId))
@@ -96,7 +97,10 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
               type="radio"
               name={`mode-${conv.id}`}
               checked={settings.mode === 'mention'}
-              onChange={() => void updateGroup(conv.id, { mode: 'mention' })}
+              onChange={() => {
+                void updateGroup(conv.id, { mode: 'mention' })
+                stop() // 立即打断进行中的自动接话链
+              }}
             />
             @提及（点名才回答）
           </label>
@@ -107,12 +111,12 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
               checked={settings.mode === 'auto'}
               onChange={() => void updateGroup(conv.id, { mode: 'auto' })}
             />
-            自动接话（调度器决定）
+            自动接话（成员各自决定）
           </label>
         </div>
 
         <div>
-          <div className="mb-1 text-slate-500">自动模式轮次上限（1~5）</div>
+          <div className="mb-1 text-slate-500">连锁轮次上限（1~5）</div>
           <input
             className={inputCls}
             type="number"
@@ -127,7 +131,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
         </div>
 
         <p className="leading-relaxed text-[10px] text-slate-600">
-          提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话模式下每条新消息都会触发调度器判断谁该说话（决策以灰色系统行展示，可点"停止"中断）；成员配置了工具会出现可展开的任务卡片，成员间还能互相转交任务（上限 2 次）。
+          提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话模式下，每条消息（包括群成员的发言）都会让各成员自行判断是否搭话——与自身角色无关的会保持沉默；连锁有轮次上限（防失控），随时可切回 @提及或点"停止"中断。生成期间你可以继续发言，消息会排队按序处理。
         </p>
       </div>
     </aside>

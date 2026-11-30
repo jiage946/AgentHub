@@ -245,44 +245,81 @@ try {
     '消息 meta 记录 toolCalls',
   )
 
-  console.log('[14] M4：自动模式（调度器逐轮接话 + 轮次上限）')
-  const autoA = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-自动A', tagline: '接话测试', systemPrompt: '自动成员A' }) })
-  cleanup.push(async () => j(`/api/agents/${autoA.id}`, { method: 'DELETE' }).catch(() => {}))
-  const gAuto = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke自动群', agentIds: [autoA.id] }) })
-  cleanup.push(async () => j(`/api/conversations/${gAuto.id}`, { method: 'DELETE' }).catch(() => {}))
-  await j(`/api/conversations/${gAuto.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 2 }) })
-  const autoRes = await chatMulti(gAuto.id, '自动模式测试消息', 2, 20000)
-  assert(autoRes.errors.length === 0, '自动模式无错误')
-  assert(autoRes.completions.length === 2 && autoRes.completions.every((c) => c.sender === autoA.id), 'mock调度器两轮接话，第二轮后受 maxRounds 截断')
+  console.log('[14] M4：自动模式（去中心化：成员各自决定说不说）')
+  // 默认沉默：auto 群，普通消息（无 selfall marker）→ 成员自判决为"忽略"→ 无人发言，但收到 idle
   {
-    const gmsgs2 = await j(`/api/conversations/${gAuto.id}/messages`)
-    const disp = gmsgs2.filter((m) => m.kind === 'system' && m.meta?.dispatch)
-    assert(disp.length >= 2, '调度决策以系统行展示（meta.dispatch）')
+    const q1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-静默1', systemPrompt: '普通成员' }) })
+    cleanup.push(async () => j(`/api/agents/${q1.id}`, { method: 'DELETE' }).catch(() => {}))
+    const gq = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke静默群', agentIds: [q1.id] }) })
+    cleanup.push(async () => j(`/api/conversations/${gq.id}`, { method: 'DELETE' }).catch(() => {}))
+    await j(`/api/conversations/${gq.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 2 }) })
+    const r = await chatMulti(gq.id, '谢谢，打扰了', 0, 15000)
+    assert(r.errors.length === 0 && r.completions.length === 0 && r.gotIdle, '默认与角色无关的消息：无人接话且收到 idle（按钮不卡）')
   }
-  // 轮次上限=1：只应有一轮接话
-  await j(`/api/conversations/${gAuto.id}`, { method: 'PATCH', body: JSON.stringify({ maxRounds: 1 }) })
-  const beforeCount = (await j(`/api/conversations/${gAuto.id}/messages`)).filter((m) => m.senderAgentId === autoA.id).length
-  await chatMulti(gAuto.id, '轮次上限1测试', 1, 20000)
-  await new Promise((r3) => setTimeout(r3, 1500))
-  const afterCount = (await j(`/api/conversations/${gAuto.id}/messages`)).filter((m) => m.senderAgentId === autoA.id).length
-  assert(afterCount - beforeCount === 1, `maxRounds=1 只接话一轮（实际 ${afterCount - beforeCount}）`)
 
-  // 调度器返回"名字"而非 id 也要能路由（真实模型常这样）
-  const viaName = await chatMulti(gAuto.id, '[[vianame]] 按名字调度', 1, 20000)
-  assert(viaName.completions.length === 1 && viaName.completions[0].sender === autoA.id, '调度器返回名字也能正确路由')
-  await new Promise((r3) => setTimeout(r3, 300))
-
-  // 调度器返回散文（非 JSON）→ 名字扫描兜底
-  const viaGarbage = await chatMulti(gAuto.id, '[[garbage]] 这个能路由吗', 1, 20000)
-  assert(viaGarbage.completions.length === 1 && viaGarbage.completions[0].sender === autoA.id, '调度器返回非JSON散文也能按名字兜底路由')
-  await new Promise((r3) => setTimeout(r3, 300))
-
-  // 调度器返回空 → 简单提示重试 → "无" → 明示无人接话且不卡住
-  const emptyRes = await chatMulti(gAuto.id, '[[empty]] 该无人接话', 0, 20000)
-  assert(emptyRes.gotIdle && emptyRes.completions.length === 0, '空输出重试后判定无人接话，且收到 idle（按钮不卡）')
+  // 主动接话：带 [[selfall]] marker → 自判决"要接话"→ 该成员发言（maxRounds=1 只一轮）
   {
-    const gmsgs3 = await j(`/api/conversations/${gAuto.id}/messages`)
-    assert(gmsgs3.some((m) => m.kind === 'system' && String(m.content).includes('无人接话')), '明示"无人接话"系统行')
+    const s1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-接话1', tagline: '有问必答', systemPrompt: '有问必答的成员' }) })
+    cleanup.push(async () => j(`/api/agents/${s1.id}`, { method: 'DELETE' }).catch(() => {}))
+    const gs = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke接话群', agentIds: [s1.id] }) })
+    cleanup.push(async () => j(`/api/conversations/${gs.id}`, { method: 'DELETE' }).catch(() => {}))
+    await j(`/api/conversations/${gs.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 1 }) })
+    const r = await chatMulti(gs.id, '[[selfall]] 有个问题', 1, 20000)
+    assert(r.errors.length === 0 && r.completions.length === 1 && r.completions[0].sender === s1.id, '成员自判决"要接话"→ 主动发言')
+    // 切到 @提及后，同样的消息不再自动接话（模式闸门 + 每轮复读）
+    await j(`/api/conversations/${gs.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'mention' }) })
+    const r2 = await chatMulti(gs.id, '[[selfall]] 再问一次', 0, 12000)
+    assert(r2.completions.length === 0 && r2.gotIdle, '切到 @提及后不再自动接话')
+  }
+
+  // 有限连锁：maxRounds=2 → 自判决持续"要接话"时最多两轮发言
+  {
+    const c1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-连锁1', systemPrompt: '连锁成员' }) })
+    cleanup.push(async () => j(`/api/agents/${c1.id}`, { method: 'DELETE' }).catch(() => {}))
+    const gc = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke连锁群', agentIds: [c1.id] }) })
+    cleanup.push(async () => j(`/api/conversations/${gc.id}`, { method: 'DELETE' }).catch(() => {}))
+    await j(`/api/conversations/${gc.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 2 }) })
+    const before = (await j(`/api/conversations/${gc.id}/messages`)).filter((m) => m.senderAgentId === c1.id).length
+    await chatMulti(gc.id, '[[selfall]] 继续聊', 2, 20000)
+    await new Promise((r3) => setTimeout(r3, 800))
+    const after = (await j(`/api/conversations/${gc.id}/messages`)).filter((m) => m.senderAgentId === c1.id).length
+    assert(after - before === 2, `有限连锁：恰好两轮发言（实际 ${after - before}），不会无限刷屏`)
+  }
+
+  // 排队不阻塞：连续快速发两条（第二条不等第一条回复完），都应被按序处理，无 BUSY 报错
+  {
+    const p1 = await j('/api/agents', { method: 'POST', body: JSON.stringify({ name: 'smoke-排队1', systemPrompt: '排队成员' }) })
+    cleanup.push(async () => j(`/api/agents/${p1.id}`, { method: 'DELETE' }).catch(() => {}))
+    const gp = await j('/api/conversations', { method: 'POST', body: JSON.stringify({ kind: 'group', title: 'smoke排队群', agentIds: [p1.id] }) })
+    cleanup.push(async () => j(`/api/conversations/${gp.id}`, { method: 'DELETE' }).catch(() => {}))
+    await j(`/api/conversations/${gp.id}`, { method: 'PATCH', body: JSON.stringify({ mode: 'auto', maxRounds: 1 }) })
+    const before = (await j(`/api/conversations/${gp.id}/messages`)).filter((m) => m.senderType === 'user').length
+    // 同一条 WS 上背靠背发两条，不等待
+    const queued = await new Promise((resolve, reject) => {
+      const ws = new WebSocket(WS_URL)
+      const texts = []
+      const senderOf = new Map()
+      let gotIdle = false
+      let busyErr = null
+      const timer = setTimeout(() => resolve({ texts, gotIdle, busyErr }), 20000)
+      ws.on('open', () => {
+        ws.send(JSON.stringify({ type: 'chat.send', conversationId: gp.id, content: '[[selfall]] 第一条' }))
+        ws.send(JSON.stringify({ type: 'chat.send', conversationId: gp.id, content: '[[selfall]] 第二条' }))
+      })
+      ws.on('message', (raw) => {
+        const ev = JSON.parse(String(raw))
+        if (ev.type === 'message.started') senderOf.set(ev.messageId, ev.senderAgentId)
+        if (ev.type === 'message.completed') texts.push(senderOf.get(ev.messageId) || '?')
+        if (ev.type === 'error' && ev.code === 'BUSY') busyErr = ev
+        if (ev.type === 'chat.idle') { gotIdle = true; clearTimeout(timer); try { ws.close() } catch {} ; resolve({ texts, gotIdle, busyErr }) }
+      })
+      ws.on('error', (e) => { clearTimeout(timer); reject(e) })
+    })
+    assert(!queued.busyErr, '生成中再发不返回 BUSY（已支持排队）')
+    assert(queued.gotIdle, '队列消费完毕收到 idle')
+    const nowUser = (await j(`/api/conversations/${gp.id}/messages`)).filter((m) => m.senderType === 'user').length
+    assert(nowUser - before === 2, '两条消息都按序入库')
+    assert(queued.texts.length >= 1, `排队消息得到处理（生成了 ${queued.texts.length} 条回复）`)
   }
   await new Promise((r3) => setTimeout(r3, 300))
 
