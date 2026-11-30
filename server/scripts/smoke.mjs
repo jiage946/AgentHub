@@ -411,6 +411,20 @@ try {
   }
   await new Promise((res2) => setTimeout(res2, 200))
 
+  console.log('[20] v0.6.2：文件上传与静态访问')
+  {
+    const upRes = await fetch(`${BASE}/api/upload?filename=${encodeURIComponent('测试 文件.txt')}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: Buffer.from('hello agent hub', 'utf8'),
+    })
+    const up = await upRes.json()
+    assert(upRes.status === 201 && /^\/uploads\//.test(up.url), `上传成功 ${up.url}`)
+    const got = await fetch(BASE + up.url)
+    const text = await got.text()
+    assert(got.ok && text === 'hello agent hub', '静态可访问且内容一致')
+  }
+
   console.log('\n全部通过 ✅  M1–M5 端到端 OK')
   process.exitCode = 0
 } catch (err) {

@@ -30,6 +30,27 @@ function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/p
   )
 }
 
+const IMG_LINE = /^\s*!\[([^\]]*)\]\((\/uploads\/[^)\s]+)\)\s*$/
+
+/** 用户气泡：整行的图片引用渲染成图，其余保持纯文本（保真） */
+function UserContent({ text }: { text: string }) {
+  const lines = text.split('\n')
+  const images = lines
+    .map((l, i) => ({ l, i }))
+    .filter(({ l }) => IMG_LINE.test(l))
+    .map(({ l, i }) => {
+      const m = IMG_LINE.exec(l)!
+      return <img key={i} src={m[2]} alt={m[1] || '图片'} className="my-1 max-h-72 rounded-lg" />
+    })
+  const rest = lines.filter((l) => !IMG_LINE.test(l)).join('\n')
+  return (
+    <>
+      {rest && <span className="whitespace-pre-wrap">{rest}</span>}
+      {images.length > 0 && <div className="mt-1 flex flex-col items-end gap-1">{images}</div>}
+    </>
+  )
+}
+
 export default function MessageItem({ m }: { m: UiMsg }) {
   if (m.senderType === 'system' || m.kind === 'system') {
     return <div className="py-1 text-center text-xs text-slate-500">{m.content}</div>
@@ -38,8 +59,8 @@ export default function MessageItem({ m }: { m: UiMsg }) {
   if (m.senderType === 'user') {
     return (
       <div className="flex flex-col items-end">
-        <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-white">
-          {m.content}
+        <div className="max-w-[80%] break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-white">
+          <UserContent text={m.content} />
         </div>
         <div className="mt-1 text-[10px] text-slate-600">{fmtTime(m.createdAt)}</div>
       </div>

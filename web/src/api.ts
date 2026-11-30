@@ -67,6 +67,21 @@ export const api = {
     get: () => http<import('../../shared/protocol.ts').UsageSummary>('/api/usage'),
   },
 
+  upload: async (file: File): Promise<{ url: string; name: string }> => {
+    const res = await fetch('/api/upload?filename=' + encodeURIComponent(file.name), {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: file,
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+      const e = new ApiError(data?.error?.message ?? `上传失败（HTTP ${res.status}）`)
+      e.code = data?.error?.code
+      throw e
+    }
+    return data
+  },
+
   conversations: {
     list: () => http<ConversationDto[]>('/api/conversations'),
     createDm: (agentId?: string | null) =>

@@ -1,12 +1,17 @@
 import { useMemo, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
+import { api } from '../api.ts'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
+
+const TEXTUAL = /\.(txt|md|markdown|json|jsonl|csv|tsv|ya?ml|log|ini|conf|toml|html|htm|css|sql|c|h|cpp|hpp|java|kt|py|js|ts|tsx|jsx|go|rs|sh|bat|ps1|php|rb|vue|svelte|xml|yaml)$/i
 
 export default function Composer() {
   const [value, setValue] = useState('')
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null)
   const [idx, setIdx] = useState(0)
+  const [uploading, setUploading] = useState(false)
   const ta = useRef<HTMLTextAreaElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const send = useStore((s) => s.send)
   const stop = useStore((s) => s.stop)
   const generating = useStore((s) => s.generating)
@@ -15,6 +20,7 @@ export default function Composer() {
   const conversations = useStore((s) => s.conversations)
   const settings = useStore((s) => s.settings)
   const providers = useStore((s) => s.providers)
+  const showToast = useStore((s) => s.showToast)
 
   const conv = conversations.find((c) => c.id === activeId)
   const isGroup = conv?.kind === 'group'
@@ -59,7 +65,44 @@ export default function Composer() {
     const el = ta.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 44), 160)}px`
+  }
+
+  const insertText = (t: string) => {
+    setValue((v) => (v ? v + (v.endsWith('\n') ? '' : '\n') + t : t))
+    requestAnimationFrame(() => {
+      autoResize()
+      ta.current?.focus()
+    })
+  }
+
+  const onPickFile = async (file: File | undefined) => {
+    if (!file) return
+    const textual = file.size < 512 * 1024 && (file.type.startsWith('text/') || TEXTUAL.test(file.name))
+    if (textual) {
+      try {
+        const t = await file.text()
+        const clipped = t.length > 40_000 ? t.slice(0, 40_000) + '\n…（内容过长已截断）' : t
+        insertText(`【文件 ${file.name}】\n\`\`\`\n${clipped}\n\`\`\`\n`)
+      } catch {
+        showToast('无法读取该文件文本', 'error')
+      }
+      return
+    }
+    if (!connected) {
+      showToast('未连接后端，无法上传文件', 'error')
+      return
+    }
+    setUploading(true)
+    try {
+      const { url } = await api.upload(file)
+      if (file.type.startsWith('image/')) insertText(`![${file.name}](${url})`)
+      else insertText(`📎 附件：[${file.name}](${url})`)
+    } catch (e: any) {
+      showToast(e?.message ?? '上传失败', 'error')
+    } finally {
+      setUploading(false)
+    }
   }
 
   const doSend = () => {
@@ -73,6 +116,23 @@ export default function Composer() {
   return (
     <div className="relative border-t border-white/5 bg-[#0d1117] px-4 py-3">
       <div className="mx-auto flex max-w-3xl items-end gap-2">
+        <input
+          ref={fileInput}
+          type="file"
+          className="hidden"
+          onChange={(e) => {
+            void onPickFile(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <button
+          onClick={() => fileInput.current?.click()}
+          disabled={uploading}
+          title={uploading ? '上传中…' : '发送文件（文本类内联引用；图片/其他将上传为链接）'}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-lg text-slate-400 hover:bg-white/5 disabled:opacity-40"
+        >
+          {uploading ? '⏳' : '📎'}
+        </button>
         <div className="relative flex-1">
           {open && (
             <div className="absolute bottom-full left-0 z-30 mb-2 w-64 overflow-hidden rounded-lg border border-white/10 bg-[#161b24] shadow-xl">
@@ -137,7 +197,7 @@ export default function Composer() {
                     : '输入消息 · Enter 发送 · Shift+Enter 换行'
                   : '请先在左侧选择或新建一个会话'
             }
-            className="max-h-40 w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 leading-relaxed outline-none placeholder:text-slate-600 focus:border-indigo-500/50"
+            className="max-h-40 min-h-[44px] w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 outline-none placeholder:text-slate-600 focus:border-indigo-500/50"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -145,7 +205,7 @@ export default function Composer() {
             <button
               onClick={stop}
               title="停止当前回复并清空排队"
-              className="h-10 rounded-xl bg-red-600/90 px-3 font-medium text-white hover:bg-red-500"
+              className="h-11 rounded-xl bg-red-600/90 px-3 font-medium text-white hover:bg-red-500"
             >
               停止
             </button>
@@ -153,7 +213,7 @@ export default function Composer() {
           <button
             onClick={doSend}
             disabled={!canSend || !value.trim()}
-            className="h-10 rounded-xl bg-indigo-600 px-4 font-medium text-white enabled:hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-11 rounded-xl bg-indigo-600 px-4 font-medium text-white enabled:hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
           >
             发送
           </button>

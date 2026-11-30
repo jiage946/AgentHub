@@ -41,6 +41,10 @@ body {
   overflow-x: auto;
   max-width: 100%;
 }
+.md img {
+  max-width: 100%;
+  border-radius: 8px;
+}
 .md code {
   overflow-wrap: anywhere;
 }

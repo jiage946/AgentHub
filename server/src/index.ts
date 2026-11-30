@@ -3,13 +3,14 @@ import path from 'node:path'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import fastifyStatic from '@fastify/static'
-import { APP_VERSION, HOST, PORT, WEB_DIST } from './config.ts'
+import { APP_VERSION, HOST, PORT, UPLOADS_DIR, WEB_DIST } from './config.ts'
 import { initDb } from './db.ts'
 import * as store from './store.ts'
 import { registerApi } from './api.ts'
 import { Hub } from './hub.ts'
 
 initDb()
+fs.mkdirSync(UPLOADS_DIR, { recursive: true })
 if (store.autoSetDefaultIfUnset()) console.log('[agent-hub] 已自动将全局默认模型设为第一个可用提供商')
 
 const app = Fastify({ logger: { level: (process.env.AH_LOG as any) ?? 'info' } })

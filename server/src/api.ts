@@ -1,11 +1,20 @@
 import type { FastifyInstance } from 'fastify'
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
 import * as store from './store.ts'
 import { mapLlmError, testChat } from './llm.ts'
 import { toolInfoList } from './tools/registry.ts'
-import { APP_VERSION } from './config.ts'
+import { APP_VERSION, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
 
 export function registerApi(app: FastifyInstance) {
+  // 原始二进制请求体（文件上传，放宽到 20MB）
+  app.addContentTypeParser(
+    ['application/octet-stream', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'],
+    { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 },
+    (_req, body, done) => done(null, body),
+  )
   app.setErrorHandler((err: any, req, reply) => {
     const isApp = err instanceof AppError
     const status = isApp ? err.status : 500
@@ -127,4 +136,40 @@ export function registerApi(app: FastifyInstance) {
 
   // ---------- 用量 ----------
   app.get('/api/usage', () => store.usageSummary())
+
+  // ---------- 文件上传（聊天附件） ----------
+  app.post('/api/upload', (req, reply) => {
+    const q = req.query as Record<string, string | undefined>
+    const original = String(q.filename ?? 'file').slice(0, 120)
+    const safeName = original.replace(/[^\w.\-\u4e00-\u9fff]/g, '_') || 'file'
+    const body = req.body
+    if (!Buffer.isBuffer(body) || body.length === 0) throw badRequest('空文件（请以 application/octet-stream 原始体上传）')
+    if (body.length > 20 * 1024 * 1024) throw badRequest('文件超过 20MB 限制')
+    const file = `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}-${safeName}`
+    fs.writeFileSync(path.join(UPLOADS_DIR, file), body)
+    reply.code(201)
+    return { url: `/uploads/${encodeURIComponent(file)}`, name: original, size: body.length }
+  })
+
+  // 上传文件的静态访问（自带路径防穿越与 MIME，避免二次注册 @fastify/static 的装饰器冲突）
+  const MIME: Record<string, string> = {
+    '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+    '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
+    '.json': 'application/json', '.csv': 'text/csv; charset=utf-8', '.pdf': 'application/pdf',
+  }
+  app.get('/uploads/*', (req, reply) => {
+    const rel = String((req.params as Record<string, string>)['*'] ?? '')
+    const safe = path.normalize(decodeURIComponent(rel))
+    if (!safe || safe.startsWith('..') || path.isAbsolute(safe)) {
+      return reply.code(400).send({ error: { code: 'BAD_PATH', message: '非法路径' } })
+    }
+    const full = path.join(UPLOADS_DIR, safe)
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
+      return reply.code(404).send({ error: { code: 'NOT_FOUND', message: '文件不存在' } })
+    }
+    reply
+      .header('content-type', MIME[path.extname(full).toLowerCase()] ?? 'application/octet-stream')
+      .header('cache-control', 'public, max-age=86400')
+    return reply.send(fs.createReadStream(full))
+  })
 }
