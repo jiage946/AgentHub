@@ -4,6 +4,7 @@ import { USER_MEMBER } from '../../../shared/protocol.ts'
 import type { UiMsg } from '../store.ts'
 import MessageItem from './MessageItem.tsx'
 import ApprovalCard from './ApprovalCard.tsx'
+import BgTasksPanel from './BgTasksPanel.tsx'
 import Composer from './Composer.tsx'
 import GroupDrawer from './GroupDrawer.tsx'
 
@@ -53,6 +54,7 @@ export default function ChatView() {
           {conv?.members.map((m) => (m.agentId === USER_MEMBER ? '我' : m.name)).join('、')}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          {conv && <BgTasksPanel conversationId={conv.id} />}
           {conv && (
             <a
               href={`/api/conversations/${conv.id}/export`}

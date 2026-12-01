@@ -80,6 +80,7 @@ export default function AgentsPage() {
 
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
+  const [tab, setTab] = useState<'all' | 'role' | 'tool' | 'archived'>('all')
   const [cliBackends, setCliBackends] = useState<CliBackendInfo[] | null>(null)
 
   // 打开编辑器时探测一次本机 CLI 可用性
@@ -165,10 +166,46 @@ export default function AgentsPage() {
 
       <div className="flex-1 overflow-y-auto p-6">
         <div className="mx-auto max-w-3xl">
+          {/* 分类 tab */}
+          {(() => {
+            const visible = agents.filter((a) => !a.isParent)
+            const counts = {
+              all: visible.length,
+              role: visible.filter((a) => !a.archived && a.kind !== 'tool').length,
+              tool: visible.filter((a) => !a.archived && a.kind === 'tool').length,
+              archived: visible.filter((a) => a.archived).length,
+            }
+            const tabs: Array<[typeof tab, string]> = [
+              ['all', '全部'],
+              ['role', '🎭 角色'],
+              ['tool', '🔧 工具'],
+              ['archived', '📥 已归档'],
+            ]
+            return (
+              <div className="mb-4 flex gap-1 rounded-lg border border-white/10 bg-black/20 p-1">
+                {tabs.map(([k, label]) => (
+                  <button
+                    key={k}
+                    onClick={() => setTab(k)}
+                    className={`flex-1 rounded-md px-2 py-1.5 text-xs transition ${tab === k ? 'bg-white/10 font-medium text-slate-100' : 'text-slate-500 hover:text-slate-300'}`}
+                  >
+                    {label} <span className="text-slate-600">{counts[k]}</span>
+                  </button>
+                ))}
+              </div>
+            )
+          })()}
           {/* 列表 */}
           <div className="grid grid-cols-2 gap-3">
             {agents
               .filter((a) => !a.isParent)
+              .filter((a) =>
+                tab === 'all'
+                  ? true
+                  : tab === 'archived'
+                    ? a.archived
+                    : !a.archived && (tab === 'tool' ? a.kind === 'tool' : a.kind !== 'tool'),
+              )
               .map((a) => (
               <div
                 key={a.id}

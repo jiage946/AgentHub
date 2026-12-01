@@ -147,6 +147,7 @@ export type WsServerEvent =
   | { type: 'message.completed'; messageId: string; content: string; meta: MessageMeta }
   | { type: 'message.error'; messageId: string; error: string }
   | { type: 'task.progress'; messageId: string; step: number; tool: string; state: 'running' | 'done' | 'error'; brief?: string }
+  | { type: 'bg.update'; task: BgTaskDto }
   | { type: 'approval.request'; approvalId: string; conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }
   | { type: 'approval.resolved'; approvalId: string; decision: 'allow' | 'always' | 'deny'; timedOut?: boolean }
   | { type: 'message.thinking'; messageId: string; text: string }
@@ -195,6 +196,19 @@ export interface CliBackendInfo {
 }
 
 // ---------- 技能（输入框 / 唤起） ----------
+/** 后台任务快照（内存态，服务重启清空） */
+export interface BgTaskDto {
+  id: string
+  conversationId: string
+  label: string
+  command: string
+  state: 'running' | 'done' | 'failed' | 'killed'
+  startedAt: number
+  endedAt?: number
+  exitCode?: number | null
+  tail: string
+}
+
 export interface SkillDto {
   id: string
   name: string

@@ -270,3 +270,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 群技能：updateConversation 支持 skillIds（只允许非基本，上限 10）；api PATCH 透传；GroupDrawer 群设置加勾选区；ConversationDto.group 带 skillIds。
 - 前端：/ 菜单过滤 isBasic；设置页分「基本技能（不可删）/其他技能」两段。
 - 实测：群勾代码审查后发裸代码 → 回复自带 🔴 分级格式；/后台 不出现在斜杠菜单；5 条基本技能带徽标只读展示。
+
+## v0.24.x 后台任务面板 + 侧栏工作区菜单 + 智能体分类 + 跨区审批
+
+- v0.24.0 后台任务可视化：`bg.update` WS 事件（启动/退出/运行中 3s 节流推送 tail 1.5KB）；GET /api/bg-tasks?conversationId=；前端 bgTasks 按 id 存 store（openConv 拉取合并），ChatView 头部 BgTasksPanel：🛰️ 徽标（运行中计数+脉冲点）、下拉列表（状态图标/耗时秒级刷新/命令/展开输出/清除已完成）、完成 toast（running→终态转移时触发，避免重复）。任务不阻塞聊天（run_bg 本就异步）；完成通知双通道（系统消息 + toast）。
+- v0.24.1 批量：
+  - 侧栏工作区分组：数量改「⋯」菜单（重命名=workspace_meta 表存别名，显示 alias||basename；删除=批量删该路径下会话，磁盘文件不动）。
+  - 智能体页分类 Tab（全部/角色/工具/已归档，带计数；主智能体始终不在列）。
+  - 跨工作区审批：runner 对 run_bg 解析命令中的绝对路径，若引用本会话工作区之外且生效权限≠full-access → 强制审批（无视全局开关），审批卡片附 ⚠️ 路径提示。
+  - 设置页技能区只列其他技能（基本段落移除，说明文字指路）；群技能从内联复选改为群设置头部「⚡ 技能(n)」按钮 → 多选弹窗 → 确定（上限 10）。

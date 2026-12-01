@@ -191,14 +191,34 @@ export async function runAgentTurn(opts: {
           continue
         }
 
-        // 审批闸门
+        // 审批闸门：全局开关命中的敏感工具；外加规则——工作区权限非"完全访问"时，
+        // run_bg 命令引用本会话工作区之外的路径也必须先经批准
+        let forceCross = false
+        let crossNote = ''
+        if (fc.name === 'run_bg' && emit.requestApproval && !alwaysAllowed.has(`${conversationId}:run_bg`)) {
+          try {
+            const cmd = String(JSON.parse(fc.args || '{}').command || '')
+            if (wsPath) {
+              const outside = (cmd.match(/\/[\w.\/\-\u4e00-\u9fa5]+/g) || []).filter((x) => x !== wsPath && !x.startsWith(wsPath + '/'))
+              if (outside.length) {
+                const convRow2 = store.getConversationRaw(conversationId)
+                const eff = convRow2.cli_permission != null ? String(convRow2.cli_permission) : store.getSettings().defaultCliPermission ?? 'workspace-write'
+                if (eff !== 'full-access') {
+                  forceCross = true
+                  crossNote = ` ⚠️ 涉及工作区外路径：${outside.slice(0, 3).join('  ')}`
+                }
+              }
+            }
+          } catch {
+            /* 解析失败按不跨区处理 */
+          }
+        }
         if (
-          store.getSettings().requireToolApproval &&
           emit.requestApproval &&
-          (APPROVAL_GATED.has(fc.name) || ADMIN_NAMES.has(fc.name) || BG_GATE.has(fc.name)) &&
-          !alwaysAllowed.has(`${conversationId}:${fc.name}`)
+          !alwaysAllowed.has(`${conversationId}:${fc.name}`) &&
+          ((store.getSettings().requireToolApproval && (APPROVAL_GATED.has(fc.name) || ADMIN_NAMES.has(fc.name) || BG_GATE.has(fc.name))) || forceCross)
         ) {
-          const decision = await emit.requestApproval({ conversationId, messageId, agentName: agent.name, tool: fc.name, argsBrief: entry.argsBrief ?? "" })
+          const decision = await emit.requestApproval({ conversationId, messageId, agentName: agent.name, tool: fc.name, argsBrief: (entry.argsBrief ?? "") + crossNote })
           if (decision === 'always') alwaysAllowed.add(`${conversationId}:${fc.name}`)
           if (decision === 'deny') {
             entry.state = 'error'

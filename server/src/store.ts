@@ -1107,3 +1107,29 @@ export function parseSkill(text: string): { skill: SkillDto | null; rest: string
   if (!skill) return { skill: null, rest: text }
   return { skill, rest: String(m[2] ?? '').trim() }
 }
+
+// ---------------- 工作区元数据（别名） ----------------
+export interface WorkspaceMetaDto {
+  path: string
+  alias: string
+}
+
+export function listWorkspaceMeta(): Record<string, string> {
+  const rows = db.prepare('SELECT path, alias FROM workspace_meta').all() as Row[]
+  const map: Record<string, string> = {}
+  for (const r of rows) if (String(r.alias)) map[String(r.path)] = String(r.alias)
+  return map
+}
+
+export function setWorkspaceAlias(path: string, alias: string): WorkspaceMetaDto {
+  const p = String(path ?? '').trim()
+  if (!p.startsWith('/')) throw badRequest('工作区路径无效')
+  const a = String(alias ?? '').trim().slice(0, 24)
+  if (!a) db.prepare('DELETE FROM workspace_meta WHERE path = ?').run(p)
+  else
+    db.prepare(
+      `INSERT INTO workspace_meta (path, alias, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET alias = excluded.alias, updated_at = excluded.updated_at`,
+    ).run(p, a, now())
+  return { path: p, alias: a }
+}

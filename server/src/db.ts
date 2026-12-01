@@ -87,6 +87,11 @@ CREATE TABLE IF NOT EXISTS skills(
   builtin      INTEGER NOT NULL DEFAULT 0,
   created_at   INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS workspace_meta(
+  path       TEXT PRIMARY KEY,
+  alias      TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL
+);
 `
 
 /** CLI 智能体的会话映射：同一(会话,智能体)内续接同一个 CLI 进程会话 */

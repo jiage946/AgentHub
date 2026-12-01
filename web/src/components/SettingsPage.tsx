@@ -272,8 +272,7 @@ export default function SettingsPage() {
           <section className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
             <h2 className="mb-1 font-semibold">工具审批</h2>
             <p className="mb-3 text-xs text-slate-500">
-              智能体使用敏感工具（联网抓取、读写工作区、创建智能体/群）前会先请你批准——消息里出现 🔐 审批卡片，允许后才会执行。5
-              分钟未处理自动拒绝。CLI 智能体不受此项影响（由工作区权限档位约束）。
+              智能体使用敏感工具（联网抓取、读写工作区、创建智能体/群、后台任务）前会先请你批准——消息里出现 🔐 审批卡片，允许后才会执行，5 分钟未处理自动拒绝。另：当工作区权限不是「完全访问」时，后台任务命令若引用了本会话工作区之外的路径，无论此开关是否开启都会先请你审批。CLI 智能体的文件操作不受此项影响（由工作区权限档位约束）。
             </p>
             <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
               <input
@@ -610,7 +609,6 @@ function SkillsSection() {
   const set = (patch: Partial<NonNullable<typeof editing>>) => setEditing((e) => (e ? { ...e, ...patch } : e))
   const valid = editing && editing.name.trim() && editing.content.trim()
 
-  const basicSkills = skills.filter((sk) => sk.isBasic)
   const otherSkills = skills.filter((sk) => !sk.isBasic)
 
   return (
@@ -619,28 +617,12 @@ function SkillsSection() {
         <h2 className="font-semibold">技能</h2>
       </div>
       <p className="mb-4 text-xs text-slate-500">
-        <b className="text-slate-400">基本技能</b>自动注入每个会话（含 CLI 工作区模式），随时生效、无需调用；<b className="text-slate-400">其他技能</b>在输入框用{' '}
-        <code className="rounded bg-white/10 px-1">/</code> 唤起注入本轮，也可在群设置里勾选为群技能让群成员免 / 直接使用。
+        在聊天输入框输入 <code className="rounded bg-white/10 px-1">/</code> 唤起技能；也可在群设置勾选为群技能，群成员免 / 直接生效。另有 5 条
+        <b className="text-slate-400">基本技能</b>（后台任务、计划、澄清、诚实、交付规范）在所有会话自动生效，不在此列出。
       </p>
 
       {!editing && (
         <div className="flex flex-col gap-2">
-          {basicSkills.map((sk) => (
-            <div key={sk.id} className="flex items-start gap-3 rounded-lg border border-indigo-500/20 bg-indigo-500/[0.04] p-3">
-              <span className="select-none text-lg">{sk.emoji}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">{sk.name}</span>
-                  <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] text-indigo-300">基本 · 自动生效</span>
-                </div>
-                <div className="mt-0.5 text-xs text-slate-500">{sk.description || '（无简介）'}</div>
-                <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-[10px] text-slate-600">{sk.content}</div>
-              </div>
-              <div className="flex shrink-0 gap-1">
-                <button onClick={() => openEdit(sk)} className={`${btnGhost} text-xs`}>编辑</button>
-              </div>
-            </div>
-          ))}
           <div className="mt-2 flex items-center">
             <span className="text-xs font-medium text-slate-400">其他技能（/ 调用）</span>
             {!editing && (

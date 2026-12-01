@@ -77,6 +77,13 @@ export const api = {
     del: (id: string) => http<{ ok: boolean }>(`/api/skills/${id}`, { method: 'DELETE' }),
   },
 
+  workspaceMeta: () => http<{ aliases: Record<string, string> }>('/api/workspaces/meta'),
+  setWorkspaceAlias: (path: string, alias: string) =>
+    http<{ path: string; alias: string }>('/api/workspaces/meta', { method: 'PATCH', body: JSON.stringify({ path, alias }) }),
+
+  bgTasks: (conversationId: string) =>
+    http<import('../../shared/protocol.ts').BgTaskDto[]>('/api/bg-tasks?conversationId=' + encodeURIComponent(conversationId)),
+
   cliBackends: () => http<import('../../shared/protocol.ts').CliBackendInfo[]>('/api/cli-backends'),
 
   cliWorkspaces: (path: string) =>

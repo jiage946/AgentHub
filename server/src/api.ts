@@ -5,6 +5,7 @@ import crypto from 'node:crypto'
 import * as store from './store.ts'
 import { mapLlmError, testChat } from './llm.ts'
 import { toolInfoList } from './tools/registry.ts'
+import { listBgTasks } from './tools/runBg.ts'
 import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
@@ -124,6 +125,17 @@ export function registerApi(app: FastifyInstance) {
   app.get('/api/cli-backends', () => listCliBackends())
 
   // ---------- 技能（输入框 / 唤起） ----------
+  app.get('/api/workspaces/meta', () => ({ aliases: store.listWorkspaceMeta() }))
+  app.patch('/api/workspaces/meta', (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    return store.setWorkspaceAlias(String(body.path ?? ''), String(body.alias ?? ''))
+  })
+
+  app.get('/api/bg-tasks', (req) => {
+    const q = (req.query ?? {}) as Record<string, string>
+    return listBgTasks(String(q.conversationId ?? ''))
+  })
+
   app.get('/api/skills', () => store.listSkills())
   app.post('/api/skills', (req, reply) => {
     const s = store.createSkill((req.body ?? {}) as any)

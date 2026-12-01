@@ -14,6 +14,8 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
   const skillPool = useStore((s) => s.skills)
   const showToast = useStore((s) => s.showToast)
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [skillsOpen, setSkillsOpen] = useState(false)
+  const [skillPick, setSkillPick] = useState<Set<string>>(new Set())
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
 
@@ -53,6 +55,16 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
           className="ml-auto rounded-md border border-white/10 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-white/5 disabled:opacity-40"
         >
           ＋ 邀请
+        </button>
+        <button
+          onClick={() => {
+            setSkillPick(new Set(settings.skillIds ?? []))
+            setSkillsOpen(true)
+          }}
+          title="群技能：勾选后群成员在本群免 / 直接带上这些技能"
+          className="rounded-md border border-white/10 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-white/5"
+        >
+          ⚡ 技能{((settings.skillIds?.length ?? 0) > 0 && ` (${settings.skillIds!.length})`) || ''}
         </button>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-3 text-xs">
@@ -121,41 +133,63 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
           </label>
         </div>
 
-        <div>
-          <div className="mb-1 text-slate-500">群技能（群成员免 / 直接生效）</div>
-          {(() => {
-            const custom = skillPool.filter((sk) => !sk.isBasic)
-            const cur = new Set(settings.skillIds ?? [])
-            if (!custom.length) return <div className="text-[10px] text-slate-600">还没有可勾选的技能（设置页可创建）</div>
-            return (
-              <div className="flex flex-col gap-1">
-                {custom.map((sk) => (
-                  <label key={sk.id} className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 hover:bg-white/5">
-                    <input
-                      type="checkbox"
-                      checked={cur.has(sk.id)}
-                      onChange={() => {
-                        const next = new Set(cur)
-                        if (next.has(sk.id)) next.delete(sk.id)
-                        else next.add(sk.id)
-                        void updateGroup(conv.id, { skillIds: [...next] })
-                      }}
-                    />
-                    <span className="truncate" title={sk.description}>
-                      {sk.emoji} {sk.name}
-                    </span>
-                  </label>
-                ))}
-                <p className="mt-0.5 text-[10px] leading-relaxed text-slate-600">勾选后群成员在本群发言时自动带上这些技能指令，无需输入 /。基本技能（后台任务等）所有会话本就自动生效，无需勾选。</p>
-              </div>
-            )
-          })()}
-        </div>
 
         <p className="leading-relaxed text-[10px] text-slate-600">
           提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话是自由模式：每条消息（包括群成员刚说的话）都会让所有成员重新读一遍会话、自行决定开不开口——可能多人同时接话，也会互相接龙；没人接话时自然结束。若你在找大家而无人接，最久没说话的那位会兜底回应。想叫停：把驱动模式切到 @提及，当前一轮说完后就停。生成期间你可以继续发言，消息会排队按序处理。
         </p>
       </div>
+
+      {skillsOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-white/10 bg-[#141a23] p-4">
+            <h3 className="mb-1 text-sm font-semibold">群技能</h3>
+            <p className="mb-3 text-[10px] leading-relaxed text-slate-500">勾选后群成员在本群发言时自动带上这些技能指令，无需输入 /。基本技能所有会话本就生效。</p>
+            {skillPool.filter((sk) => !sk.isBasic).length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-500">还没有可勾选的技能（设置页可创建）</p>
+            ) : (
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-white/10">
+                {skillPool
+                  .filter((sk) => !sk.isBasic)
+                  .map((sk) => (
+                    <label key={sk.id} className="flex cursor-pointer items-center gap-3 border-b border-white/5 px-3 py-2 last:border-0 hover:bg-white/5">
+                      <input
+                        type="checkbox"
+                        checked={skillPick.has(sk.id)}
+                        onChange={() =>
+                          setSkillPick((p0) => {
+                            const n = new Set(p0)
+                            if (n.has(sk.id)) n.delete(sk.id)
+                            else if (n.size < 10) n.add(sk.id)
+                            return n
+                          })
+                        }
+                      />
+                      <span className="select-none">{sk.emoji}</span>
+                      <span className="min-w-0">
+                        <span className="font-medium">/{sk.name}</span>
+                        <span className="block truncate text-xs text-slate-500">{sk.description || '（无简介）'}</span>
+                      </span>
+                    </label>
+                  ))}
+              </div>
+            )}
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={() => {
+                  void updateGroup(conv.id, { skillIds: [...skillPick] })
+                  setSkillsOpen(false)
+                }}
+                className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm text-white hover:bg-indigo-500"
+              >
+                确定{skillPick.size > 0 ? `（${skillPick.size}）` : '（清空）'}
+              </button>
+              <button onClick={() => setSkillsOpen(false)} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/5">
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {inviteOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">

@@ -4,6 +4,7 @@ import { wsClient } from './ws.ts'
 import type {
   AgentDto,
   AgentInput,
+  BgTaskDto,
   ConversationDto,
   MessageDto,
   ProviderDto,
@@ -40,7 +41,12 @@ interface State {
   toast: Toast | null
   lightboxUrl: string | null
   approvals: Record<string, { approvalId: string; conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }>
+  bgTasks: Record<string, BgTaskDto>
+  wsAliases: Record<string, string>
 
+  renameWorkspace: (path: string, alias: string) => Promise<void>
+  refreshBgTasks: (conversationId: string) => Promise<void>
+  dismissBgTask: (id: string) => void
   respondApproval: (approvalId: string, decision: 'allow' | 'always' | 'deny') => void
   setView: (v: 'chat' | 'settings' | 'agents') => void
   init: () => Promise<void>
@@ -107,6 +113,8 @@ export const useStore = create<State>((set, get) => ({
   toast: null,
   lightboxUrl: null,
   approvals: {},
+  bgTasks: {},
+  wsAliases: {},
 
   setView: (view) => set({ view }),
 
@@ -123,7 +131,7 @@ export const useStore = create<State>((set, get) => ({
 
   refreshStatic: async () => {
     try {
-      const [conversations, providers, settings, agents, tools, skills, health] = await Promise.all([
+      const [conversations, providers, settings, agents, tools, skills, health, ws] = await Promise.all([
         api.conversations.list(),
         api.providers.list(),
         api.settings.get(),
@@ -131,8 +139,9 @@ export const useStore = create<State>((set, get) => ({
         api.tools.list().catch(() => [] as ToolInfoDto[]),
         api.skills.list().catch(() => [] as SkillDto[]),
         api.health().catch(() => ({ version: '' } as Awaited<ReturnType<typeof api.health>>)),
+        api.workspaceMeta().catch(() => ({ aliases: {} })),
       ])
-      set({ conversations, providers, settings, agents, tools, skills, appVersion: health.version || '' })
+      set({ conversations, providers, settings, agents, tools, skills, appVersion: health.version || '', wsAliases: ws.aliases || {} })
     } catch (e: any) {
       get().showToast(e?.message ?? '加载失败，请确认后端已启动', 'error')
     }
@@ -141,6 +150,7 @@ export const useStore = create<State>((set, get) => ({
   openConv: async (id) => {
     set({ activeId: id })
     localStorage.setItem(ACTIVE_KEY, id)
+    void get().refreshBgTasks(id)
     try {
       const msgs = await api.conversations.messages(id)
       set((st) => ({ messages: { ...st.messages, [id]: msgs } }))
@@ -304,6 +314,42 @@ export const useStore = create<State>((set, get) => ({
   openLightbox: (url) => set({ lightboxUrl: url }),
   closeLightbox: () => set({ lightboxUrl: null }),
 
+  renameWorkspace: async (path, alias) => {
+    try {
+      const r = await api.setWorkspaceAlias(path, alias)
+      set((st) => {
+        const next = { ...st.wsAliases }
+        if (r.alias) next[path] = r.alias
+        else delete next[path]
+        return { wsAliases: next }
+      })
+      get().showToast(alias ? '已重命名' : '已恢复显示目录名', 'info')
+    } catch (e: any) {
+      get().showToast(e?.message ?? '操作失败', 'error')
+    }
+  },
+
+  refreshBgTasks: async (conversationId) => {
+    try {
+      const list = await api.bgTasks(conversationId)
+      set((st) => {
+        const next: Record<string, BgTaskDto> = {}
+        for (const t of Object.values(st.bgTasks)) if (t.conversationId !== conversationId) next[t.id] = t
+        for (const t of list) next[t.id] = t
+        return { bgTasks: next }
+      })
+    } catch {
+      /* 静默 */
+    }
+  },
+
+  dismissBgTask: (id) =>
+    set((st) => {
+      const next = { ...st.bgTasks }
+      delete next[id]
+      return { bgTasks: next }
+    }),
+
   respondApproval: (approvalId, decision) => {
     wsClient.send({ type: 'approval.respond', approvalId, decision })
     set((st) => {
@@ -382,6 +428,19 @@ export const useStore = create<State>((set, get) => ({
           if (!list) return {}
           return { messages: { ...st.messages, [ev.conversationId]: list.filter((m) => m.id !== ev.messageId) } }
         })
+        break
+      }
+      case 'bg.update': {
+        const prev = get().bgTasks[ev.task.id]
+        set((st) => ({ bgTasks: { ...st.bgTasks, [ev.task.id]: ev.task } }))
+        if (!prev && ev.task.state === 'running') break
+        if (prev?.state === 'running' && ev.task.state !== 'running') {
+          const secs = Math.round(((ev.task.endedAt ?? Date.now()) - ev.task.startedAt) / 1000)
+          get().showToast(
+            ev.task.state === 'done' ? `✅ 后台任务「${ev.task.label}」完成（${secs}s）` : ev.task.state === 'killed' ? `⏰ 后台任务「${ev.task.label}」超时终止` : `❌ 后台任务「${ev.task.label}」失败（exit ${ev.task.exitCode}）`,
+            ev.task.state === 'done' ? 'info' : 'error',
+          )
+        }
         break
       }
       case 'approval.request': {

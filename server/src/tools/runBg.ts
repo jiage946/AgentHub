@@ -2,10 +2,22 @@
 // 完成后以系统消息通知本会话——对应 DSH 的后台任务体验。任务表在内存（服务重启即失，
 // 运行中的子进程随容器一起终止）。
 import { spawn } from 'node:child_process'
-import { pushSystemMessage } from '../hub.ts'
+import { broadcastEvent, pushSystemMessage } from '../hub.ts'
+import type { BgTaskDto } from '../../../shared/protocol.ts'
+
+function snapshot(t: BgTask): BgTaskDto {
+  const state = t.endedAt === undefined ? (t.killed ? 'killed' : 'running') : t.exitCode === 0 ? 'done' : 'failed'
+  return { id: t.id, conversationId: t.conversationId, label: t.label, command: t.command, state, startedAt: t.startedAt, endedAt: t.endedAt, exitCode: t.exitCode, tail: t.tail.slice(-1500) }
+}
+
+/** 某会话的后台任务（新的在前） */
+export function listBgTasks(conversationId: string): BgTaskDto[] {
+  return [...tasks.values()].filter((t) => t.conversationId === conversationId).sort((a, b) => b.startedAt - a.startedAt).map(snapshot)
+}
 
 interface BgTask {
   id: string
+  conversationId: string
   label: string
   command: string
   cwd: string
@@ -14,6 +26,7 @@ interface BgTask {
   exitCode?: number | null
   tail: string
   killed?: boolean
+  lastPush?: number
 }
 
 const tasks = new Map<string, BgTask>()
@@ -57,6 +70,11 @@ export function bgToolSpecs(): unknown[] {
 
 function trimTail(t: BgTask, chunk: string) {
   t.tail = (t.tail + chunk).slice(-MAX_TAIL)
+  const now = Date.now()
+  if (now - (t.lastPush ?? 0) > 3000) {
+    t.lastPush = now
+    broadcastEvent({ type: 'bg.update', task: snapshot(t) })
+  }
 }
 
 function fmt(t: BgTask): string {
@@ -89,8 +107,9 @@ export async function runBgTool(name: string, argsRaw: string, ctx: { conversati
   if (!command) return '（run_bg 需要 command）'
   const label = String(args.label ?? '').trim() || command.slice(0, 40)
   const id = `bg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
-  const t: BgTask = { id, label, command, cwd: ctx.cwd, startedAt: Date.now(), tail: '' }
+  const t: BgTask = { id, conversationId: ctx.conversationId, label, command, cwd: ctx.cwd, startedAt: Date.now(), tail: '' }
   tasks.set(id, t)
+  broadcastEvent({ type: 'bg.update', task: snapshot(t) })
   // 只保留最近若干条已结束任务
   const done = [...tasks.values()].filter((x) => x.endedAt !== undefined).sort((a, b) => a.endedAt! - b.endedAt!)
   while (done.length > KEEP_DONE) {
@@ -117,6 +136,7 @@ export async function runBgTool(name: string, argsRaw: string, ctx: { conversati
     clearTimeout(killer)
     t.endedAt = Date.now()
     t.exitCode = code
+    broadcastEvent({ type: 'bg.update', task: snapshot(t) })
     const secs = Math.round((t.endedAt - t.startedAt) / 1000)
     const tail = t.tail.trim() ? `\n—— 输出尾部 ——\n${t.tail.slice(-600)}` : ''
     const head = t.killed

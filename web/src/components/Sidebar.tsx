@@ -39,6 +39,9 @@ export default function Sidebar() {
   const openConv = useStore((s) => s.openConv)
   const newDm = useStore((s) => s.newDm)
   const deleteConv = useStore((s) => s.deleteConv)
+  const wsAliases = useStore((s) => s.wsAliases)
+  const renameWorkspace = useStore((s) => s.renameWorkspace)
+  const [wsMenu, setWsMenu] = useState<string | null>(null)
   const [showNewGroup, setShowNewGroup] = useState(false)
   const [collapsed, setCollapsed] = useState<{ chat: boolean; ws: boolean; groups: Record<string, boolean> }>({ chat: false, ws: false, groups: {} })
 
@@ -142,16 +145,51 @@ export default function Sidebar() {
                 const list = wsGroups.get(path) ?? []
                 const fold = !!collapsed.groups[path]
                 return (
-                  <div key={path} className="mb-1">
-                    <button
-                      onClick={() => setCollapsed((c0) => ({ ...c0, groups: { ...c0.groups, [path]: !c0.groups[path] } }))}
+                  <div key={path} className="relative mb-1">
+                    <div
                       title={path}
                       className="mb-0.5 flex w-full select-none items-center gap-1.5 rounded-md px-3 py-1 text-[11px] text-slate-500 hover:bg-white/5 hover:text-slate-400"
                     >
-                      <span className={`inline-block text-[9px] transition-transform ${fold ? '-rotate-90' : ''}`}>▾</span>
-                      <span className="truncate font-mono">📁 {baseName(path)}</span>
-                      <span className="ml-auto text-slate-600">{list.length}</span>
-                    </button>
+                      <button onClick={() => setCollapsed((c0) => ({ ...c0, groups: { ...c0.groups, [path]: !c0.groups[path] } }))} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+                        <span className={`inline-block text-[9px] transition-transform ${fold ? '-rotate-90' : ''}`}>▾</span>
+                        <span className="truncate font-mono">📁 {wsAliases[path] || baseName(path)}</span>
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setWsMenu(wsMenu === path ? null : path)
+                        }}
+                        title="工作区操作"
+                        className="shrink-0 rounded px-1.5 py-0.5 text-slate-500 hover:bg-white/10 hover:text-slate-300"
+                      >
+                        ⋯
+                      </button>
+                    </div>
+                    {wsMenu === path && (
+                      <div className="absolute right-2 top-7 z-30 w-44 overflow-hidden rounded-lg border border-white/10 bg-[#161b24] py-1 text-xs shadow-2xl" onMouseLeave={() => setWsMenu(null)}>
+                        <button
+                          onClick={() => {
+                            setWsMenu(null)
+                            const v = window.prompt(`为 ${path} 设置显示名（留空恢复目录名）：`, wsAliases[path] || '')
+                            if (v !== null) void renameWorkspace(path, v.trim())
+                          }}
+                          className="block w-full px-3 py-1.5 text-left text-slate-300 hover:bg-white/5"
+                        >
+                          ✏️ 重命名工作区
+                        </button>
+                        <button
+                          onClick={() => {
+                            setWsMenu(null)
+                            if (window.confirm(`删除「${wsAliases[path] || baseName(path)}」分组下的 ${list.length} 个会话？\n（仅删除会话记录，磁盘上的文件不会被删除）`)) {
+                              for (const c of list) void deleteConv(c.id)
+                            }
+                          }}
+                          className="block w-full px-3 py-1.5 text-left text-red-400 hover:bg-white/5"
+                        >
+                          🗑 删除该工作区的会话
+                        </button>
+                      </div>
+                    )}
                     {!fold && list.map((c) => row(c, true))}
                   </div>
                 )
