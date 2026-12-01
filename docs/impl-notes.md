@@ -95,3 +95,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 需求：普通聊天开始后不再显示"模型 API"芯片；模式与工作区一旦选定不可改，要改请新建对话。
 - 前端 `RunModeChip`：以 store 中该会话消息数判断 `started`；`started && 无 cliKind` → 不渲染；`started && 有 cliKind` → 渲染 🔒 静态徽章（tooltip 说明"新建对话以更换"）。空对话仍是可交互选择器。锁定分支置于所有 hooks 之后（遵守 Hook 顺序）。
 - 服务端 `setConversationCli`：会话已有任意消息则拒绝（BAD_REQUEST：该对话已经开始…），双保险防绕过前端。
+
+## v0.13.2 权限独立于模式锁定
+
+- 需求：工作区权限是运行时属性，不应随模式一起锁——拆成独立控件，随时可改。
+- 前端 `RunModeChip` 拆出 `PermChip`（🛡 下拉：继承默认/只读/工作区可写/完全访问，显示当前生效值）。已开始的会话渲染 [🔒 模式静态标识] + [🛡 PermChip]；空会话渲染 [模式选择器] +（选了 CLI 时）[🛡 PermChip]。模式选择器内部不再含权限段；apply/createAndUse 透传现有权限避免被重置。
+- 服务端 `setConversationCli` 语义细化：started 时先判断本次请求是否改动模式（kind+workspace 与当前一致=没改）——没改则仅更新 cli_permission 放行；改了才拒绝（提示"权限仍可随时调整"）。
+- 生效时机：权限在每轮 runCliTurn 现取（agent.cliPermission ?? settings default 链），下一条消息即生效，无需重开 CLI 会话。

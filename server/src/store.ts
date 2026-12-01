@@ -538,9 +538,26 @@ export function setConversationCli(
 ) {
   const conv = getConversationRaw(id)
   if (String(conv.kind) !== 'dm') throw badRequest('只有与主智能体的单聊支持切换 CLI 运行模式')
-  // 模式在对话开始后锁定：想改请新建对话（避免半程换执行器导致上下文割裂）
+  // 校验权限取值（无论是否已开始都先验证）
+  const perm = permission === undefined ? null : permission
+  if (perm !== null && perm !== 'read-only' && perm !== 'workspace-write' && perm !== 'full-access') throw badRequest('未知的工作区权限')
+
+  const curKind = conv.cli_kind == null ? null : String(conv.cli_kind)
+  const curWs = conv.cli_workspace == null ? null : String(conv.cli_workspace)
+  const modeUnchanged = cliKind === curKind && String(workspace ?? '') === (curWs ?? '')
+
+  // 模式（后端 + 工作区）在对话开始后锁定：想改请新建对话（避免半程换执行器导致上下文割裂）。
+  // 但权限是运行时属性，允许随时调整——只要本次请求没有改动模式。
   const started = db.prepare('SELECT 1 FROM messages WHERE conversation_id = ? LIMIT 1').get(id)
-  if (started) throw badRequest('该对话已经开始，运行模式已锁定；如需更换请新建对话')
+  if (started && !modeUnchanged) {
+    throw badRequest('该对话已经开始，运行模式与工作区已锁定；如需更换请新建对话（权限仍可随时调整）')
+  }
+  if (started) {
+    // 仅更新权限
+    db.prepare('UPDATE conversations SET cli_permission = ? WHERE id = ?').run(perm, id)
+    return
+  }
+
   if (cliKind === null) {
     db.prepare('UPDATE conversations SET cli_kind = NULL, cli_workspace = NULL, cli_permission = NULL WHERE id = ?').run(id)
     db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
@@ -550,11 +567,8 @@ export function setConversationCli(
   const ws = String(workspace ?? '').trim()
   if (!ws) throw badRequest('请填写工作区绝对路径')
   if (!ws.startsWith('/')) throw badRequest('工作区必须是绝对路径')
-  const perm = permission === undefined ? null : permission
-  if (perm !== null && perm !== 'read-only' && perm !== 'workspace-write' && perm !== 'full-access') throw badRequest('未知的工作区权限')
-  const old = conv.cli_workspace == null ? null : String(conv.cli_workspace)
   db.prepare('UPDATE conversations SET cli_kind = ?, cli_workspace = ?, cli_permission = ? WHERE id = ?').run(cliKind, ws, perm, id)
-  if (old !== ws) db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
+  if (curWs !== ws) db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
 }
 
 /** 写入/更新会话滚动摘要（memory 模块使用） */

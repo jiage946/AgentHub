@@ -1,4 +1,6 @@
-// 主智能体 DM 的运行模式切换：模型 API ⇄ 本机 CLI + 工作区（按会话生效）
+// 主智能体 DM 的运行模式与权限控制：
+//  - 模式（模型 API ⇄ CLI+工作区）：本对话第一条消息后锁定，要改请新建对话
+//  - 工作区权限：独立控件，随时可调（下一轮生效）
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
 import { api } from '../api.ts'
@@ -9,6 +11,74 @@ const LABEL: Record<CliBackendKind, string> = { dsh: 'DeepSeek Harness', codex: 
 const EMOJI: Record<CliBackendKind, string> = { dsh: '🐳', codex: '🟢', claude: '🟠' }
 
 const short = (p: string) => (p.length <= 28 ? p : '…' + p.slice(-27))
+const permLabel = (p: CliPermission) => CLI_PERMISSION_OPTIONS.find((o) => o.v === p)?.label ?? p
+
+/** 工作区权限选择器：独立于模式锁定，随时可改 */
+function PermChip({ conv }: { conv: ConversationDto }) {
+  const setCliMode = useStore((s) => s.setCliMode)
+  const settings = useStore((s) => s.settings)
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  const current = conv.cliPermission ?? null
+  const effective = current ?? settings.defaultCliPermission ?? 'workspace-write'
+
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [open])
+
+  const pick = async (v: CliPermission | null) => {
+    setBusy(true)
+    await setCliMode(conv.id, conv.cliKind ?? null, conv.cliWorkspace ?? null, v)
+    setBusy(false)
+    setOpen(false)
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        disabled={busy}
+        title={`工作区权限：${permLabel(effective)}（${current ? '本会话设定' : '继承设置页默认'}）\n权限可随时调整，下一条消息生效`}
+        className="flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[11px] text-slate-400 transition hover:bg-white/5 disabled:opacity-50"
+      >
+        <span>🛡 {permLabel(effective)}</span>
+        {!current && <span className="text-[9px] text-slate-600">(默认)</span>}
+        <span className="text-[9px] opacity-60">▾</span>
+      </button>
+      {open && (
+        <div className="absolute bottom-full left-0 z-40 mb-2 w-56 rounded-xl border border-white/10 bg-[#161b24] p-1.5 text-xs shadow-2xl">
+          <div className="px-2 py-1 text-[10px] text-slate-500">工作区权限（随时可改，下一条消息生效）</div>
+          <button
+            onClick={() => void pick(null)}
+            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${current === null ? 'bg-emerald-500/10 text-emerald-300' : 'hover:bg-white/5'}`}
+          >
+            继承默认
+            <span className="ml-auto text-[10px] text-slate-500">{permLabel(effective)}</span>
+            {current === null && <span>✓</span>}
+          </button>
+          {CLI_PERMISSION_OPTIONS.map((o) => (
+            <button
+              key={o.v}
+              onClick={() => void pick(o.v)}
+              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${current === o.v ? 'bg-emerald-500/10 text-emerald-300' : 'hover:bg-white/5'}`}
+              title={o.desc}
+            >
+              {o.label}
+              {current === o.v && <span className="ml-auto">✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const setCliMode = useStore((s) => s.setCliMode)
@@ -17,19 +87,16 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [backends, setBackends] = useState<CliBackendInfo[] | null>(null)
-  const [pending, setPending] = useState<CliBackendKind | null>(conv.cliKind ?? null)
   const [ws, setWs] = useState(conv.cliWorkspace ?? '/workspaces/')
-  const [perm, setPerm] = useState<CliPermission | null>(conv.cliPermission ?? null)
   const [browse, setBrowse] = useState<{ path: string; parent: string | null; dirs: { name: string; path: string }[] } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
   const active = conv.cliKind ?? null
+  const started = !!msgs && msgs.length > 0
 
   useEffect(() => {
-    setPending(conv.cliKind ?? null)
     setWs(conv.cliWorkspace ?? '/workspaces/')
-    setPerm(conv.cliPermission ?? null)
-  }, [conv.id, conv.cliKind, conv.cliWorkspace, conv.cliPermission])
+  }, [conv.id, conv.cliWorkspace])
 
   useEffect(() => {
     if (!open) return
@@ -51,9 +118,9 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
     }
   }
 
-  const apply = async (kind: CliBackendKind | null, workspace?: string, permission?: CliPermission | null) => {
+  const apply = async (kind: CliBackendKind | null, workspace?: string) => {
     setBusy(true)
-    const ok = await setCliMode(conv.id, kind, kind ? workspace ?? ws : null, kind ? permission ?? perm : null)
+    const ok = await setCliMode(conv.id, kind, kind ? workspace ?? ws : null, kind ? conv.cliPermission ?? null : null)
     setBusy(false)
     if (ok) showToast(kind ? `已切换：${LABEL[kind]} · ${workspace ?? ws}` : '已切回模型 API', 'info')
     if (ok && kind === null) setOpen(false)
@@ -65,30 +132,35 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
     setBusy(true)
     try {
       await api.mkdirWorkspace(p)
-      setPending('dsh')
-      if (await setCliMode(conv.id, pending ?? 'dsh', p)) showToast(`已创建并切换：${p}`, 'info')
+      if (await setCliMode(conv.id, active ?? 'dsh', p, conv.cliPermission ?? null)) showToast(`已创建并切换：${p}`, 'info')
     } finally {
       setBusy(false)
     }
   }
 
-  // 第一条消息后模式锁定：普通聊天不再显示芯片；工作区会话只显示静态标识。要改请新建对话。
-  const started = !!msgs && msgs.length > 0
-  if (started) {
-    if (!active) return null
+  // —— 渲染 ——
+  // 已开始的普通聊天：什么都不显示
+  if (started && !active) return null
+
+  // 已开始的工作区会话：模式锁定为静态标识，权限独立可调
+  if (started && active) {
     return (
-      <div
-        title={`本对话运行模式已锁定：${LABEL[active]} · ${conv.cliWorkspace ?? ''}\n如需更换模式或工作区，请新建对话`}
-        className="flex cursor-default items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-300/70"
-      >
-        <span>🔒 ⌨ {LABEL[active]}</span>
-        <span className="max-w-40 truncate font-mono text-[10px] text-emerald-400/50">{short(conv.cliWorkspace ?? '')}</span>
+      <div className="flex items-center gap-1.5">
+        <div
+          title={`本对话运行模式已锁定：${LABEL[active]} · ${conv.cliWorkspace ?? ''}\n如需更换模式或工作区，请新建对话`}
+          className="flex cursor-default items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-300/70"
+        >
+          <span>🔒 ⌨ {LABEL[active]}</span>
+          <span className="max-w-40 truncate font-mono text-[10px] text-emerald-400/50">{short(conv.cliWorkspace ?? '')}</span>
+        </div>
+        <PermChip conv={conv} />
       </div>
     )
   }
 
+  // 未开始：模式选择器 + 权限（选了 CLI 时）
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative flex items-center gap-1.5">
       <button
         onClick={() => setOpen((v) => !v)}
         title={active ? `本会话主智能体经 ${LABEL[active]} 回答，工作区：${conv.cliWorkspace}` : '主智能体运行模式：模型 API 或本机 CLI（带工作区）'}
@@ -108,6 +180,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
         )}
         <span className="text-[9px] opacity-60">▾</span>
       </button>
+      {active && <PermChip conv={conv} />}
 
       {open && (
         <div className="absolute bottom-full left-0 z-40 mb-2 w-96 rounded-xl border border-white/10 bg-[#161b24] p-3 text-xs shadow-2xl">
@@ -129,99 +202,70 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
                   key={k}
                   disabled={busy}
                   onClick={() => {
-                    setPending(k)
                     if (on) return
                     if (conv.cliWorkspace) void apply(k, conv.cliWorkspace)
+                    else setWs((v) => v)
                   }}
                   className={`rounded-lg border p-2 text-left transition ${on ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
                 >
                   {EMOJI[k]} {LABEL[k]}
                   <div className={`mt-0.5 text-[10px] ${info === null || info?.available ? 'text-emerald-400/80' : 'text-slate-500'}`}>
-                    {backends === null ? '检测中…' : info?.available ? `✓ ${info.version ?? '可用'}` : '✗ 本机未安装'}
+                    {backends === null ? '检测中…' : info?.available ? `✓ ${info.version ?? '可用'}` : `✗ 未找到`}
                   </div>
                 </button>
               )
             })}
           </div>
 
-          {(pending ?? active) && (
-            <div className="mt-2 border-t border-white/5 pt-2">
-              <div className="mb-1 text-[10px] text-slate-500">工作区权限（默认继承「设置」里的全局档位）</div>
-              <div className="mb-2 grid grid-cols-4 gap-1">
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    setPerm(null)
-                    if (active) void apply(active, undefined, null)
-                  }}
-                  className={`rounded-lg border px-1.5 py-1.5 text-[10px] transition ${perm === null ? 'border-emerald-500 bg-emerald-500/10 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
-                >
-                  继承默认
-                </button>
-                {CLI_PERMISSION_OPTIONS.map((o) => (
+          <div className="mt-2 border-t border-white/5 pt-2">
+            <div className="mb-1 text-[10px] text-slate-500">
+              工作区绝对路径（CLI 在其中读写文件、执行命令；改目录会重开该 CLI 会话）
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                value={ws}
+                onChange={(e) => setWs(e.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 font-mono text-[11px] outline-none focus:border-emerald-500/50"
+              />
+              <button
+                disabled={busy}
+                onClick={() => void apply(active ?? 'dsh', ws.trim())}
+                className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-emerald-500 disabled:opacity-40"
+              >
+                应用
+              </button>
+              <button disabled={busy} onClick={() => void createAndUse()} title="创建该目录并切换过去" className="rounded-lg border border-white/10 px-2 py-1.5 text-[11px] text-slate-300 hover:bg-white/5 disabled:opacity-40">
+                新建
+              </button>
+            </div>
+            {browse && (
+              <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg border border-white/5 bg-black/20">
+                <div className="flex items-center gap-1 border-b border-white/5 px-2 py-1 text-[10px] text-slate-500">
+                  {browse.parent !== null && (
+                    <button className="hover:text-slate-300" onClick={() => void loadDir(browse.parent!)}>
+                      ↩ {browse.parent}
+                    </button>
+                  )}
+                  <span className="ml-auto font-mono">{browse.path}</span>
+                </div>
+                {browse.dirs.map((d) => (
                   <button
-                    key={o.v}
-                    disabled={busy}
-                    title={o.desc}
-                    onClick={() => {
-                      setPerm(o.v)
-                      if (active) void apply(active, undefined, o.v)
-                    }}
-                    className={`rounded-lg border px-1.5 py-1.5 text-[10px] transition ${perm === o.v ? 'border-emerald-500 bg-emerald-500/10 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+                    key={d.path}
+                    className="flex w-full items-center gap-1.5 px-2 py-1 text-left font-mono text-[11px] text-slate-400 hover:bg-white/5"
+                    onClick={() => void loadDir(d.path)}
+                    onDoubleClick={() => setWs(d.path)}
                   >
-                    {o.label}
+                    📁 {d.name}
+                    <span className="ml-auto text-[10px] text-slate-600">进入</span>
                   </button>
                 ))}
-              </div>
-              <div className="mb-1 text-[10px] text-slate-500">
-                工作区绝对路径（CLI 在其中读写文件、执行命令；改目录会重开该 CLI 会话）
-              </div>
-              <div className="flex gap-1.5">
-                <input
-                  value={ws}
-                  onChange={(e) => setWs(e.target.value)}
-                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 font-mono text-[11px] outline-none focus:border-emerald-500/50"
-                />
-                <button
-                  disabled={busy}
-                  onClick={() => void apply(pending ?? active, ws.trim())}
-                  className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-emerald-500 disabled:opacity-40"
-                >
-                  应用
-                </button>
-                <button disabled={busy} onClick={() => void createAndUse()} title="创建该目录并切换过去" className="rounded-lg border border-white/10 px-2 py-1.5 text-[11px] text-slate-300 hover:bg-white/5 disabled:opacity-40">
-                  新建
+                {browse.dirs.length === 0 && <div className="px-2 py-1.5 text-[10px] text-slate-600">（无子目录，可点「新建」）</div>}
+                <button className="w-full border-t border-white/5 px-2 py-1 text-left text-[10px] text-emerald-400/80 hover:bg-white/5" onClick={() => setWs(browse.path)}>
+                  ⤴ 把工作区设为当前浏览的目录
                 </button>
               </div>
-              {browse && (
-                <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg border border-white/5 bg-black/20">
-                  <div className="flex items-center gap-1 border-b border-white/5 px-2 py-1 text-[10px] text-slate-500">
-                    {browse.parent !== null && (
-                      <button className="hover:text-slate-300" onClick={() => void loadDir(browse.parent!)}>
-                        ↩ {browse.parent}
-                      </button>
-                    )}
-                    <span className="ml-auto font-mono">{browse.path}</span>
-                  </div>
-                  {browse.dirs.map((d) => (
-                    <button
-                      key={d.path}
-                      className="flex w-full items-center gap-1.5 px-2 py-1 text-left font-mono text-[11px] text-slate-400 hover:bg-white/5"
-                      onClick={() => void loadDir(d.path)}
-                      onDoubleClick={() => setWs(d.path)}
-                    >
-                      📁 {d.name}
-                      <span className="ml-auto text-[10px] text-slate-600">进入</span>
-                    </button>
-                  ))}
-                  {browse.dirs.length === 0 && <div className="px-2 py-1.5 text-[10px] text-slate-600">（无子目录，可点「新建」）</div>}
-                  <button className="w-full border-t border-white/5 px-2 py-1 text-left text-[10px] text-emerald-400/80 hover:bg-white/5" onClick={() => setWs(browse.path)}>
-                    ⤴ 把工作区设为当前浏览的目录
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>
