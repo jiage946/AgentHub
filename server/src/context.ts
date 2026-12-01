@@ -57,6 +57,7 @@ export function toMultimodal(content: string): string | ChatContentPart[] {
 export function composeSystemPrompt(
   agent: AgentRaw,
   group: { title: string; members: { name: string; tagline: string; kind?: 'role' | 'tool' }[] } | null,
+  workspace?: string | null,
 ): string {
   const today = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
   let p = agent.systemPrompt || '你是一个乐于助人的 AI 助手。'
@@ -70,6 +71,9 @@ export function composeSystemPrompt(
       })
       .join('\n')
     p += `\n\n【群聊环境】你正在群聊「${group.title}」中。成员名单：\n${roster}\n\n发言归属标记（务必分清）：\n- "（用户·真人）："开头 = 真人用户说的话，你的主要交流对象\n- "（成员·名字）："开头 = 那位群成员说的，不是你说的；可以回应或接话茬，但不要替他们说、不要声称是他们让你说的\n- 没有上述标记的 assistant 消息 = 你自己之前的发言\n- "（系统提示）："开头 = 群管理事件（成员进出、改名、改设置等）；有想法可以自然吐槽或回应，不必郑重其事\n规则：\n- 只以「${agent.name}」的身份发言，绝不代替其他成员或用户说话\n- 群聊风格：简洁直接，控制在必要长度内，不要复述别人的话`
+  }
+  if (workspace) {
+    p += `\n\n【群工作区】本群绑定了工作区目录 ${workspace}，你可以用只读工具查看它：ws_list（列目录）、ws_read（读文件）、ws_search（搜内容）。适合在别人干活后查看成果、给出点评。你不能写入；要改文件请交给主智能体或 CLI 成员。`
   }
   p += `\n\n${ASK_PROTOCOL_NOTE}\n\n（今天的日期是 ${today}。）`
   return p
@@ -155,7 +159,8 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
     if (total > charBudget) break // 最近的已保留，更旧的丢弃
   }
 
-  const sys: ChatMessage[] = [{ role: 'system', content: composeSystemPrompt(agent, group) }]
+  const wsArg = conv.cli_workspace == null ? null : String(conv.cli_workspace)
+  const sys: ChatMessage[] = [{ role: 'system', content: composeSystemPrompt(agent, group, wsArg) }]
   if (oldSummary) sys.push({ role: 'system', content: `【前情提要：更早对话的摘要，当作已知背景，不要向用户复述它】\n${oldSummary}` })
   return [...sys, ...history]
 }

@@ -165,3 +165,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 ## v0.17.1 建群对话框引擎选择降噪
 
 - 用户反馈两连：①工作群为何要选 CLI → 三按钮收进「执行引擎：DeepSeek Harness [更换▾]」紧凑行；②澄清概念——群成员本来就各用自己的后端发言（实测同群 A=DSH、B=Claude 各自应答，meta.model 正确），工作群的引擎只为主智能体配置。文案改为「主智能体的执行引擎」并注明其他成员用各自配置。
+
+## v0.18 群工作区共享读取（模型成员只读文件工具）
+
+- 需求：群成员应能访问工作群的工作区。模型成员没有文件系统，给它三个只读工具。
+- `server/src/tools/wsFiles.ts`：ws_list / ws_read / ws_search —— 由 runner 在"会话设置了 cli_workspace"时动态注入（不进全局注册表/编辑器）；路径 resolve 后强制在工作区内（越狱拒绝）；读 8k 截断可分页（from 行号）、二进制识别、搜索跳过 node_modules/.git 等有界遍历。
+- 系统提示：composeSystemPrompt 增加【群工作区】段（目录路径 + 只读承诺 + "要改文件交给主智能体/CLI 成员"），buildChatMessages 从 conv.cli_workspace 传入。
+- 分发：runner 工具循环按 WS_TOOL_NAMES 分流到 runWsTool(name, args, wsPath)。
+- 设计边界：只读避免与 CLI 写冲突；主智能体在 CLI 模式走的是自己的执行器不经过这里（无递归）。
+- 实测：工作群内 @书生 "notes.txt 第三行暗号" → 调用 ws_read → 答出"青柠布丁"。

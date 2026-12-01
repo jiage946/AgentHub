@@ -3,6 +3,7 @@ import { buildChatMessages } from './context.ts'
 import { mapLlmError, streamChat, type AccumulatedToolCall, type ChatMessage, type UsageOut } from './llm.ts'
 import { openAiToolSpecs, handoffToolSpec, runTool } from './tools/registry.ts'
 import { ADMIN_NAMES, adminToolSpecs, runAdminTool } from './tools/admin.ts'
+import { WS_TOOL_NAMES, wsToolSpecs, runWsTool } from './tools/wsFiles.ts'
 import type { MessageMeta, WsServerEvent } from '../../shared/protocol.ts'
 
 export interface TurnEvents {
@@ -110,6 +111,15 @@ export async function runAgentTurn(opts: {
     const specs: unknown[] = openAiToolSpecs(agent.tools ?? [])
     if (opts.handoffMembers?.length) specs.push(handoffToolSpec(opts.handoffMembers))
     if (opts.admin) specs.push(...adminToolSpecs())
+    // 工作群：模型成员获得群工作区的只读文件工具（能看主智能体/CLI 成员改了什么）
+    let wsPath: string | null = null
+    try {
+      const convRow = store.getConversationRaw(conversationId)
+      if (convRow.cli_workspace != null && String(convRow.cli_workspace).trim()) wsPath = String(convRow.cli_workspace)
+    } catch {
+      /* ignore */
+    }
+    if (wsPath) specs.push(...wsToolSpecs())
     const usage: UsageOut = {}
 
     let step = 0
@@ -174,7 +184,9 @@ export async function runAgentTurn(opts: {
         try {
           const out = ADMIN_NAMES.has(fc.name)
             ? await runAdminTool(fc.name, JSON.parse(fc.args || '{}'), { conversationId, callerName: agent.name })
-            : await runTool(fc.name, fc.args)
+            : wsPath && WS_TOOL_NAMES.has(fc.name)
+              ? await runWsTool(fc.name, fc.args, wsPath)
+              : await runTool(fc.name, fc.args)
           entry.state = 'done'
           entry.ms = Date.now() - t0
           messages.push({ role: 'tool', tool_call_id: fc.id, content: out })
