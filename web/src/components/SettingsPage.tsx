@@ -18,9 +18,10 @@ interface FormState {
   modelsText: string
   ctxPercentText: string
   modelCtx: Record<string, string>
+  vision: boolean
 }
 
-const emptyForm: FormState = { name: '', baseUrl: '', apiKey: '', modelsText: '', ctxPercentText: '90', modelCtx: {} }
+const emptyForm: FormState = { name: '', baseUrl: '', apiKey: '', modelsText: '', ctxPercentText: '90', modelCtx: {}, vision: true }
 
 export default function SettingsPage() {
   const providers = useStore((s) => s.providers)
@@ -51,6 +52,7 @@ export default function SettingsPage() {
       apiKey: '',
       modelsText: p.models.join('\n'),
       ctxPercentText: String(p.ctxPercent ?? 90),
+      vision: p.vision !== false,
       modelCtx: Object.fromEntries(Object.entries(p.modelCtx ?? {}).map(([k, v]) => [k, String(v)])),
     })
     setEditing(p)
@@ -101,6 +103,7 @@ export default function SettingsPage() {
           .filter(Boolean),
         ...(form.apiKey ? { apiKey: form.apiKey } : {}),
         ctxPercent: Math.min(100, Math.max(0, Math.round(Number(form.ctxPercentText) || 0))),
+        vision: form.vision,
         modelCtx: Object.fromEntries(
           Object.entries(form.modelCtx)
             .map(([k, v]) => [k, Math.round(Number(v))] as const)
@@ -412,6 +415,11 @@ export default function SettingsPage() {
                       />
                       <span className="text-xs text-slate-500">%（默认 90）</span>
                     </div>
+                    <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-slate-400">
+                      <input type="checkbox" checked={form.vision} onChange={(e) => setForm((f) => ({ ...f, vision: e.target.checked }))} />
+                      📷 模型支持图片（看图）
+                      <span className="text-slate-600">— 关闭后图片只作附件链接，不会传给模型</span>
+                    </label>
                     {form.modelsText
                       .split(/\r?\n/)
                       .map((s) => s.trim())

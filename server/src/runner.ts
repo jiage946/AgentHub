@@ -6,6 +6,7 @@ import { ADMIN_NAMES, adminToolSpecs, runAdminTool } from './tools/admin.ts'
 import { WS_TOOL_NAMES, wsToolSpecs, runWsTool } from './tools/wsFiles.ts'
 import { BG_GATE, bgToolSpecs, runBgTool } from './tools/runBg.ts'
 import type { MessageMeta, WsServerEvent } from '../../shared/protocol.ts'
+import { UPLOADS_DIR } from './config.ts'
 
 export interface TurnEvents {
   broadcast(ev: WsServerEvent): void
@@ -34,6 +35,19 @@ const MAX_TOOL_STEPS = 6
  * 执行一轮智能体回复（支持工具循环与 handoff 提议）。
  * 取消信号由调用方（Hub 的整链）传入；错误/停止都写入消息 meta。
  */
+
+/** CLI 在工作区沙箱里跑，看不到 /uploads 路由——把消息里的图片引用换成容器内绝对路径提示 */
+function cliImageNote(text: string): string {
+  const files = [...String(text).matchAll(/\/uploads\/([^)\s"']+)/g)].map((m) => {
+    try {
+      return decodeURIComponent(m[1])
+    } catch {
+      return m[1]
+    }
+  })
+  if (!files.length) return ''
+  return `\n\n（本条消息包含图片，文件就在容器本地，请直接打开查看：${files.map((f) => UPLOADS_DIR + '/' + f).join('、')}）`
+}
 
 /** 群聊中的 CLI 执行：群环境说明 + "自上次进场后"的群聊简报（CLI 没有系统提示参数，靠任务文本注入） */
 function withGroupBriefing(conversationId: string, agentId: string, userText: string): string {
@@ -93,7 +107,7 @@ export async function runAgentTurn(opts: {
       }
       const trig = store.lastTriggerWithSkill(conversationId, agent.id)
       const { runCliTurn } = await import('./cliRunner.ts')
-      return runCliTurn({ conversationId, agent: asCli, userText: withGroupBriefing(conversationId, agent.id, trig.text), skill: trig.skill, emit, signal })
+      return runCliTurn({ conversationId, agent: asCli, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skill: trig.skill, emit, signal })
     }
   }
 
@@ -101,7 +115,7 @@ export async function runAgentTurn(opts: {
   if (agent.backend === 'cli') {
     const trig = store.lastTriggerWithSkill(conversationId, agent.id)
     const { runCliTurn } = await import('./cliRunner.ts')
-    return runCliTurn({ conversationId, agent, userText: withGroupBriefing(conversationId, agent.id, trig.text), skill: trig.skill, emit, signal })
+    return runCliTurn({ conversationId, agent, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skill: trig.skill, emit, signal })
   }
 
   let messageId: string | null = null
@@ -113,7 +127,7 @@ export async function runAgentTurn(opts: {
   try {
     const { provider, model } = store.resolveModelForAgent(agent)
     metaSeed = { model, provider: provider.name }
-    const messages: ChatMessage[] = buildChatMessages(agent, conversationId)
+    const messages: ChatMessage[] = buildChatMessages(agent, conversationId, Boolean((provider as { vision?: boolean }).vision))
     if (opts.extraSystemNote) messages.push({ role: 'system', content: opts.extraSystemNote })
 
     messageId = store.insertMessage({

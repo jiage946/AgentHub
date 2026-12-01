@@ -292,3 +292,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 桥接：`mentionAgent(name)` 广播 window CustomEvent `ah-mention`；Composer 监听后在 textarea 光标处插入 `@名字 `（selectionStart 定位，无光标则追加），focus + autoResize。
 - 挂点：MessageItem 智能体头像（仅群聊，isGroup 从 store 判定）+ GroupDrawer 成员列表头像（用户自己的行不挂）。
 - 实测：群设置长按主智能体头像 → 输入框出现 `@主智能体 `。消息头像同机制（同群有历史消息时生效）。
+
+## v0.25.0 图片理解（看图）
+
+- 发现：后端 toMultimodal（markdown 图片→data URL parts）与前端 ZoomImg 早已存在，唯独 Composer 把附件插成 [链接] 而非 ![图片]，导致多模态通道从未被触发。
+- 打通：Composer 对 png/jpe?g/gif/webp/bmp 插入 `![name](/uploads/…)` → 自己气泡渲染缩略图（ZoomImg 可放大）→ buildChatMessages(withImages) 把用户消息转 image_url parts（≤MAX_IMG_BYTES，历史消息同样生效）。
+- 开关：providers.vision（默认 1；设置→提供商→"📷 模型支持图片"复选框）。关闭时图片保持纯链接不传给模型。resolveModelForAgent→runner 传 withImages=Boolean(provider.vision)。
+- CLI 模式：沙箱看不到 /uploads 路由 → cliImageNote 把图片引用翻译成"容器内绝对路径请直接打开"提示（dsh/codex 自己能读文件）。
+- lastTriggerWithSkill 附带 meta.attachments（预留）。
+- 实测：四色象限 PNG（红绿蓝黄）→ 书生经 strata 网关完全答对。

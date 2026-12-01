@@ -34,8 +34,8 @@ function fileToDataUrl(urlPath: string): string | null {
 }
 
 /** 把用户消息中的图片引用转成多模态内容；一张都没有（或都读不到）就原样返回文本 */
-export function toMultimodal(content: string): string | ChatContentPart[] {
-  if (!content.includes('/uploads/')) return content
+export function toMultimodal(content: string, enabled = true): string | ChatContentPart[] {
+  if (!enabled || !content.includes('/uploads/')) return content
   const parts: ChatContentPart[] = []
   let last = 0
   let hadImage = false
@@ -81,7 +81,7 @@ export function composeSystemPrompt(
   return p
 }
 
-export function buildChatMessages(agent: AgentRaw, conversationId: string): ChatMessage[] {
+export function buildChatMessages(agent: AgentRaw, conversationId: string, withImages = false): ChatMessage[] {
   const conv = getConversationRaw(conversationId)
   const isGroup = String(conv.kind) === 'group'
   const group = isGroup
@@ -120,7 +120,7 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
       if (meta?.skill) {
         const skill = getSkillByName(meta.skill)
         if (skill) {
-          history.unshift({ role: 'user', content: toMultimodal(content) })
+          history.unshift({ role: 'user', content: toMultimodal(content, withImages) })
           history.unshift({
             role: 'system',
             content: `【技能：${skill.emoji} ${skill.name}】请严格按以下技能说明处理紧随其后的这条用户消息：\n${skill.content}`,
@@ -131,7 +131,7 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
         }
       }
       const text = isGroup ? `（用户·真人）：${content}` : content
-      history.unshift({ role: 'user', content: toMultimodal(text) })
+      history.unshift({ role: 'user', content: toMultimodal(text, withImages) })
     } else if (senderType === 'agent') {
       const senderId = String(r.sender_agent_id ?? '')
       if (senderId === agent.id || !isGroup) {

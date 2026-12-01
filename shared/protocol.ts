@@ -12,6 +12,7 @@ export interface ProviderDto {
   /** 各模型最大上下文（token），由"获取模型"探测或手动填写；未知则不压缩 */
   modelCtx?: Record<string, number>
   createdAt: number
+  vision: boolean
 }
 
 export interface SettingsDto {
@@ -96,6 +97,14 @@ export interface GroupSettingsDto {
   skillIds?: string[]
 }
 
+/** 消息附带的图片（上传后引用 /uploads/ 路径） */
+export interface ChatAttachment {
+  name: string
+  url: string
+  mime: string
+  size?: number
+}
+
 export interface MessageMeta {
   model?: string
   provider?: string
@@ -116,6 +125,8 @@ export interface MessageMeta {
   /** 系统行子类型：event=群事件（可见、进上下文），缺省为仅展示用的调试行 */
   event?: boolean
   [k: string]: unknown
+  /** 用户消息附带的图片 */
+  attachments?: ChatAttachment[]
 }
 
 export interface MessageDto {
@@ -134,7 +145,7 @@ export interface MessageDto {
 
 // ---------- WS 协议 ----------
 export type WsClientEvent =
-  | { type: 'chat.send'; conversationId: string; content: string }
+  | { type: 'chat.send'; conversationId: string; content: string; attachments?: ChatAttachment[] }
   | { type: 'chat.retry'; conversationId: string }
   | { type: 'chat.stop'; conversationId: string }
   | { type: 'approval.respond'; approvalId: string; decision: 'allow' | 'always' | 'deny' }
@@ -165,6 +176,8 @@ export interface ProviderInput {
   models: string[]
   ctxPercent?: number
   modelCtx?: Record<string, number>
+  /** 该提供商的模型是否支持图片输入（看图）。默认开启 */
+  vision?: boolean
 }
 
 export interface AgentInput {

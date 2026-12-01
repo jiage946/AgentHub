@@ -32,6 +32,7 @@ export interface ProviderRaw {
   models: string[]
   ctxPercent: number
   modelCtx: Record<string, number>
+  vision: boolean
   createdAt: number
 }
 
@@ -62,6 +63,7 @@ function rowToProviderRaw(r: Row): ProviderRaw {
     models: jsonParse<string[]>(r.models, []),
     ctxPercent: Number(r.ctx_percent ?? 90),
     modelCtx: jsonParse<Record<string, number>>(r.model_ctx, {}),
+    vision: b(r.vision),
     createdAt: Number(r.created_at),
   }
 }
@@ -73,6 +75,7 @@ export function providerToDto(p: ProviderRaw): ProviderDto {
     baseUrl: p.baseUrl,
     models: p.models,
     hasKey: p.apiKey.length > 0,
+    vision: p.vision,
     ctxPercent: p.ctxPercent,
     modelCtx: p.modelCtx,
     createdAt: p.createdAt,
@@ -103,7 +106,7 @@ export function createProvider(input: ProviderInput): ProviderDto {
   const models = normalizeModels(input?.models)
   const id = newId('prov-')
   db.prepare(
-    'INSERT INTO providers (id, name, base_url, api_key_enc, models, ctx_percent, model_ctx, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO providers (id, name, base_url, api_key_enc, models, ctx_percent, model_ctx, vision, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     id,
     name,
@@ -147,7 +150,7 @@ export function updateProvider(id: string, patch: Partial<ProviderInput>): Provi
   const ctxPercent = patch.ctxPercent !== undefined ? normCtxPercent(patch.ctxPercent) : p.ctxPercent
   const modelCtx = patch.modelCtx !== undefined ? normModelCtx(patch.modelCtx) : p.modelCtx
   db.prepare(
-    'UPDATE providers SET name = ?, base_url = ?, api_key_enc = ?, models = ?, ctx_percent = ?, model_ctx = ? WHERE id = ?',
+    'UPDATE providers SET name = ?, base_url = ?, api_key_enc = ?, models = ?, ctx_percent = ?, model_ctx = ?, vision = ? WHERE id = ?',
   ).run(
     name,
     baseUrl,
@@ -155,6 +158,7 @@ export function updateProvider(id: string, patch: Partial<ProviderInput>): Provi
     JSON.stringify(models),
     ctxPercent,
     JSON.stringify(modelCtx),
+    patch.vision !== undefined ? (patch.vision ? 1 : 0) : p.vision ? 1 : 0,
     id,
   )
   return providerToDto(getProviderRaw(id))
@@ -529,7 +533,7 @@ export function groupBriefingForCli(conversationId: string, agentId: string, max
 }
 
 /** 同 lastTriggerText，但附带该消息的技能（供 CLI 路径注入） */
-export function lastTriggerWithSkill(conversationId: string, excludeAgentId: string): { text: string; skill: SkillDto | null } {
+export function lastTriggerWithSkill(conversationId: string, excludeAgentId: string): { text: string; skill: SkillDto | null; attachments: Array<{ name: string; url: string; mime: string }> } {
   const r = db
     .prepare(
       `SELECT content, meta FROM messages
@@ -538,10 +542,10 @@ export function lastTriggerWithSkill(conversationId: string, excludeAgentId: str
        ORDER BY created_at DESC, id DESC LIMIT 1`,
     )
     .get(conversationId, excludeAgentId) as Row | undefined
-  if (!r) return { text: '', skill: null }
-  const meta = jsonParse<{ skill?: string } | null>(r.meta, null)
+  if (!r) return { text: '', skill: null, attachments: [] }
+  const meta = jsonParse<{ skill?: string; attachments?: Array<{ name: string; url: string; mime: string }> } | null>(r.meta, null)
   const skill = meta?.skill ? getSkillByName(meta.skill) : null
-  return { text: String(r.content ?? ''), skill }
+  return { text: String(r.content ?? ''), skill, attachments: Array.isArray(meta?.attachments) ? meta!.attachments! : [] }
 }
 
 // ---------------- 模型解析 ----------------

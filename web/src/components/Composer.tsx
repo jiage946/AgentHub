@@ -5,6 +5,7 @@ import RunModeChip from './RunModeChip.tsx'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
 
 const TEXTUAL = /\.(txt|md|markdown|json|jsonl|csv|tsv|ya?ml|log|ini|conf|toml|html|htm|css|sql|c|h|cpp|hpp|java|kt|py|js|ts|tsx|jsx|go|rs|sh|bat|ps1|php|rb|vue|svelte|xml|yaml)$/i
+const IMG = /\.(png|jpe?g|gif|webp|bmp)$/i
 
 export default function Composer() {
   const [value, setValue] = useState('')
@@ -157,7 +158,9 @@ export default function Composer() {
         setAttachments((a) => [...a, { name: file.name, url }])
         ta.current?.focus()
       } else {
-        insertText(`📎 附件：[${file.name}](${url})`)
+        // 图片用 markdown 图片语法插入：自己气泡里直接显示缩略图，
+        // 后端 toMultimodal 也会把它转成 image_url 让支持看图的模型真正"看到"
+        insertText(IMG.test(file.name) ? `![${file.name}](${url})` : `📎 附件：[${file.name}](${url})`)
       }
     } catch (e: any) {
       showToast(e?.message ?? '上传失败', 'error')
