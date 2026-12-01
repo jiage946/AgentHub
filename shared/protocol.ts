@@ -19,6 +19,8 @@ export interface SettingsDto {
   defaultModelId: string | null
   /** CLI 智能体 / 主智能体 CLI 模式的默认工作区权限（未单独设置时继承） */
   defaultCliPermission?: CliPermission
+  /** 工具调用前需要用户审批（联网/工作区/管理类），默认开启 */
+  requireToolApproval?: boolean
 }
 
 /** CLI 编程智能体后端类型 */
@@ -133,6 +135,7 @@ export type WsClientEvent =
   | { type: 'chat.send'; conversationId: string; content: string }
   | { type: 'chat.retry'; conversationId: string }
   | { type: 'chat.stop'; conversationId: string }
+  | { type: 'approval.respond'; approvalId: string; decision: 'allow' | 'always' | 'deny' }
 
 export type WsServerEvent =
   | { type: 'message.new'; message: MessageDto } // 已落库的完整消息（用户/系统）
@@ -142,6 +145,8 @@ export type WsServerEvent =
   | { type: 'message.completed'; messageId: string; content: string; meta: MessageMeta }
   | { type: 'message.error'; messageId: string; error: string }
   | { type: 'task.progress'; messageId: string; step: number; tool: string; state: 'running' | 'done' | 'error'; brief?: string }
+  | { type: 'approval.request'; approvalId: string; conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }
+  | { type: 'approval.resolved'; approvalId: string; decision: 'allow' | 'always' | 'deny'; timedOut?: boolean }
   | { type: 'message.thinking'; messageId: string; text: string }
   | { type: 'chat.stopped'; conversationId: string }
   | { type: 'chat.idle'; conversationId: string } // 本轮不会再有回复（含无人接话/调度失败），前端据此复位

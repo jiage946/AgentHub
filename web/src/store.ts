@@ -39,7 +39,9 @@ interface State {
   skills: SkillDto[]
   toast: Toast | null
   lightboxUrl: string | null
+  approvals: Record<string, { approvalId: string; conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }>
 
+  respondApproval: (approvalId: string, decision: 'allow' | 'always' | 'deny') => void
   setView: (v: 'chat' | 'settings' | 'agents') => void
   init: () => Promise<void>
   refreshStatic: () => Promise<void>
@@ -104,6 +106,7 @@ export const useStore = create<State>((set, get) => ({
   skills: [],
   toast: null,
   lightboxUrl: null,
+  approvals: {},
 
   setView: (view) => set({ view }),
 
@@ -301,6 +304,15 @@ export const useStore = create<State>((set, get) => ({
   openLightbox: (url) => set({ lightboxUrl: url }),
   closeLightbox: () => set({ lightboxUrl: null }),
 
+  respondApproval: (approvalId, decision) => {
+    wsClient.send({ type: 'approval.respond', approvalId, decision })
+    set((st) => {
+      const next = { ...st.approvals }
+      delete next[approvalId]
+      return { approvals: next }
+    })
+  },
+
   showToast: (text, kind = 'info') => {
     const id = Date.now()
     set({ toast: { id, text, kind } })
@@ -370,6 +382,32 @@ export const useStore = create<State>((set, get) => ({
           if (!list) return {}
           return { messages: { ...st.messages, [ev.conversationId]: list.filter((m) => m.id !== ev.messageId) } }
         })
+        break
+      }
+      case 'approval.request': {
+        set((st) => ({
+          approvals: {
+            ...st.approvals,
+            [ev.approvalId]: {
+              approvalId: ev.approvalId,
+              conversationId: ev.conversationId,
+              messageId: ev.messageId,
+              agentName: ev.agentName,
+              tool: ev.tool,
+              argsBrief: ev.argsBrief,
+            },
+          },
+        }))
+        break
+      }
+      case 'approval.resolved': {
+        set((st) => {
+          if (!st.approvals[ev.approvalId]) return {}
+          const next = { ...st.approvals }
+          delete next[ev.approvalId]
+          return { approvals: next }
+        })
+        if (ev.timedOut) get().showToast('工具审批超时，已自动拒绝', 'info')
         break
       }
       case 'task.progress': {

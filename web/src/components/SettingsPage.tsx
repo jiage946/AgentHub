@@ -269,6 +269,30 @@ export default function SettingsPage() {
             </p>
           </section>
 
+          <section className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
+            <h2 className="mb-1 font-semibold">工具审批</h2>
+            <p className="mb-3 text-xs text-slate-500">
+              智能体使用敏感工具（联网抓取、读写工作区、创建智能体/群）前会先请你批准——消息里出现 🔐 审批卡片，允许后才会执行。5
+              分钟未处理自动拒绝。CLI 智能体不受此项影响（由工作区权限档位约束）。
+            </p>
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={settings.requireToolApproval !== false}
+                onChange={async (e) => {
+                  try {
+                    await api.settings.set({ requireToolApproval: e.target.checked })
+                    await refresh()
+                    showToast(e.target.checked ? '已开启工具审批' : '已关闭工具审批', 'info')
+                  } catch (err: any) {
+                    showToast(err?.message ?? '设置失败', 'error')
+                  }
+                }}
+              />
+              工具调用需要我批准
+            </label>
+          </section>
+
           {/* 提供商 */}
           <section className={cardCls}>
             <div className="mb-1 flex items-center">

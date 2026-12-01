@@ -221,3 +221,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 ## v0.19.2 群设置邀请改多选弹窗
 
 - GroupDrawer：移除内联「邀请智能体」下拉（单个邀请），标题行右上角加「＋ 邀请」按钮 → 弹窗多选（排除已在群成员），「确认邀请（n）」逐个调用 inviteMember 后统一 toast；无候选人时按钮禁用。
+
+## v0.20.0 工具调用审批（人在回路）
+
+- 需求：敏感操作"需要我允许才能下一步"。范围=模型 API 工具回路（CLI 内部动作无法中途暂停，由其权限档位护栏覆盖）。
+- 协议：`approval.request`（服务端→，含 approvalId/conversationId/messageId/agentName/tool/argsBrief）+ `approval.respond`（←，decision: allow|always|deny）+ `approval.resolved`（超时撤销用，timedOut 标记）。
+- 服务端：hub.requestApproval 返回 Promise（Map<id,cb> 等待池，5 分钟超时自动拒绝并广播 resolved）；runner 工具循环执行前设闸门——APPROVAL_GATED(web_fetch/ws_*) ∪ ADMIN_NAMES 且设置开启且未"本会话总是"时等待决定；deny → 以"用户拒绝，勿原样重试"作为 tool 结果回给模型（继续对话不报错）。always = 进程内 Set(`${convId}:${tool}`)，重启失效。
+- 设置：`requireToolApproval` 默认开（getSetting!=='0'）；设置页复选框。
+- 前端：approvals 按 approvalId 存 store；消息流中 messageId 匹配处渲染 ApprovalCard（琥珀色卡片，工具中文名映射：内置 dict + /api/tools 元数据兜底）；message.completed 不清（同一条消息可能有后续工具轮），超时/响应即移除。
+- 实测：允许路径（create_agent 被拦→批准→执行）；拒绝路径（web_fetch 被拒→模型回复"你取消了该操作"并给出 <ask> 选项，未重试）；UI 卡片渲染与三按钮齐全。

@@ -184,6 +184,7 @@ export function getSettings(): SettingsDto {
     defaultModelId: getSetting('defaultModelId'),
     defaultCliPermission:
       perm === 'read-only' || perm === 'workspace-write' || perm === 'full-access' ? perm : 'workspace-write',
+    requireToolApproval: getSetting('requireToolApproval') !== '0',
   }
 }
 
@@ -193,6 +194,7 @@ export function setSettings(patch: Partial<SettingsDto>): SettingsDto {
     setSetting('defaultProviderId', patch.defaultProviderId)
   }
   if (patch.defaultModelId !== undefined) setSetting('defaultModelId', patch.defaultModelId)
+  if (patch.requireToolApproval !== undefined) setSetting('requireToolApproval', patch.requireToolApproval ? '1' : '0')
   if (patch.defaultCliPermission !== undefined) {
     const p = patch.defaultCliPermission
     if (p !== 'read-only' && p !== 'workspace-write' && p !== 'full-access') throw badRequest('未知的工作区权限')

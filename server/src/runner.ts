@@ -8,7 +8,14 @@ import type { MessageMeta, WsServerEvent } from '../../shared/protocol.ts'
 
 export interface TurnEvents {
   broadcast(ev: WsServerEvent): void
+  /** 工具执行前的用户审批（可选实现）；返回决定 */
+  requestApproval?(info: { conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }): Promise<'allow' | 'always' | 'deny'>
 }
+
+// 需要审批的敏感工具：联网与工作区文件（管理类工具一并管控）；now/calculator/weather 等无害工具不打扰
+const APPROVAL_GATED = new Set(['web_fetch', 'ws_list', 'ws_read', 'ws_search'])
+// 「本会话总是允许」：进程内记忆，重启清零
+const alwaysAllowed = new Set<string>()
 
 export interface TurnResult {
   messageId: string | null
@@ -180,6 +187,22 @@ export async function runAgentTurn(opts: {
           continue
         }
 
+        // 审批闸门
+        if (
+          store.getSettings().requireToolApproval &&
+          emit.requestApproval &&
+          (APPROVAL_GATED.has(fc.name) || ADMIN_NAMES.has(fc.name)) &&
+          !alwaysAllowed.has(`${conversationId}:${fc.name}`)
+        ) {
+          const decision = await emit.requestApproval({ conversationId, messageId, agentName: agent.name, tool: fc.name, argsBrief: entry.argsBrief ?? "" })
+          if (decision === 'always') alwaysAllowed.add(`${conversationId}:${fc.name}`)
+          if (decision === 'deny') {
+            entry.state = 'error'
+            messages.push({ role: 'tool', tool_call_id: fc.id, content: '用户拒绝了本次操作。请不要立刻用相同参数重试；如确有必要，换一种方式或先询问用户。' })
+            emit.broadcast({ type: 'task.progress', messageId, step: toolCallsMeta.length, tool: fc.name, state: 'error', brief: '用户拒绝了本次操作' })
+            continue
+          }
+        }
         const t0 = Date.now()
         try {
           const out = ADMIN_NAMES.has(fc.name)

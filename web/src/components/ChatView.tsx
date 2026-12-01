@@ -3,6 +3,7 @@ import { useStore } from '../store.ts'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
 import type { UiMsg } from '../store.ts'
 import MessageItem from './MessageItem.tsx'
+import ApprovalCard from './ApprovalCard.tsx'
 import Composer from './Composer.tsx'
 import GroupDrawer from './GroupDrawer.tsx'
 
@@ -13,6 +14,7 @@ export default function ChatView() {
   const conversations = useStore((s) => s.conversations)
   const activeId = useStore((s) => s.activeId)
   const messages = useStore((s) => (s.activeId ? (s.messages[s.activeId] ?? NO_MSGS) : NO_MSGS))
+  const approvals = useStore((s) => s.approvals)
   const providers = useStore((s) => s.providers)
   const settings = useStore((s) => s.settings)
   const setView = useStore((s) => s.setView)
@@ -97,9 +99,17 @@ export default function ChatView() {
           </div>
         ) : (
           <div className="mx-auto flex max-w-3xl flex-col gap-4">
-            {messages.map((m) => (
-              <MessageItem key={m.id} m={m} />
-            ))}
+            {messages.map((m) => {
+              const pending = Object.values(approvals).filter((a) => a.messageId === m.id)
+              return (
+                <div key={m.id} className="flex flex-col gap-2">
+                  <MessageItem m={m} />
+                  {pending.map((a) => (
+                    <ApprovalCard key={a.approvalId} a={a} />
+                  ))}
+                </div>
+              )
+            })}
           </div>
         )}
       </div>

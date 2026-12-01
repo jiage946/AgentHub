@@ -30,6 +30,7 @@ export class Hub implements TurnEvents {
   private wss: WebSocketServer
   runs = new Map<string, AbortController>() // 正在处理（含排队消费）的循环
   private queues = new Map<string, string[]>() // 排队待处理的用户消息内容
+  private pendingApprovals = new Map<string, (d: 'allow' | 'always' | 'deny') => void>() // 工具审批等待池
 
   constructor(server: http.Server) {
     hubSingleton = this
@@ -64,7 +65,27 @@ export class Hub implements TurnEvents {
     pushSystemMessage(conversationId, content, meta)
   }
 
+  /** 工具审批：广播请求并等待用户决定（5 分钟无响应自动拒绝） */
+  requestApproval(info: { conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }): Promise<'allow' | 'always' | 'deny'> {
+    const approvalId = `appr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    return new Promise((resolve) => {
+      const settle = (d: 'allow' | 'always' | 'deny', timedOut = false) => {
+        if (!this.pendingApprovals.delete(approvalId)) return
+        if (timedOut) this.broadcast({ type: 'approval.resolved', approvalId, decision: d, timedOut: true })
+        resolve(d)
+      }
+      this.pendingApprovals.set(approvalId, (d) => settle(d))
+      setTimeout(() => settle('deny', true), 5 * 60_000)
+      this.broadcast({ type: 'approval.request', approvalId, ...info })
+    })
+  }
+
   private async dispatch(ws: import('ws').WebSocket, ev: WsClientEvent) {
+    if (ev?.type === 'approval.respond') {
+      const cb = this.pendingApprovals.get(String(ev.approvalId))
+      if (cb) cb(ev.decision === 'always' || ev.decision === 'deny' ? ev.decision : 'allow')
+      return
+    }
     if (ev?.type === 'chat.send') {
       const conversationId = String(ev.conversationId ?? '')
       const content = String(ev.content ?? '').trim()
