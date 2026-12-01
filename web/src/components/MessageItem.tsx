@@ -288,7 +288,11 @@ export default function MessageItem({ m }: { m: UiMsg }) {
           )}
           {m.meta?.stopped && <div className="mt-1 text-[10px] text-slate-500">（已停止生成）</div>}
         </div>
-        {m.meta?.model && <div className="mt-0.5 text-[10px] text-slate-600">{m.meta.model}</div>}
+        {(() => {
+          const viaCli = typeof m.meta?.provider === 'string' && String(m.meta.provider).startsWith('cli:')
+          const label = viaCli ? m.meta?.model : (m.meta?.provider || m.meta?.model)
+          return label ? <div className="mt-0.5 text-[10px] text-slate-600">{label}</div> : null
+        })()}
       </div>
     </div>
   )

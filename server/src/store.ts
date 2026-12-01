@@ -244,13 +244,13 @@ function parseCliModel(v: unknown, _cliKind?: CliBackendKind | null): string | n
 }
 
 /** 把 "providerId::modelId" 解成 CLI 可用的连接参数；引用失效时返回 null（回退 CLI 自身账号） */
-export function resolveCliModel(ref: string | null): { baseUrl: string; apiKey: string; model: string } | null {
+export function resolveCliModel(ref: string | null): { baseUrl: string; apiKey: string; model: string; providerName: string } | null {
   if (!ref) return null
   const i = ref.indexOf('::')
   if (i <= 0) return null
   const p = db.prepare('SELECT * FROM providers WHERE id = ?').get(ref.slice(0, i)) as Row | undefined
   if (!p) return null
-  return { baseUrl: String(p.base_url ?? ''), apiKey: decryptSecret(String(p.api_key_enc ?? '')), model: ref.slice(i + 2) }
+  return { baseUrl: String(p.base_url ?? ''), apiKey: decryptSecret(String(p.api_key_enc ?? '')), model: ref.slice(i + 2), providerName: String(p.name ?? '') }
 }
 
 function rowToAgent(r: Row): AgentRaw {

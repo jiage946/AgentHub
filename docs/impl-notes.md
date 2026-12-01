@@ -191,3 +191,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 修复1：工作区目录不存在时自动 `mkdir -p`（用户配置的目录，创建是合理预期）；仍失败才报错。
 - 修复2：finishFailed 兜底——若消息尚未创建，先 insertMessage（含 error meta）再广播 message.new + message.error，任何前置失败都必须在聊天里可见。
 - 实测：用户「工作群」@主智能体 → 目录自动创建 → 主智能体正常应答。
+
+## v0.18.3 回复底注改短标签
+
+- 需求：底注别刷长模型 id；用提供商名指代模型，引擎后接实际来源。
+- 前端 MessageItem 底注规则：模型 API 消息显示 `meta.provider`（即提供商名，如 strata）；CLI 消息显示 `meta.model`（引擎标签，带网关时 `Claude Code · strata`）。
+- cliRunner 的网关标注从 `引擎 · 模型id` 改为 `引擎 · 提供商名`（resolveCliModel 顺带返回 providerName）。meta.model 原始值仍入库供统计。
+- 已知边界：dsh CLI 的模型由它自身 profile 决定、事件流不上报，底注保持 `DeepSeek Harness`。

@@ -51,7 +51,7 @@ export async function runCliTurn(opts: {
     const st = store.getSettings()
     const effRef = agent.cliModel === 'self' ? null : agent.cliModel ?? (st.defaultProviderId && st.defaultModelId ? `${st.defaultProviderId}::${st.defaultModelId}` : null)
     const mi = store.resolveCliModel(effRef)
-    if (mi) metaSeed.model = `${backend.label} · ${mi.model}`
+    if (mi) metaSeed.model = `${backend.label} · ${mi.providerName}` // 底注用提供商短名，不刷一长串模型 id
   }
   if (skill) metaSeed.skill = skill.name
 
