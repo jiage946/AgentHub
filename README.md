@@ -70,6 +70,7 @@ npm run smoke -w server      # 端到端冒烟测试（自带假模型，不耗 
 - [x] **v0.19** DSH 也走 Agent Hub 网关：三家 CLI 统一"跟随全局默认模型"，compose 里不再需要任何 API key；底注如实标注 DeepSeek Harness · strata
 - [x] **v0.20** 工具审批：智能体使用敏感工具（联网抓取、读写工作区、创建智能体/群）前弹出审批卡片，允许 / 本会话总是 / 拒绝，5 分钟无处理自动拒绝
 - [x] **v0.21** 技能工具内置：镜像自带 godot 三命令（SSH 转发到 godot 容器）与 comfyui-pro 编排脚本（含 22 个工作流），/godot、/comfyui-pro 等技能在主智能体工作区里开箱即用
+- [x] **v0.22** 后台任务：模型成员获得 run_bg / bg_status 工具——长命令（ComfyUI 生成、构建）提交后台立即返回，完成/失败自动发系统通知到会话（同 DSH 后台任务体验）；run_bg 纳入审批闸门
 
 ## 功能速览
 

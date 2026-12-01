@@ -4,6 +4,7 @@ import { mapLlmError, streamChat, type AccumulatedToolCall, type ChatMessage, ty
 import { openAiToolSpecs, handoffToolSpec, runTool } from './tools/registry.ts'
 import { ADMIN_NAMES, adminToolSpecs, runAdminTool } from './tools/admin.ts'
 import { WS_TOOL_NAMES, wsToolSpecs, runWsTool } from './tools/wsFiles.ts'
+import { BG_GATE, bgToolSpecs, runBgTool } from './tools/runBg.ts'
 import type { MessageMeta, WsServerEvent } from '../../shared/protocol.ts'
 
 export interface TurnEvents {
@@ -16,6 +17,7 @@ export interface TurnEvents {
 const APPROVAL_GATED = new Set(['web_fetch', 'ws_list', 'ws_read', 'ws_search'])
 // 「本会话总是允许」：进程内记忆，重启清零
 const alwaysAllowed = new Set<string>()
+const BG_ALL = new Set(['run_bg', 'bg_status'])
 
 export interface TurnResult {
   messageId: string | null
@@ -127,6 +129,8 @@ export async function runAgentTurn(opts: {
       /* ignore */
     }
     if (wsPath) specs.push(...wsToolSpecs())
+    // 后台任务：长命令异步执行，完成后系统消息通知本会话
+    specs.push(...bgToolSpecs())
     const usage: UsageOut = {}
 
     let step = 0
@@ -191,7 +195,7 @@ export async function runAgentTurn(opts: {
         if (
           store.getSettings().requireToolApproval &&
           emit.requestApproval &&
-          (APPROVAL_GATED.has(fc.name) || ADMIN_NAMES.has(fc.name)) &&
+          (APPROVAL_GATED.has(fc.name) || ADMIN_NAMES.has(fc.name) || BG_GATE.has(fc.name)) &&
           !alwaysAllowed.has(`${conversationId}:${fc.name}`)
         ) {
           const decision = await emit.requestApproval({ conversationId, messageId, agentName: agent.name, tool: fc.name, argsBrief: entry.argsBrief ?? "" })
@@ -209,7 +213,9 @@ export async function runAgentTurn(opts: {
             ? await runAdminTool(fc.name, JSON.parse(fc.args || '{}'), { conversationId, callerName: agent.name })
             : wsPath && WS_TOOL_NAMES.has(fc.name)
               ? await runWsTool(fc.name, fc.args, wsPath)
-              : await runTool(fc.name, fc.args)
+              : BG_ALL.has(fc.name)
+                ? await runBgTool(fc.name, fc.args, { conversationId, agentName: agent.name, cwd: wsPath || '/workspaces' })
+                : await runTool(fc.name, fc.args)
           entry.state = 'done'
           entry.ms = Date.now() - t0
           messages.push({ role: 'tool', tool_call_id: fc.id, content: out })

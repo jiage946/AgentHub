@@ -246,3 +246,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 服务器 compose（备份 .bak-skills）：agent-hub 挂载 godot 私钥（ro）+ STRATA_API_KEY 从 /data/docker/pro/.env 注入（600 权限、属主 jiage——root 属主会让 compose 报 permission denied）；godot 容器加挂 agent-hub workspaces 到 /workspaces（同路径挂载，wrapper 的 cd $(pwd) 才能两边一致）。
 - 技能文本修正：godot 补"工程必须在 /workspaces/ 下"；comfyui-pro 路径改 /opt/ah-tools/...（并说明 STRATA key 已注入）；connect-my-pc 整篇重写为"Agent Hub 就跑在我电脑上"的环境速览（能力边界 + 局域网服务表）；game-dev 补 Agent Hub 环境段。
 - 实测：容器内 godot --headless --version → 4.7.2.stable；comfyui_pro.py --list → 22 工作流；主智能体 /godot 技能端到端建工程 + 真实截图 out.png。
+
+## v0.22.0 后台任务（run_bg / bg_status + 完成通知）
+
+- 需求：对标 DSH 后台任务——comfyui-pro 这类几分钟的生成不该占着回合干等。
+- `server/src/tools/runBg.ts`：内存任务表（id/label/command/cwd/tail/exit），/bin/sh -c 起子进程，cwd=会话工作区（无则 /workspaces）；输出环形尾 4KB；30 分钟超时 SIGKILL；保留最近 20 条已结束任务。完成/失败/超时 → pushSystemMessage 到会话（含提交人与输出尾部），前端零改动（系统消息已渲染）。
+- 注入：模型路径恒定提供两个工具；run_bg 加入审批闸门（BG_GATE），bg_status 免审批。系统提示加【后台任务】段引导"长任务提交后先回复用户"。
+- 边界：任务表在内存，服务重启清空（运行中子进程随容器终止）；CLI 模式不经过这里（dsh 自带作业系统）。comfyui-pro 技能文本已补"长任务走 run_bg"。
+- 实测：书生 run_bg sleep 8 → 审批卡片 → 立即回复"已提交 bg-…" → 8 秒后系统通知 ✅ 含输出尾部。
