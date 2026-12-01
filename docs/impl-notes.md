@@ -230,3 +230,7 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 设置：`requireToolApproval` 默认开（getSetting!=='0'）；设置页复选框。
 - 前端：approvals 按 approvalId 存 store；消息流中 messageId 匹配处渲染 ApprovalCard（琥珀色卡片，工具中文名映射：内置 dict + /api/tools 元数据兜底）；message.completed 不清（同一条消息可能有后续工具轮），超时/响应即移除。
 - 实测：允许路径（create_agent 被拦→批准→执行）；拒绝路径（web_fetch 被拒→模型回复"你取消了该操作"并给出 <ask> 选项，未重试）；UI 卡片渲染与三按钮齐全。
+
+## v0.20.2 恢复：工作群必含主智能体
+
+- 讨论后定案：群工作区的语义是"主智能体的手"，没有手就不该有工作区 → 建群对话框选「工作群聊」时自动勾选主智能体并禁用其复选框（不可取消），徽章提示"工作群必含·已自动加入"；切回普通群解除锁定。后端 setConversationCli 的 hasParent 校验保留。
