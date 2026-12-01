@@ -35,13 +35,28 @@ const MAX_TOOL_STEPS = 6
  * 取消信号由调用方（Hub 的整链）传入；错误/停止都写入消息 meta。
  */
 
-/** 群聊中的 CLI 执行：拼上"自上次进场后"的群聊简报，让它知道别人说了什么 */
+/** 群聊中的 CLI 执行：群环境说明 + "自上次进场后"的群聊简报（CLI 没有系统提示参数，靠任务文本注入） */
 function withGroupBriefing(conversationId: string, agentId: string, userText: string): string {
   try {
     const conv = store.getConversationRaw(conversationId)
     if (String(conv.kind) !== 'group') return userText
+    const parts: string[] = []
+    try {
+      const selfName = store.getAgentRaw(agentId).name
+      const roster = store
+        .groupMemberNames(conversationId)
+        .map((m) => (m.agentId === agentId ? `${m.name}（这是你自己）` : m.name))
+        .join('、')
+      parts.push(
+        `【群聊环境】你正在群聊「${conv.title}」中，你的身份是「${selfName}」。群成员：${roster}。\n规则：消息以"用户（真人）："或"成员「名字」："标注发言人，注意归属、不要替别人说话；只以你自己的身份发言；群聊风格简洁直接。`,
+      )
+    } catch {
+      /* 名单失败不阻塞 */
+    }
     const brief = store.groupBriefingForCli(conversationId, agentId)
-    return brief ? `${brief}\n\n【给你的任务】\n${userText}` : userText
+    if (brief) parts.push(brief)
+    parts.push(`【给你的任务】\n${userText}`)
+    return parts.join('\n\n')
   } catch {
     return userText
   }

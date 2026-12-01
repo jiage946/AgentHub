@@ -798,6 +798,17 @@ export function updateConversation(
   return conversationToDto(getConversationRaw(id))
 }
 
+/** 群成员 id+名字（按位置序） */
+export function groupMemberNames(conversationId: string): Array<{ agentId: string; name: string }> {
+  const rows = db
+    .prepare(
+      `SELECT gm.agent_id, a.name FROM group_members gm JOIN agents a ON a.id = gm.agent_id
+       WHERE gm.conversation_id = ? ORDER BY gm.position`,
+    )
+    .all(conversationId) as Row[]
+  return rows.map((r) => ({ agentId: String(r.agent_id), name: String(r.name) }))
+}
+
 export function addMemberToGroup(convId: string, agentId: string): ConversationDto {
   const conv = getConversationRaw(convId)
   if (String(conv.kind) !== 'group') throw badRequest('只能向群聊邀请成员')
