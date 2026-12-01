@@ -1,5 +1,6 @@
 import { db, type Row } from './db.ts'
 import { encryptSecret, decryptSecret } from './secrets.ts'
+import { PARENT_AGENT_ID } from './prompts.ts'
 import { AppError, badRequest, jsonParse, newId, notFound, now, USER_MEMBER } from './utils.ts'
 import type {
   AgentDto,
@@ -462,7 +463,8 @@ export function archiveAgent(id: string) {
 // ---------------- CLI 会话映射 ----------------
 export function getCliSession(conversationId: string, agentId: string): string | null {
   const r = db.prepare('SELECT session_id FROM cli_sessions WHERE conversation_id = ? AND agent_id = ?').get(conversationId, agentId)
-  return r ? String((r as Row).session_id) : null
+  const v = r ? String((r as Row).session_id) : ''
+  return v || null // 简报水位可能先建行占位，空串视为无会话
 }
 
 export function saveCliSession(conversationId: string, agentId: string, sessionId: string) {
@@ -483,6 +485,45 @@ export function lastTriggerText(conversationId: string, excludeAgentId: string):
     )
     .get(conversationId, excludeAgentId) as Row | undefined
   return r ? String(r.content ?? '') : null
+}
+
+/** 群聊 → CLI 的增量上下文：把该智能体上次"进场"之后群里发生的话打包成简报。
+ *  水位记录在 cli_sessions.context_upto；无行时先建行。返回 null 表示没有新内容。 */
+export function groupBriefingForCli(conversationId: string, agentId: string, maxChars = 4000): string | null {
+  const existing = db.prepare('SELECT context_upto FROM cli_sessions WHERE conversation_id = ? AND agent_id = ?').get(conversationId, agentId) as Row | undefined
+  const wm = existing ? Number(existing.context_upto ?? 0) : 0
+  const rows = db
+    .prepare(
+      `SELECT content, sender_type, sender_agent_id, created_at FROM messages
+       WHERE conversation_id = ? AND kind = 'text' AND created_at > ? ORDER BY created_at, id`,
+    )
+    .all(conversationId, wm) as Row[]
+  if (!rows.length) return null
+  const maxTs = Number(rows[rows.length - 1]!.created_at)
+  // 先推进水位（本轮执行期间新到的消息留给下次简报）
+  if (existing) db.prepare('UPDATE cli_sessions SET context_upto = ? WHERE conversation_id = ? AND agent_id = ?').run(maxTs, conversationId, agentId)
+  else db.prepare('INSERT INTO cli_sessions (conversation_id, agent_id, session_id, context_upto, updated_at) VALUES (?, ?, ?, ?, ?)').run(conversationId, agentId, '', maxTs, now())
+
+  const lines: string[] = []
+  for (const r of rows) {
+    const st = String(r.sender_type)
+    if (st === 'system') continue
+    if (st === 'agent' && String(r.sender_agent_id ?? '') === agentId) continue // 自己说的不用复述
+    let who = '用户（真人）'
+    if (st === 'agent') {
+      try {
+        who = `成员「${getAgentRaw(String(r.sender_agent_id)).name}」`
+      } catch {
+        who = '成员'
+      }
+    }
+    lines.push(`${who}：${String(r.content ?? '').slice(0, 500)}`)
+  }
+  if (!lines.length) return null
+  // 从后往前保留至 maxChars
+  let text = lines.join('\n')
+  if (text.length > maxChars) text = '…（更早内容略）\n' + text.slice(-maxChars)
+  return `【群聊近况 · 自你上次发言后】\n${text}`
 }
 
 /** 同 lastTriggerText，但附带该消息的技能（供 CLI 路径注入） */
@@ -577,7 +618,12 @@ export function setConversationCli(
   cliModel: string | null = null,
 ) {
   const conv = getConversationRaw(id)
-  if (String(conv.kind) !== 'dm') throw badRequest('只有与主智能体的单聊支持切换 CLI 运行模式')
+  // 工作区模式适用于「主智能体所在的会话」：与它的单聊，或它作为成员的群聊（工作群）
+  {
+    const memberRows = db.prepare('SELECT agent_id FROM group_members WHERE conversation_id = ?').all(id) as Row[]
+    const hasParent = memberRows.some((r) => String(r.agent_id) === PARENT_AGENT_ID)
+    if (!hasParent) throw badRequest('只有包含主智能体的会话才能设置工作区运行模式')
+  }
   // 校验权限取值（无论是否已开始都先验证）
   const perm = permission === undefined ? null : permission
   if (perm !== null && perm !== 'read-only' && perm !== 'workspace-write' && perm !== 'full-access') throw badRequest('未知的工作区权限')
@@ -591,7 +637,7 @@ export function setConversationCli(
 
   // 模式（后端 + 工作区）在对话开始后锁定：想改请新建对话（避免半程换执行器导致上下文割裂）。
   // 但权限是运行时属性，允许随时调整——只要本次请求没有改动模式。
-  const started = db.prepare('SELECT 1 FROM messages WHERE conversation_id = ? LIMIT 1').get(id)
+  const started = db.prepare("SELECT 1 FROM messages WHERE conversation_id = ? AND sender_type != 'system' LIMIT 1").get(id)
   if (started && !modeUnchanged) {
     throw badRequest('该对话已经开始，运行模式与工作区已锁定；如需更换请新建对话（权限仍可随时调整）')
   }

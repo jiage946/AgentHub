@@ -1,16 +1,25 @@
 import { useState } from 'react'
 import { useStore } from '../store.ts'
+import type { CliBackendKind, CliPermission } from '../../../shared/protocol.ts'
+import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
 
 const inputCls =
   'w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 outline-none placeholder:text-slate-600 focus:border-indigo-500/50'
 const btnPrimary = 'rounded-lg bg-indigo-600 px-3.5 py-1.5 text-white hover:bg-indigo-500 disabled:opacity-40'
 const btnGhost = 'rounded-lg border border-white/10 px-3 py-1.5 text-slate-300 hover:bg-white/5'
 
+const CLI_LABEL: Record<CliBackendKind, string> = { dsh: 'DeepSeek Harness', codex: 'Codex CLI', claude: 'Claude Code' }
+
 export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   const agents = useStore((s) => s.agents)
   const createGroup = useStore((s) => s.createGroup)
+  const setCliMode = useStore((s) => s.setCliMode)
   const [title, setTitle] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [work, setWork] = useState(false)
+  const [cliKind, setCliKind] = useState<CliBackendKind>('dsh')
+  const [workspace, setWorkspace] = useState('/workspaces/')
+  const [permission, setPermission] = useState<CliPermission | ''>('')
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -20,15 +29,24 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
       return next
     })
 
+  const parent = agents.find((a) => a.isParent)
+  const wsValid = workspace.trim().startsWith('/') && workspace.trim().length > 1
+
   const submit = async () => {
     if (selected.size === 0) return
-    await createGroup(title, [...selected])
+    // 工作群：主智能体必须在群里（它是那双"动手"的手）
+    const memberIds = [...selected]
+    if (work && parent && !memberIds.includes(parent.id)) memberIds.push(parent.id)
+    const conv = await createGroup(title, memberIds)
+    if (conv && work) await setCliMode(conv.id, cliKind, workspace.trim(), permission || null)
     onClose()
   }
 
+  const canSubmit = selected.size > 0 && (!work || wsValid)
+
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#141a23] p-5" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-xl border border-white/10 bg-[#141a23] p-5">
         <h3 className="mb-4 text-base font-semibold">新建群聊</h3>
         <div className="flex flex-col gap-3">
           <div>
@@ -42,6 +60,71 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
               autoFocus
             />
           </div>
+
+          <div>
+            <label className="mb-1 block text-xs text-slate-400">群类型</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setWork(false)}
+                className={`rounded-lg border p-2.5 text-left text-sm transition ${!work ? 'border-indigo-500 bg-indigo-500/10' : 'border-white/10 hover:bg-white/5'}`}
+              >
+                💬 普通群聊
+                <div className="mt-0.5 text-[10px] text-slate-500">纯讨论，成员用模型 API 发言</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setWork(true)}
+                className={`rounded-lg border p-2.5 text-left text-sm transition ${work ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
+              >
+                ⌨️ 工作群聊
+                <div className="mt-0.5 text-[10px] text-slate-500">主智能体带工作区进群，@ 它就能动手改文件</div>
+              </button>
+            </div>
+          </div>
+
+          {work && (
+            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
+              <div className="mb-2 flex gap-1.5">
+                {(['dsh', 'codex', 'claude'] as CliBackendKind[]).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setCliKind(k)}
+                    className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] transition ${cliKind === k ? 'border-emerald-500 bg-emerald-500/10 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+                  >
+                    {CLI_LABEL[k]}
+                  </button>
+                ))}
+              </div>
+              <label className="mb-1 block text-xs text-slate-400">工作区绝对路径 *</label>
+              <input
+                className={`${inputCls} font-mono text-xs`}
+                value={workspace}
+                onChange={(e) => setWorkspace(e.target.value)}
+                placeholder="/"
+              />
+              <label className="mb-1 mt-2 block text-xs text-slate-400">工作区权限</label>
+              <select
+                className={inputCls}
+                value={permission}
+                onChange={(e) => setPermission(e.target.value as CliPermission | '')}
+              >
+                <option value="">继承默认（设置页档位）</option>
+                {CLI_PERMISSION_OPTIONS.map((o) => (
+                  <option key={o.v} value={o.v}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+                主智能体会自动加入群里。群里 <b className="text-slate-400">@主智能体</b> 时它经该 CLI 在工作区干活；
+                不 @ 就不动手（避免每条闲聊都起进程）。其他成员照常讨论，看得到它做了什么、可以点评。
+                创建后可在输入框的模式芯片里改目录浏览选择；首条消息后模式锁定。
+              </p>
+            </div>
+          )}
+
           <div>
             <label className="mb-1 block text-xs text-slate-400">
               邀请成员 *（{selected.size} 已选）— 你本人会自动在群里
@@ -57,15 +140,17 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
                   <span className="min-w-0">
                     <span className="font-medium">{a.name}</span>
                     {a.isParent && <span className="ml-1.5 rounded bg-indigo-500/20 px-1 py-0.5 text-[10px] text-indigo-300">主</span>}
+                    {work && a.isParent && <span className="ml-1 text-[10px] text-emerald-400">工作群自动包含</span>}
                     <span className="block truncate text-xs text-slate-500">{a.tagline || '（无简介）'}</span>
                   </span>
                 </label>
               ))}
             </div>
           </div>
+
           <div className="mt-1 flex gap-2">
-            <button onClick={() => void submit()} disabled={selected.size === 0} className={btnPrimary}>
-              创建群聊
+            <button onClick={() => void submit()} disabled={!canSubmit} className={btnPrimary}>
+              {work ? '创建工作群' : '创建群聊'}
             </button>
             <button onClick={onClose} className={btnGhost}>
               取消

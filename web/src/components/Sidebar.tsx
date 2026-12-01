@@ -19,8 +19,9 @@ const botOf = (c: ConversationDto) => c.members.find((m) => m.agentId !== USER_M
 
 /** 会话绑定的工作区路径（主智能体 CLI 模式取会话覆盖；CLI 智能体取其配置）；非工作区会话返回 null */
 function wsPathOf(c: ConversationDto, agents: AgentDto[]): string | null {
-  if (c.kind !== 'dm') return null
+  // 会话自身设了 CLI 模式（单聊或工作群）→ 归入该目录
   if (c.cliKind) return c.cliWorkspace || '（未设置工作区）'
+  if (c.kind !== 'dm') return null
   const bot = botOf(c)
   const a = bot ? agents.find((x) => x.id === bot.agentId) : undefined
   if (a?.backend === 'cli') return a.workspace || '（未设置工作区）'

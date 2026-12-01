@@ -49,7 +49,7 @@ interface State {
   createAgent: (input: AgentInput) => Promise<AgentDto | null>
   updateAgent: (id: string, patch: AgentInput) => Promise<boolean>
   archiveAgent: (id: string) => Promise<void>
-  createGroup: (title: string, agentIds: string[]) => Promise<void>
+  createGroup: (title: string, agentIds: string[]) => Promise<import('../../shared/protocol.ts').ConversationDto | null>
   inviteMember: (convId: string, agentId: string) => Promise<void>
   kickMember: (convId: string, agentId: string) => Promise<void>
   updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string }) => Promise<void>
@@ -212,8 +212,10 @@ export const useStore = create<State>((set, get) => ({
       set((st) => ({ conversations: [...st.conversations, conv] }))
       await get().openConv(conv.id)
       set({ view: 'chat' })
+      return conv
     } catch (e: any) {
       get().showToast(e?.message ?? '建群失败', 'error')
+      return null
     }
   },
 

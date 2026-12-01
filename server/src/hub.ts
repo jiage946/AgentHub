@@ -213,10 +213,12 @@ export class Hub implements TurnEvents {
       // 复读模式：中途切到 @提及即终止
       if (store.getGroupSettings(conversationId).mode !== 'auto') break
 
-      // 只有角色成员会被询问；工具成员只在被 @ 时回应（显式 @ 路径不受影响）
+      // 只有角色成员会被询问；工具成员只在被 @ 时回应（显式 @ 路径不受影响）。
+      // 工作群聊（会话设了 CLI 模式）：主智能体也只在被 @ 时动手——CLI 一轮开销大，不随闲聊触发。
+      const cliConv = store.getConversationRaw(conversationId).cli_kind != null
       const members = store
         .responderAgentsFor(conversationId)
-        .filter((m) => m.kind !== 'tool' && !(round === 0 && skipFirst?.has(m.id)))
+        .filter((m) => m.kind !== 'tool' && !(cliConv && m.isParent) && !(round === 0 && skipFirst?.has(m.id)))
       if (members.length === 0) {
         if (round === 0) continue
         break

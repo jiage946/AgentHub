@@ -153,3 +153,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - UI：模型下拉首项「🌐 跟随全局默认（供应商/模型名）」；「🔑 自身账号」降为末项高级选项；锁徽章 tooltip 同步显示生效来源。
 - 调试设施：cliRunner 增加 AH_CLI_DEBUG=1 门控，把 spawn 参数与原始 stdout 行打到服务日志（排障用）。
 - 教训：测试脚本轮询 `!a.streaming` 判完成是错的（MessageDto 无 streaming 字段），曾把"尚未完成"误读成"空回复"；应以 message.completed 事件为准。
+
+## v0.17 工作群聊
+
+- 概念：群聊会话同样可设 CLI 运行模式（此前仅主智能体单聊）。适用于**包含主智能体的任何会话**——`setConversationCli` 的 DM 限制改为"成员里必须有 PARENT_AGENT_ID"（DM/群统一查 group_members）。
+- 触发规则：工作群（conv.cli_kind 非空）中主智能体**不参与自动接话判定**（selfTalkLoop 过滤 `cliConv && m.isParent`），只在显式 @ 时经 runChain 走 CLI——与工具型成员同权。其他成员判定照旧。
+- 群聊上下文同步：`cli_sessions` 加 `context_upto` 水位列；`store.groupBriefingForCli(conv, agent)` 取"上次进场之后"的消息（排除 system 与自己的发言），格式化为【群聊近况】+【给你的任务】拼进 userText（runner 两个 CLI 分支统一经 withGroupBriefing）。水位在构建时推进，执行期间新消息留给下次；无行时先插占位行（getCliSession 空串按 null 处理）。
+- 建群锁定 bug 修复：模式锁的"已开始"判定排除系统消息（建群会插"加入"系统行，否则新群永远设不了模式）。
+- UI：NewGroupDialog 加群类型二选一 + CLI/路径/权限设置（工作群自动把主智能体拉进群）；createGroup 返回创建的会话供链式 setCliMode；Composer 运行模式芯片条件放宽为"成员含主智能体的任意会话"；侧栏 wsPathOf 对带 cliKind 的群直接归目录组。建群对话框同样去掉遮罩关闭。

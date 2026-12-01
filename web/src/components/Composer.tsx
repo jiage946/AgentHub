@@ -26,9 +26,8 @@ export default function Composer() {
   const conv = conversations.find((c) => c.id === activeId)
   const isGroup = conv?.kind === 'group'
   const agents = useStore((s) => s.agents)
-  // 主智能体单聊才显示运行模式切换
-  const isParentDm =
-    conv?.kind === 'dm' && (conv?.members ?? []).some((m) => agents.find((a) => a.id === m.agentId)?.isParent)
+  // 包含主智能体的会话（单聊或工作群）才显示运行模式切换
+  const isParentDm = (conv?.members ?? []).some((m) => agents.find((a) => a.id === m.agentId)?.isParent)
   const botMembers = useMemo(
     () => (isGroup ? (conv?.members ?? []).filter((m) => m.agentId !== USER_MEMBER) : []),
     [isGroup, conv?.members],

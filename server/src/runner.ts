@@ -24,6 +24,19 @@ const MAX_TOOL_STEPS = 6
  * 执行一轮智能体回复（支持工具循环与 handoff 提议）。
  * 取消信号由调用方（Hub 的整链）传入；错误/停止都写入消息 meta。
  */
+
+/** 群聊中的 CLI 执行：拼上"自上次进场后"的群聊简报，让它知道别人说了什么 */
+function withGroupBriefing(conversationId: string, agentId: string, userText: string): string {
+  try {
+    const conv = store.getConversationRaw(conversationId)
+    if (String(conv.kind) !== 'group') return userText
+    const brief = store.groupBriefingForCli(conversationId, agentId)
+    return brief ? `${brief}\n\n【给你的任务】\n${userText}` : userText
+  } catch {
+    return userText
+  }
+}
+
 export async function runAgentTurn(opts: {
   conversationId: string
   agent: store.AgentRaw
@@ -55,7 +68,7 @@ export async function runAgentTurn(opts: {
       }
       const trig = store.lastTriggerWithSkill(conversationId, agent.id)
       const { runCliTurn } = await import('./cliRunner.ts')
-      return runCliTurn({ conversationId, agent: asCli, userText: trig.text, skill: trig.skill, emit, signal })
+      return runCliTurn({ conversationId, agent: asCli, userText: withGroupBriefing(conversationId, agent.id, trig.text), skill: trig.skill, emit, signal })
     }
   }
 
@@ -63,7 +76,7 @@ export async function runAgentTurn(opts: {
   if (agent.backend === 'cli') {
     const trig = store.lastTriggerWithSkill(conversationId, agent.id)
     const { runCliTurn } = await import('./cliRunner.ts')
-    return runCliTurn({ conversationId, agent, userText: trig.text, skill: trig.skill, emit, signal })
+    return runCliTurn({ conversationId, agent, userText: withGroupBriefing(conversationId, agent.id, trig.text), skill: trig.skill, emit, signal })
   }
 
   let messageId: string | null = null
