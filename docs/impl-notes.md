@@ -254,3 +254,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 注入：模型路径恒定提供两个工具；run_bg 加入审批闸门（BG_GATE），bg_status 免审批。系统提示加【后台任务】段引导"长任务提交后先回复用户"。
 - 边界：任务表在内存，服务重启清空（运行中子进程随容器终止）；CLI 模式不经过这里（dsh 自带作业系统）。comfyui-pro 技能文本已补"长任务走 run_bg"。
 - 实测：书生 run_bg sleep 8 → 审批卡片 → 立即回复"已提交 bg-…" → 8 秒后系统通知 ✅ 含输出尾部。
+
+## v0.22.1 修复：Codex 在容器内执行命令必炸（bwrap 权限）
+
+- 症状：Codex 模式跑任何 shell 命令报 `bwrap: Creating new namespace failed / bwrap: No permissions to create a new namespace`；纯聊天正常（不进沙箱），一执行命令就失败。
+- 根因：Codex 0.172 在 Linux 上用自带 bwrap（vendor/.../codex-resources/bwrap）做命令沙箱；需要创建用户/挂载命名空间。agent-hub 容器默认无 CAP_SYS_ADMIN，且 Ubuntu 24.04 `kernel.apparmor_restrict_unprivileged_userns=1` → 拒绝。cap_add SYS_ADMIN 只解决命名空间（接着报 Failed to make / slave），最终 compose 给 agent-hub 加 `privileged: true`（局域网个人服务器，容器本就挂载工作区，可接受）。
+- 验证：bwrap echo OK；真实链路：Codex 模式 DM "创建 sandbox-proof.txt" → 文件落盘、回读校验、底注 Codex CLI · strata。
+- run_bg 边界说明：后台任务工具只注入模型 API 路径；CLI 模式各有原生工具（dsh 自带作业系统），用户点名 run_bg 时 CLI 会如实说没有——修复沙箱后 CLI 能正常跑长命令（前台执行，可停止）。
