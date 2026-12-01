@@ -11,6 +11,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
   const inviteMember = useStore((s) => s.inviteMember)
   const kickMember = useStore((s) => s.kickMember)
   const updateGroup = useStore((s) => s.updateGroup)
+  const skillPool = useStore((s) => s.skills)
   const showToast = useStore((s) => s.showToast)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -118,6 +119,37 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
             />
             自动接话（成员各自决定）
           </label>
+        </div>
+
+        <div>
+          <div className="mb-1 text-slate-500">群技能（群成员免 / 直接生效）</div>
+          {(() => {
+            const custom = skillPool.filter((sk) => !sk.isBasic)
+            const cur = new Set(settings.skillIds ?? [])
+            if (!custom.length) return <div className="text-[10px] text-slate-600">还没有可勾选的技能（设置页可创建）</div>
+            return (
+              <div className="flex flex-col gap-1">
+                {custom.map((sk) => (
+                  <label key={sk.id} className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 hover:bg-white/5">
+                    <input
+                      type="checkbox"
+                      checked={cur.has(sk.id)}
+                      onChange={() => {
+                        const next = new Set(cur)
+                        if (next.has(sk.id)) next.delete(sk.id)
+                        else next.add(sk.id)
+                        void updateGroup(conv.id, { skillIds: [...next] })
+                      }}
+                    />
+                    <span className="truncate" title={sk.description}>
+                      {sk.emoji} {sk.name}
+                    </span>
+                  </label>
+                ))}
+                <p className="mt-0.5 text-[10px] leading-relaxed text-slate-600">勾选后群成员在本群发言时自动带上这些技能指令，无需输入 /。基本技能（后台任务等）所有会话本就自动生效，无需勾选。</p>
+              </div>
+            )
+          })()}
         </div>
 
         <p className="leading-relaxed text-[10px] text-slate-600">

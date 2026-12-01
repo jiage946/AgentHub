@@ -46,7 +46,7 @@ export default function Composer() {
   const skillMatches = useMemo(() => {
     if (slashQuery === null || !activeId) return []
     const q = slashQuery.toLowerCase()
-    return skills.filter((s) => s.name.toLowerCase().startsWith(q) || s.description.toLowerCase().includes(q)).slice(0, 8)
+    return skills.filter((s) => !s.isBasic && (s.name.toLowerCase().startsWith(q) || s.description.toLowerCase().includes(q))).slice(0, 8)
   }, [slashQuery, skills, activeId])
   const slashOpen = skillMatches.length > 0
 

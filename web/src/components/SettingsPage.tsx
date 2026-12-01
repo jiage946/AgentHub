@@ -610,22 +610,47 @@ function SkillsSection() {
   const set = (patch: Partial<NonNullable<typeof editing>>) => setEditing((e) => (e ? { ...e, ...patch } : e))
   const valid = editing && editing.name.trim() && editing.content.trim()
 
+  const basicSkills = skills.filter((sk) => sk.isBasic)
+  const otherSkills = skills.filter((sk) => !sk.isBasic)
+
   return (
     <section className={cardCls}>
       <div className="mb-1 flex items-center">
         <h2 className="font-semibold">技能</h2>
-        {!editing && (
-          <button onClick={openNew} className={`${btnPrimary} ml-auto text-xs`}>
-            ＋ 新建技能
-          </button>
-        )}
       </div>
-      <p className="mb-4 text-xs text-slate-500">在聊天输入框输入 <code className="rounded bg-white/10 px-1">/</code> 唤起技能列表；选中后技能指令会注入本轮，指导智能体如何处理这条消息。</p>
+      <p className="mb-4 text-xs text-slate-500">
+        <b className="text-slate-400">基本技能</b>自动注入每个会话（含 CLI 工作区模式），随时生效、无需调用；<b className="text-slate-400">其他技能</b>在输入框用{' '}
+        <code className="rounded bg-white/10 px-1">/</code> 唤起注入本轮，也可在群设置里勾选为群技能让群成员免 / 直接使用。
+      </p>
 
       {!editing && (
         <div className="flex flex-col gap-2">
-          {skills.length === 0 && <div className="text-xs text-slate-500">还没有技能，点上方新建。</div>}
-          {skills.map((sk) => (
+          {basicSkills.map((sk) => (
+            <div key={sk.id} className="flex items-start gap-3 rounded-lg border border-indigo-500/20 bg-indigo-500/[0.04] p-3">
+              <span className="select-none text-lg">{sk.emoji}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium">{sk.name}</span>
+                  <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] text-indigo-300">基本 · 自动生效</span>
+                </div>
+                <div className="mt-0.5 text-xs text-slate-500">{sk.description || '（无简介）'}</div>
+                <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-[10px] text-slate-600">{sk.content}</div>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <button onClick={() => openEdit(sk)} className={`${btnGhost} text-xs`}>编辑</button>
+              </div>
+            </div>
+          ))}
+          <div className="mt-2 flex items-center">
+            <span className="text-xs font-medium text-slate-400">其他技能（/ 调用）</span>
+            {!editing && (
+              <button onClick={openNew} className={`${btnPrimary} ml-auto text-xs`}>
+                ＋ 新建技能
+              </button>
+            )}
+          </div>
+          {otherSkills.length === 0 && <div className="text-xs text-slate-500">还没有其他技能。</div>}
+          {otherSkills.map((sk) => (
             <div key={sk.id} className="flex items-start gap-3 rounded-lg border border-white/10 bg-black/20 p-3">
               <span className="select-none text-lg">{sk.emoji}</span>
               <div className="min-w-0 flex-1">

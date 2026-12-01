@@ -133,7 +133,7 @@ export const api = {
     del: (id: string) => http<{ ok: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
     rename: (id: string, title: string) =>
       http<ConversationDto>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
-    update: (id: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number }) =>
+    update: (id: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string; skillIds?: string[] }) =>
       http<ConversationDto>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
     addMember: (id: string, agentId: string) =>
       http<ConversationDto>(`/api/conversations/${id}/members`, { method: 'POST', body: JSON.stringify({ agentId }) }),

@@ -710,17 +710,45 @@ export function createGroupConversation(title: string | null | undefined, agentI
 
 export function getGroupSettings(conversationId: string) {
   const r = db.prepare('SELECT * FROM group_settings WHERE conversation_id = ?').get(conversationId) as Row | undefined
-  if (!r) return { mode: 'mention' as const, maxRounds: 2, allowHandoff: true }
+  let skillIds: string[] = []
+  try {
+    const parsed = JSON.parse(String(r?.skill_ids ?? '[]'))
+    if (Array.isArray(parsed)) skillIds = parsed.map(String)
+  } catch {
+    /* ignore */
+  }
+  if (!r) return { mode: 'mention' as const, maxRounds: 2, allowHandoff: true, skillIds: [] }
   return {
     mode: (String(r.mode) === 'auto' ? 'auto' : 'mention') as 'mention' | 'auto',
     maxRounds: Number(r.max_rounds ?? 2),
     allowHandoff: b(r.allow_handoff),
+    skillIds,
+  }
+}
+
+/** 自动注入的技能文本：基本技能（所有会话）+ 本群勾选的群技能 */
+export function injectedSkillText(conversationId: string): string {
+  try {
+    const basics = db.prepare('SELECT name, content FROM skills WHERE is_basic = 1 ORDER BY created_at').all() as Row[]
+    const parts: string[] = []
+    for (const bsk of basics) parts.push(`【基本技能 · ${bsk.name}】\n${bsk.content}`)
+    const conv = db.prepare('SELECT kind FROM conversations WHERE id = ?').get(conversationId) as Row | undefined
+    if (conv && String(conv.kind) === 'group') {
+      const gs = getGroupSettings(conversationId)
+      for (const sid of gs.skillIds) {
+        const sk = db.prepare('SELECT name, content FROM skills WHERE id = ?').get(sid) as Row | undefined
+        if (sk) parts.push(`【群技能 · ${sk.name}】\n${sk.content}`)
+      }
+    }
+    return parts.join('\n\n')
+  } catch {
+    return ''
   }
 }
 
 export function updateConversation(
   id: string,
-  patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number },
+  patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number; skillIds?: string[] },
 ): ConversationDto {
   const r = getConversationRaw(id)
   if (patch.title !== undefined) {
@@ -749,6 +777,20 @@ export function updateConversation(
         `INSERT INTO group_settings (conversation_id, mode, max_rounds, allow_handoff) VALUES (?, ?, ?, ?)
          ON CONFLICT(conversation_id) DO UPDATE SET mode = excluded.mode, max_rounds = excluded.max_rounds`,
       ).run(id, mode ?? cur.mode, maxRounds ?? cur.maxRounds, cur.allowHandoff ? 1 : 0)
+    }
+    if (patch.skillIds !== undefined) {
+      // 群技能：只允许挂"其他技能"（非基本）；存 id 列表
+      const ids = [...new Set(patch.skillIds.map(String))].slice(0, 10)
+      for (const sid of ids) {
+        const sk = db.prepare('SELECT is_basic FROM skills WHERE id = ?').get(sid) as Row | undefined
+        if (!sk) throw badRequest(`技能不存在：${sid}`)
+        if (sk.is_basic) throw badRequest('基本技能无需勾选，所有会话自动生效')
+      }
+      const cur = getGroupSettings(id)
+      db.prepare(
+        `INSERT INTO group_settings (conversation_id, mode, max_rounds, allow_handoff, skill_ids) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(conversation_id) DO UPDATE SET skill_ids = excluded.skill_ids`,
+      ).run(id, cur.mode, cur.maxRounds, cur.allowHandoff ? 1 : 0, JSON.stringify(ids))
     }
   } else if (patch.mode !== undefined || patch.maxRounds !== undefined) {
     throw badRequest('单聊没有群设置')
@@ -994,12 +1036,13 @@ function rowToSkill(r: Row): SkillDto {
     description: String(r.description ?? ''),
     content: String(r.content ?? ''),
     builtin: b(r.builtin),
+    isBasic: b(r.is_basic),
     createdAt: Number(r.created_at),
   }
 }
 
 export function listSkills(): SkillDto[] {
-  const rows = db.prepare('SELECT * FROM skills ORDER BY created_at').all() as Row[]
+  const rows = db.prepare('SELECT * FROM skills ORDER BY is_basic DESC, created_at').all() as Row[]
   return rows.map(rowToSkill)
 }
 
@@ -1049,6 +1092,8 @@ export function updateSkill(id: string, patch: SkillInput): SkillDto {
 }
 
 export function deleteSkill(id: string) {
+  const guard = db.prepare('SELECT is_basic FROM skills WHERE id = ?').get(id) as Row | undefined
+  if (guard?.is_basic) throw badRequest('基本技能不可删除（可编辑其内容）；它会在每个会话自动生效')
   const r = db.prepare('SELECT builtin FROM skills WHERE id = ?').get(id) as Row | undefined
   if (!r) throw notFound('技能')
   db.prepare('DELETE FROM skills WHERE id = ?').run(id)

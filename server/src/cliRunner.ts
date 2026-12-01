@@ -31,14 +31,15 @@ import type { TurnEvents, TurnResult } from './runner.ts'
 const LANG_NOTE = `[输出约定] 请始终使用中文进行思考与回答——包括内部推理/思考过程，不要用英文。\n\n${ASK_PROTOCOL_NOTE}`
 
 /** 首轮把角色设定注入任务文本（CLI 没有系统提示参数；续接轮次靠其自身会话记忆） */
-function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skill: SkillDto | null): string {
+function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skill: SkillDto | null, injectedSkills = ''): string {
   let text = userText
   if (skill) {
     text = `【技能：${skill.emoji} ${skill.name}】请严格按以下技能说明处理：\n${skill.content}\n\n${text}`
   }
   if (!sessionId) {
     const role = agent.systemPrompt.trim()
-    const head = role ? `[角色设定]\n${role}\n[/角色设定]\n\n${LANG_NOTE}` : LANG_NOTE
+    let head = role ? `[角色设定]\n${role}\n[/角色设定]\n\n${LANG_NOTE}` : LANG_NOTE
+    if (injectedSkills) head += `\n\n${injectedSkills}`
     return `${head}\n\n${text}`
   }
   return text
@@ -113,7 +114,7 @@ export async function runCliTurn(opts: {
       throw Object.assign(new Error(`工作区不是目录：${workspace}`), { code: 'CLI_WORKSPACE' })
     }
     const sessionId = store.getCliSession(conversationId, agent.id)
-    const prompt = buildPrompt(agent, sessionId, userText, skill)
+    const prompt = buildPrompt(agent, sessionId, userText, skill, store.injectedSkillText(conversationId))
     // 显式引用 > 跟随全局默认模型（'self' 例外 = 用 CLI 自身账号；本机 CLI 通常没登录，故默认走网关）
     let modelRef = agent.cliModel ?? null
     if (!modelRef) {

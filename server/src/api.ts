@@ -238,10 +238,11 @@ export function registerApi(app: FastifyInstance) {
         return null
       }
     })()
-    const patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number } = {}
+    const patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number; skillIds?: string[] } = {}
     if (body.title !== undefined) patch.title = String(body.title)
     if (body.mode !== undefined) patch.mode = body.mode as 'mention' | 'auto'
     if (body.maxRounds !== undefined) patch.maxRounds = Number(body.maxRounds)
+    if (Array.isArray(body.skillIds)) patch.skillIds = (body.skillIds as unknown[]).map(String)
     const prevMode = before && String(before.kind) === 'group' ? store.getGroupSettings(id).mode : null
     const result = store.updateConversation((req.params as any).id, patch)
     // 群设置变更留痕（成员之后能看到并可发表意见）

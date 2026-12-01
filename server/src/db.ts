@@ -123,6 +123,8 @@ function migrate() {
     'ALTER TABLE conversations ADD COLUMN cli_permission TEXT',
     'ALTER TABLE agents ADD COLUMN cli_model TEXT',
     'ALTER TABLE cli_sessions ADD COLUMN context_upto INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE skills ADD COLUMN is_basic INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE group_settings ADD COLUMN skill_ids TEXT NOT NULL DEFAULT \'[]\'',
     'ALTER TABLE conversations ADD COLUMN cli_model TEXT',
     CREATE_TABLE_CLI_SESSIONS,
   ]
@@ -242,6 +244,7 @@ function seed() {
   }
   seedBuiltins()
   seedSkills()
+  seedBasicSkills()
 }
 
 /** 内置技能（输入框 / 唤起）。仅在首次没有任何技能时播种，用户删了不复活。 */
@@ -256,4 +259,20 @@ function seedSkills() {
   ]
   const stmt = db.prepare('INSERT INTO skills (id, name, emoji, description, content, builtin, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)')
   for (const [id, name, emoji, desc, content] of rows) stmt.run(id, name, emoji, desc, content, now())
+}
+
+/** 基本技能：每个会话开场自动注入、随时生效（不需要 /）。按名字幂等播种——删了重启会回来，内容可改不可删。 */
+function seedBasicSkills() {
+  const rows: Array<[string, string, string, string, string]> = [
+    ['bg-task', '后台任务', '🛰️', '长耗时命令走 run_bg 异步执行，完成后系统通知', '预计超过 1 分钟的操作（ComfyUI 生成、编译构建、批量下载等），用 run_bg 工具提交到后台，然后先正常回复用户"已提交，完成后会通知"；任务结束时本会话会自动出现系统通知，届时基于通知继续处理。短任务不要用 run_bg。进度可用 bg_status 查询。（此工具仅模型对话可用；CLI 模式用其自身机制。）'],
+    ['plan-first', '先计划后执行', '🗺️', '复杂任务先列不超过五步的计划再动手', '复杂请求（涉及多步骤、多文件或有多种做法）先用一到三行列出简短计划（不超过 5 步）再动手，完成后对照计划逐条汇报结果。简单请求直接做，不要为了形式硬凑计划。'],
+    ['clarify-first', '先澄清再动手', '❓', '关键歧义用选项式提问一次问清，不瞎猜', '需求存在关键歧义（目标不明、多种合理解法、做错代价大）时，先用 <ask> 选项格式把问题一次问清再动手；次要歧义选最合理解释并在回复里注明所做假设。不要连环追问。（CLI 模式没有点选卡片，用普通编号列表提问即可。）'],
+    ['honesty', '诚实与边界', '🤝', '不编造，区分已知与推测，失败如实说', '不编造事实：明确区分"确认过的"与"推测的"；不知道或做不到就直说，并给出可行的替代路径；操作失败要如实报告失败与原因，不用模糊话术掩盖。'],
+    ['deliver', '交付规范', '📦', '产出文件写入工作区并报绝对路径', '生成或修改文件时写入当前工作区，完成后在回复中给出绝对路径；多步骤任务完成后附简短交付清单：做了什么、产物在哪、遗留什么。'],
+  ]
+  const has = db.prepare('SELECT id FROM skills WHERE name = ?')
+  const stmt = db.prepare('INSERT INTO skills (id, name, emoji, description, content, builtin, is_basic, created_at) VALUES (?, ?, ?, ?, ?, 1, 1, ?)')
+  for (const [id, name, emoji, desc, content] of rows) {
+    if (!has.get(name)) stmt.run(id, name, emoji, desc, content, now())
+  }
 }

@@ -54,7 +54,7 @@ interface State {
   createGroup: (title: string, agentIds: string[]) => Promise<import('../../shared/protocol.ts').ConversationDto | null>
   inviteMember: (convId: string, agentId: string) => Promise<void>
   kickMember: (convId: string, agentId: string) => Promise<void>
-  updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string }) => Promise<void>
+  updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string; skillIds?: string[] }) => Promise<void>
   newSessionLike: (convId: string) => Promise<void>
   setCliMode: (
     convId: string,

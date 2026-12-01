@@ -92,6 +92,8 @@ export interface GroupSettingsDto {
   mode: 'mention' | 'auto'
   maxRounds: number
   allowHandoff: boolean
+  /** 群技能：勾选的普通技能 id，群成员在本群免 / 自动带上 */
+  skillIds?: string[]
 }
 
 export interface MessageMeta {
@@ -200,6 +202,8 @@ export interface SkillDto {
   description: string
   content: string
   builtin: boolean
+  /** 基本技能：每个会话自动注入、随时生效（区别于 / 调用的普通技能） */
+  isBasic: boolean
   createdAt: number
 }
 

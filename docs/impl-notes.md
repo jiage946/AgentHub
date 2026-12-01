@@ -261,3 +261,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 根因：Codex 0.172 在 Linux 上用自带 bwrap（vendor/.../codex-resources/bwrap）做命令沙箱；需要创建用户/挂载命名空间。agent-hub 容器默认无 CAP_SYS_ADMIN，且 Ubuntu 24.04 `kernel.apparmor_restrict_unprivileged_userns=1` → 拒绝。cap_add SYS_ADMIN 只解决命名空间（接着报 Failed to make / slave），最终 compose 给 agent-hub 加 `privileged: true`（局域网个人服务器，容器本就挂载工作区，可接受）。
 - 验证：bwrap echo OK；真实链路：Codex 模式 DM "创建 sandbox-proof.txt" → 文件落盘、回读校验、底注 Codex CLI · strata。
 - run_bg 边界说明：后台任务工具只注入模型 API 路径；CLI 模式各有原生工具（dsh 自带作业系统），用户点名 run_bg 时 CLI 会如实说没有——修复沙箱后 CLI 能正常跑长命令（前台执行，可停止）。
+
+## v0.23.0 技能分级：基本技能自动注入 + 群技能
+
+- skills 加 is_basic；group_settings 加 skill_ids(JSON)。
+- 基本技能（seedBasicSkills 按名字幂等播种，删了重启会回来、不可删除）：🛰️后台任务（原 context.ts 硬编码的【后台任务】段迁入）、🗺️先计划后执行、❓先澄清再动手、🤝诚实与边界、📦交付规范。
+- 注入：`store.injectedSkillText(convId)` = 全部基本技能 + 本群勾选的群技能；模型路径 composeSystemPrompt 拼入，CLI 路径 buildPrompt 首轮拼入（续接轮靠 CLI 会话记忆）。
+- 群技能：updateConversation 支持 skillIds（只允许非基本，上限 10）；api PATCH 透传；GroupDrawer 群设置加勾选区；ConversationDto.group 带 skillIds。
+- 前端：/ 菜单过滤 isBasic；设置页分「基本技能（不可删）/其他技能」两段。
+- 实测：群勾代码审查后发裸代码 → 回复自带 🔴 分级格式；/后台 不出现在斜杠菜单；5 条基本技能带徽标只读展示。
