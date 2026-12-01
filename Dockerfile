@@ -17,6 +17,11 @@ COPY server/ server/
 # 构建前端产物 web/dist（服务端启动时静态托管）
 RUN npm run build
 
+# CLI 编程智能体后端（可选运行时工具；缺哪个只是对应后端不可用）
+# 工作区与 DSH 状态通过 volume 持久化：/workspaces 与 /root/.dsh
+# 用 npmmirror 源：大包（各 CLI 含原生物料）直连官方源易超时
+RUN npm i -g --registry=https://registry.npmmirror.com @openai/codex @anthropic-ai/claude-code @deepseek-ai/dsh
+
 ENV AH_HOST=0.0.0.0 \
     AH_PORT=8787 \
     AH_DATA_DIR=/app/server/data \
