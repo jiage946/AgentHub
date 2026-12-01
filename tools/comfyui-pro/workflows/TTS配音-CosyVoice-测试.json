@@ -1,0 +1,32 @@
+{
+  "1": {
+    "class_type": "CosyVoiceEngineNode",
+    "inputs": {
+      "model_path": "Fun-CosyVoice3-0.5B-RL",
+      "device": "auto",
+      "speed": 1.0,
+      "use_fp16": true,
+      "instruct_text": "{{instruct}}"
+    },
+    "_meta": {"title": "CosyVoice3 引擎"}
+  },
+  "2": {
+    "class_type": "UnifiedTTSTextNode",
+    "inputs": {
+      "TTS_engine": ["1", 0],
+      "text": "{{text}}",
+      "narrator_voice": "none",
+      "seed": 7701101,
+      "enable_chunking": false
+    },
+    "_meta": {"title": "合成"}
+  },
+  "3": {
+    "class_type": "SaveAudio",
+    "inputs": {
+      "audio": ["2", 0],
+      "filename_prefix": "audio/BJ_tts_test"
+    },
+    "_meta": {"title": "保存"}
+  }
+}

@@ -1,0 +1,42 @@
+#!/bin/sh
+# godot-shot — 运行 Godot 工程并截图（Xvfb + 软件 OpenGL），供开发中查看画面是否符合要求。
+# 用法: godot-shot <项目目录> [输出.png= 项目/_shot.png] [帧数=5]
+# 原理: 临时注入一个 autoload，等 N 帧后保存视口 PNG 并退出；结束后还原 project.godot。
+set -e
+PROJ="${1:?用法: godot-shot <项目目录> [out.png] [frames]}"
+OUT="${2:-$PROJ/_shot.png}"
+FRAMES="${3:-5}"
+# 绝对路径（本地与 godot 容器同路径挂载，保持一致）
+PROJ=$(cd "$PROJ" && pwd)
+OUT=$(realpath -m "$OUT")
+for K in /opt/ah-secrets/godot_key /home/dsh/workspace/.godot-access/godot_key; do [ -f "$K" ] && break; done
+[ -f "$K" ] || { echo "找不到 godot 访问密钥"; exit 1; }
+U=$(id -u); G=$(id -g)
+AUTO="$PROJ/__shot_autoload.gd"
+BAK="$PROJ/.project.godot.shotbak"
+
+cat > "$AUTO" <<GDEOF
+extends Node
+var _n := 0
+func _ready():
+	while _n < $FRAMES:
+		await get_tree().process_frame
+		_n += 1
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("$OUT")
+	get_tree().quit()
+GDEOF
+cp -a "$PROJ/project.godot" "$BAK"
+printf '\n[autoload]\n__ShotTool="*res://__shot_autoload.gd"\n' >> "$PROJ/project.godot"
+
+cleanup() { cp -a "$BAK" "$PROJ/project.godot" && rm -f "$BAK" "$AUTO"; }
+trap cleanup EXIT
+
+# 先导入，再在虚拟屏下用 GL 兼容渲染器运行
+printf '%s\0' "--headless" "--import" "$PROJ" | ssh -i "$K" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@godot \
+  "mkdir -p /tmp/gh-$U; cd \"$PROJ\" && HOME=/tmp/gh-$U xargs -0 setpriv --reuid=$U --regid=$G --clear-groups env HOME=/tmp/gh-$U /usr/local/bin/godot" >/dev/null 2>&1 || true
+
+ssh -i "$K" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@godot \
+  "mkdir -p /tmp/gh-$U; cd \"$PROJ\" && HOME=/tmp/gh-$U xvfb-run -a -s '-screen 0 1280x720x24 -ac' setpriv --reuid=$U --regid=$G --clear-groups env HOME=/tmp/gh-$U /usr/local/bin/godot --path ." >/dev/null 2>&1 || true
+
+if [ -f "$OUT" ]; then echo "SHOT_OK $OUT"; else echo "SHOT_FAILED"; exit 1; fi

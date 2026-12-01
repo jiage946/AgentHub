@@ -1,0 +1,38 @@
+{
+  "1": {
+    "class_type": "LoadVideo",
+    "inputs": {
+      "file": "{{video}}",
+      "video-preview": ""
+    }
+  },
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "{{image1}}",
+      "upload": "image"
+    }
+  },
+  "3": {
+    "class_type": "MinimaxHailuo03MaxRecastNode",
+    "inputs": {
+      "model": "MiniMax H3 Max",
+      "model.video": ["1", 0],
+      "model.reference_images.image_1": ["2", 0],
+      "model.prompt": "{{prompt}}",
+      "model.resolution": "768P",
+      "model.enhance_realism": true,
+      "model.seed": "{{seed}}"
+    }
+  },
+  "4": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": ["3", 0],
+      "filename_prefix": "video/菜菜卡点舞替换",
+      "format": "auto",
+      "format.codec": "auto",
+      "codec": "auto"
+    }
+  }
+}

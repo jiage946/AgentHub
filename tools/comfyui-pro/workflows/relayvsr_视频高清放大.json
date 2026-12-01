@@ -1,0 +1,168 @@
+{
+  "1": {
+    "inputs": {
+      "file": "{{video}}",
+      "video-preview": ""
+    },
+    "class_type": "LoadVideo",
+    "_meta": {
+      "title": "加载视频",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  },
+  "106": {
+    "inputs": {
+      "filename_prefix": "video/RelayVSR",
+      "format": "auto",
+      "format.codec": "auto",
+      "codec": "auto",
+      "video": [
+        "210",
+        0
+      ]
+    },
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "保存视频",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  },
+  "204": {
+    "inputs": {
+      "unet_name": "relayvsr_x4_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "UNet加载器",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  },
+  "205": {
+    "inputs": {
+      "model": [
+        "204",
+        0
+      ],
+      "images": [
+        "208",
+        0
+      ]
+    },
+    "class_type": "RelayVSRConditioning",
+    "_meta": {
+      "title": "RelayVSRConditioning",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  },
+  "206": {
+    "inputs": {
+      "vae_name": "relayvsr_flash_vae_x4_fp32.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "加载VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  },
+  "207": {
+    "inputs": {
+      "seed": "{{seed}}",
+      "steps": 1,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "204",
+        0
+      ],
+      "positive": [
+        "205",
+        0
+      ],
+      "negative": [
+        "205",
+        0
+      ],
+      "latent_image": [
+        "205",
+        1
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "K采样器",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  },
+  "208": {
+    "inputs": {
+      "video": [
+        "1",
+        0
+      ]
+    },
+    "class_type": "GetVideoComponents",
+    "_meta": {
+      "title": "获取视频元素",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  },
+  "209": {
+    "inputs": {
+      "detail": 1,
+      "vae": [
+        "206",
+        0
+      ],
+      "samples": [
+        "207",
+        0
+      ],
+      "images": [
+        "208",
+        0
+      ]
+    },
+    "class_type": "VSRDecode",
+    "_meta": {
+      "title": "VSR Decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  },
+  "210": {
+    "inputs": {
+      "fps": [
+        "208",
+        2
+      ],
+      "bit_depth": "auto",
+      "color_space": "sRGB",
+      "chroma_subsampling": "auto",
+      "codec": "none",
+      "images": [
+        "209",
+        0
+      ],
+      "audio": [
+        "208",
+        1
+      ]
+    },
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "创建视频",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.2"
+    }
+  }
+}

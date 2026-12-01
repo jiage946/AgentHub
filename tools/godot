@@ -1,0 +1,12 @@
+#!/bin/sh
+# godot — 转发到专用 godot 容器(headless)，在当前目录以【调用者 uid】操作共享工作区，
+# 使生成文件属主与调用方一致（避免 root 属主导致后续改不动）。
+for K in /opt/ah-secrets/godot_key /home/dsh/workspace/.godot-access/godot_key; do [ -f "$K" ] && break; done
+[ -f "$K" ] || { echo "找不到 godot 访问密钥"; exit 1; }
+D=$(pwd); U=$(id -u); G=$(id -g)
+SSH="ssh -i $K -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@godot"
+CMD="mkdir -p /tmp/gh-$U; cd \"$D\" && HOME=/tmp/gh-$U xargs -0 setpriv --reuid=$U --regid=$G --clear-groups env HOME=/tmp/gh-$U /usr/local/bin/godot"
+if [ "$#" -eq 0 ]; then
+  exec $SSH "mkdir -p /tmp/gh-$U; cd \"$D\" && setpriv --reuid=$U --regid=$G --clear-groups env HOME=/tmp/gh-$U /usr/local/bin/godot"
+fi
+printf '%s\0' "$@" | $SSH "$CMD"

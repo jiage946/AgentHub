@@ -1,0 +1,64 @@
+{
+  "Engine": {
+    "inputs": {
+      "model_variant": "Voice Design - 1.7B VoiceDesign",
+      "device": "auto",
+      "voice_preset": "None (Zero-shot / Custom)",
+      "language": "Auto",
+      "instruct": "",
+      "top_k": 50,
+      "top_p": 1,
+      "temperature": 0.9,
+      "repetition_penalty": 1.05,
+      "max_new_tokens": 2048,
+      "dtype": "auto",
+      "attn_implementation": "auto",
+      "x_vector_only_mode": false,
+      "use_torch_compile": false,
+      "use_cuda_graphs": false,
+      "compile_mode": "default",
+      "asr_use_forced_aligner": false,
+      "asr_translate_target_language": "English",
+      "asr_translate_instruction_override": "Translate the speech from {source_language} into {target_language} text. Return only the translated text.",
+      "runtime_mode": "⚠️ Shared Runtime"
+    },
+    "class_type": "Qwen3TTSEngineNode",
+    "_meta": {
+      "title": "Qwen3-TTS 引擎（自由文本造音色）",
+      "cnr_id": "tts_audio_suite",
+      "ver": "5.10.8"
+    }
+  },
+  "Designer": {
+    "inputs": {
+      "reference_text": "{{text}}",
+      "seed": "{{seed}}",
+      "voice_instruction": "{{voice_instruction}}",
+      "TTS_engine": [
+        "Engine",
+        0
+      ]
+    },
+    "class_type": "UnifiedVoiceDesignerNode",
+    "_meta": {
+      "title": "音色设计师（描述→音色→试听）",
+      "cnr_id": "tts_audio_suite",
+      "ver": "5.10.8"
+    }
+  },
+  "Save": {
+    "inputs": {
+      "filename_prefix": "audio/voice_design_qwen",
+      "audio": [
+        "Designer",
+        1
+      ]
+    },
+    "class_type": "SaveAudio",
+    "_meta": {
+      "title": "保存音频",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.3"
+    }
+  }
+}

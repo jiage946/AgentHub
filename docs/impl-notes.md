@@ -238,3 +238,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 ## v0.20.3 模式面板支持选已有工作区
 
 - RunModeChip 工作区路径输入框下加「已有：」快捷 chips（与 v0.19.1 建群对话框同源：会话 cliWorkspace + CLI 智能体 workspace 去重，最多 6 个），点击填入输入框，仍需「应用」才生效。
+
+## v0.21.0 技能随镜像可用（godot / comfyui-pro 工具链内置）
+
+- 背景：把 DSH 侧技能（godot、connect-my-pc、game-dev、comfyui-pro）导入 Agent Hub 技能库后，逐一核对环境差异并适配。
+- 镜像：Dockerfile 增装 openssh-client + python3；`tools/` 目录随镜像分发——godot/godot-shot/godot-export（密钥查找泛化为 /opt/ah-secrets → 原路径）进 /usr/local/bin，comfyui-pro 脚本+workflows 进 /opt/ah-tools/comfyui-pro（脚本用 parents[1] 定位 SKILL_DIR，必须保持 scripts/ 层级）。
+- 服务器 compose（备份 .bak-skills）：agent-hub 挂载 godot 私钥（ro）+ STRATA_API_KEY 从 /data/docker/pro/.env 注入（600 权限、属主 jiage——root 属主会让 compose 报 permission denied）；godot 容器加挂 agent-hub workspaces 到 /workspaces（同路径挂载，wrapper 的 cd $(pwd) 才能两边一致）。
+- 技能文本修正：godot 补"工程必须在 /workspaces/ 下"；comfyui-pro 路径改 /opt/ah-tools/...（并说明 STRATA key 已注入）；connect-my-pc 整篇重写为"Agent Hub 就跑在我电脑上"的环境速览（能力边界 + 局域网服务表）；game-dev 补 Agent Hub 环境段。
+- 实测：容器内 godot --headless --version → 4.7.2.stable；comfyui_pro.py --list → 22 工作流；主智能体 /godot 技能端到端建工程 + 真实截图 out.png。
