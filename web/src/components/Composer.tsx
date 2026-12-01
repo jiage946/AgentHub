@@ -17,6 +17,7 @@ export default function Composer() {
   const send = useStore((s) => s.send)
   const connected = useStore((s) => s.connected)
   const activeId = useStore((s) => s.activeId)
+  const newSessionLike = useStore((s) => s.newSessionLike)
   const conversations = useStore((s) => s.conversations)
   const settings = useStore((s) => s.settings)
   const providers = useStore((s) => s.providers)
@@ -168,6 +169,14 @@ export default function Composer() {
         </div>
       )}
       <div className="mx-auto flex max-w-3xl items-end gap-2">
+        <button
+          onClick={() => activeId && void newSessionLike(activeId)}
+          disabled={!activeId || !connected}
+          title="开一个新会话：群成员/智能体与工作区配置保持不变；新会话未开始，模式仍可调整"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-lg text-slate-400 hover:bg-white/5 disabled:opacity-40"
+        >
+          ＋
+        </button>
         <input
           ref={fileInput}
           type="file"
