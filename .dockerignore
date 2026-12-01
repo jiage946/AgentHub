@@ -1,0 +1,8 @@
+node_modules
+web/dist
+server/data
+.git
+docs
+*.log
+*.db
+*.db-*
