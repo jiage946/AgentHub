@@ -3,6 +3,7 @@
 // 会话续接：适配器解析出的 session id 按 (conversation, agent) 存库，下一条消息 resume。
 import { spawn } from 'node:child_process'
 import * as fs from 'node:fs'
+import { db } from './db.ts'
 import * as store from './store.ts'
 import { getBackend } from './cliAgents/index.ts'
 import type { CliParsedEvent } from './cliAgents/types.ts'
@@ -75,16 +76,31 @@ export async function runCliTurn(opts: {
   const finishFailed = (text: string): TurnResult => {
     const meta: MessageMeta = { ...metaSeed, error: text }
     if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
-    if (messageId) {
+    if (!messageId) {
+      // 失败发生在消息创建之前（如工作区无效）：也要留下一条可见的错误消息
+      messageId = store.insertMessage({ conversationId, senderType: 'agent', senderAgentId: agent.id, content: '', meta })
+      const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(messageId)
+      if (row) emit.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
+    } else {
       store.updateMessage(messageId, full, meta)
-      emit.broadcast({ type: 'message.error', messageId, error: text })
     }
+    emit.broadcast({ type: 'message.error', messageId, error: text })
     return { messageId, content: full, meta, handoff: null, aborted: false, failed: true }
   }
 
   try {
-    if (!fs.existsSync(workspace) || !fs.statSync(workspace).isDirectory()) {
-      throw Object.assign(new Error(`工作区不存在或不是目录：${workspace || '（未填写）'}`), { code: 'CLI_WORKSPACE' })
+    if (!workspace) {
+      throw Object.assign(new Error('未设置工作区目录'), { code: 'CLI_WORKSPACE' })
+    }
+    if (!fs.existsSync(workspace)) {
+      try {
+        fs.mkdirSync(workspace, { recursive: true }) // 用户配置过的目录：不存在则自动创建
+      } catch {
+        throw Object.assign(new Error(`工作区无法创建：${workspace}`), { code: 'CLI_WORKSPACE' })
+      }
+    }
+    if (!fs.statSync(workspace).isDirectory()) {
+      throw Object.assign(new Error(`工作区不是目录：${workspace}`), { code: 'CLI_WORKSPACE' })
     }
     const sessionId = store.getCliSession(conversationId, agent.id)
     const prompt = buildPrompt(agent, sessionId, userText, skill)
