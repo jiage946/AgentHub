@@ -174,6 +174,44 @@ export function registerApi(app: FastifyInstance) {
       before: q.before ? Number(q.before) : undefined,
     })
   })
+  // 主智能体 DM 的运行模式：切换 CLI + 工作区（cliKind=null 回到模型 API）
+  app.put('/api/conversations/:id/cli-mode', (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const kind = body.cliKind === null || body.cliKind === undefined ? null : (body.cliKind as 'dsh' | 'codex' | 'claude')
+    store.setConversationCli((req.params as any).id as string, kind, body.workspace == null ? null : String(body.workspace))
+    return store.conversationToDto(store.getConversationRaw((req.params as any).id as string))
+  })
+  // 工作区目录浏览（供前端选择器）：列指定路径下的子目录，默认从 / 起
+  app.get('/api/cli/workspaces', (req) => {
+    const q = req.query as Record<string, string | undefined>
+    const raw = q.path && q.path.startsWith('/') ? q.path : '/'
+    const target = raw.replace(/\/+$/, '') || '/'
+    let dirents: import('node:fs').Dirent[]
+    try {
+      dirents = fs.readdirSync(target, { withFileTypes: true })
+    } catch {
+      return { path: target, error: '无法读取该目录', dirs: [] }
+    }
+    const dirs = dirents
+      .filter((d) => d.isDirectory())
+      .map((d) => ({ name: d.name, path: `${target === '/' ? '' : target}/${d.name}` }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, 500)
+    const parent = target === '/' ? null : target.slice(0, target.lastIndexOf('/')) || '/'
+    return { path: target, parent, dirs }
+  })
+  // 新建工作区目录（mkdir -p），仅限绝对路径
+  app.post('/api/cli/workspaces', (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const p = String(body.path ?? '').trim()
+    if (!p.startsWith('/')) throw badRequest('工作区必须是绝对路径')
+    try {
+      fs.mkdirSync(p, { recursive: true })
+    } catch (e: any) {
+      throw new AppError('WORKSPACE_MKDIR', `无法创建目录：${String(e?.message ?? e)}`, 400)
+    }
+    return { ok: true, path: p }
+  })
   app.patch('/api/conversations/:id', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     const id = (req.params as any).id as string

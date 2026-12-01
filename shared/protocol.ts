@@ -62,6 +62,9 @@ export interface ConversationDto {
   /** 滚动摘要（前情提要）与其覆盖到的消息水位 */
   summary?: string | null
   summaryUpto?: number | null
+  /** 主智能体 DM 的运行模式覆盖：设置后该会话主智能体经本机 CLI + 工作区回答 */
+  cliKind?: CliBackendKind | null
+  cliWorkspace?: string | null
 }
 
 export interface GroupSettingsDto {

@@ -70,6 +70,14 @@ export const api = {
 
   cliBackends: () => http<import('../../shared/protocol.ts').CliBackendInfo[]>('/api/cli-backends'),
 
+  cliWorkspaces: (path: string) =>
+    http<{ path: string; parent: string | null; dirs: { name: string; path: string }[]; error?: string }>(
+      '/api/cli/workspaces?path=' + encodeURIComponent(path),
+    ),
+
+  mkdirWorkspace: (path: string) =>
+    http<{ ok: boolean; path: string }>('/api/cli/workspaces', { method: 'POST', body: JSON.stringify({ path }) }),
+
   usage: {
     get: () => http<import('../../shared/protocol.ts').UsageSummary>('/api/usage'),
   },
@@ -102,6 +110,11 @@ export const api = {
         body: JSON.stringify({ kind: 'group', title, agentIds }),
       }),
     messages: (id: string) => http<MessageDto[]>(`/api/conversations/${id}/messages`),
+    setCliMode: (id: string, cliKind: import('../../shared/protocol.ts').CliBackendKind | null, workspace?: string | null) =>
+      http<ConversationDto>(`/api/conversations/${id}/cli-mode`, {
+        method: 'PUT',
+        body: JSON.stringify({ cliKind, workspace }),
+      }),
     del: (id: string) => http<{ ok: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
     rename: (id: string, title: string) =>
       http<ConversationDto>(`/api/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),

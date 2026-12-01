@@ -108,6 +108,8 @@ function migrate() {
     "ALTER TABLE agents ADD COLUMN backend TEXT NOT NULL DEFAULT 'provider'",
     'ALTER TABLE agents ADD COLUMN cli_kind TEXT',
     'ALTER TABLE agents ADD COLUMN workspace TEXT',
+    'ALTER TABLE conversations ADD COLUMN cli_kind TEXT',
+    'ALTER TABLE conversations ADD COLUMN cli_workspace TEXT',
     CREATE_TABLE_CLI_SESSIONS,
   ]
   for (const sql of adds) {

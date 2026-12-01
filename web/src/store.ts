@@ -50,6 +50,7 @@ interface State {
   inviteMember: (convId: string, agentId: string) => Promise<void>
   kickMember: (convId: string, agentId: string) => Promise<void>
   updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string }) => Promise<void>
+  setCliMode: (convId: string, cliKind: import('../../shared/protocol.ts').CliBackendKind | null, workspace?: string | null) => Promise<boolean>
   send: (content: string) => void
   retry: () => void
   stop: () => void
@@ -227,6 +228,17 @@ export const useStore = create<State>((set, get) => ({
       set((st) => ({ conversations: st.conversations.map((c) => (c.id === conv.id ? conv : c)) }))
     } catch (e: any) {
       get().showToast(e?.message ?? '设置已还原（保存失败）', 'error')
+    }
+  },
+
+  setCliMode: async (convId, cliKind, workspace) => {
+    try {
+      const conv = await api.conversations.setCliMode(convId, cliKind, workspace)
+      set((st) => ({ conversations: st.conversations.map((c) => (c.id === conv.id ? conv : c)) }))
+      return true
+    } catch (e: any) {
+      get().showToast(e?.message ?? '运行模式切换失败', 'error')
+      return false
     }
   },
 

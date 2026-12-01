@@ -54,3 +54,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - **停止**：AbortSignal → SIGTERM，5 秒后 SIGKILL；已产出文本保留（`meta.stopped`）。
 - **可用性探测**：`GET /api/cli-backends` 对每个 bin 跑 `--version`（8s 超时），编辑器展示 ✓/✗。
 - **已知边界**：CLI 智能体不提供 handoff；群自动接话的"要不要说话"判定仍走主智能体模型，不受后端影响。
+
+## v0.11 主智能体运行模式（会话级）
+
+- **需求**：和主智能体聊天时也能选 CLI + 工作区，像 DSH 打开目录那样直接干活。
+- **实现**：`conversations` 增列 `cli_kind` / `cli_workspace`（会话级覆盖，仅 DM）。`runAgentTurn` 顶部：主智能体且本会话 `cli_kind` 非空时，复制 agent 为 CLI 后端走 `runCliTurn`（不改 agent 本身，纯会话覆盖）。
+- **切换即重置续接**：`setConversationCli` 改工作区时删该会话 `cli_sessions`（换目录=新任务）；切回模型 API 同样清空，不影响历史消息。
+- **API**：`PUT /api/conversations/:id/cli-mode`（kind=null 切回）；`GET /api/cli/workspaces?path=` 浏览目录（列子目录，限 500）；`POST /api/cli/workspaces` mkdir -p 新建。
+- **前端**：`RunModeChip` 挂在 Composer（仅主智能体 DM 显示）。芯片显示当前模式+工作区末段；展开可选模型 API / 三个 CLI（带本机可用性探测），CLI 选中后出现工作区输入 + 目录浏览器 + 应用/新建。改模式即时 PUT，会话对象按返回值更新（乐观回滚由 setCliMode 失败提示兜底）。
+- **边界**：群聊不提供此开关（群成员各有后端）；CLI 模式沿用 v0.10 的停止/错误/任务卡链路。

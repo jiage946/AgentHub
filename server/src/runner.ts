@@ -37,6 +37,23 @@ export async function runAgentTurn(opts: {
 }): Promise<TurnResult> {
   const { conversationId, agent, emit, signal } = opts
 
+  // 主智能体：本会话若选择了 CLI 运行模式（CLI + 工作区），本轮转 CLI 执行
+  if (agent.isParent && agent.backend !== 'cli') {
+    const convRow = store.getConversationRaw(conversationId)
+    const kind = convRow.cli_kind
+    if (kind === 'dsh' || kind === 'codex' || kind === 'claude') {
+      const asCli: store.AgentRaw = {
+        ...agent,
+        backend: 'cli',
+        cliKind: kind,
+        workspace: convRow.cli_workspace == null ? '' : String(convRow.cli_workspace),
+      }
+      const userText = store.lastTriggerText(conversationId, agent.id) ?? ''
+      const { runCliTurn } = await import('./cliRunner.ts')
+      return runCliTurn({ conversationId, agent: asCli, userText, emit, signal })
+    }
+  }
+
   // CLI 后端：不走模型 API，转交 cliRunner（工作区 + 会话续接）
   if (agent.backend === 'cli') {
     const userText = store.lastTriggerText(conversationId, agent.id) ?? ''

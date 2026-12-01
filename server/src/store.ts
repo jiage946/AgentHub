@@ -485,7 +485,27 @@ export function conversationToDto(r: ConvRow): ConversationDto {
     group: String(r.kind) === 'group' ? getGroupSettings(String(r.id)) : null,
     summary: r.summary == null ? null : String(r.summary),
     summaryUpto: r.summary_upto == null ? null : Number(r.summary_upto),
+    cliKind: r.cli_kind === 'dsh' || r.cli_kind === 'codex' || r.cli_kind === 'claude' ? r.cli_kind : null,
+    cliWorkspace: r.cli_workspace == null ? null : String(r.cli_workspace),
   }
+}
+
+/** 主智能体 DM 的运行模式：CLI 后端 + 工作区（null=回到模型 API）。改工作区会重置该会话的 CLI 续接。 */
+export function setConversationCli(id: string, cliKind: 'dsh' | 'codex' | 'claude' | null, workspace: string | null) {
+  const conv = getConversationRaw(id)
+  if (String(conv.kind) !== 'dm') throw badRequest('只有与主智能体的单聊支持切换 CLI 运行模式')
+  if (cliKind === null) {
+    db.prepare('UPDATE conversations SET cli_kind = NULL, cli_workspace = NULL WHERE id = ?').run(id)
+    db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
+    return
+  }
+  if (cliKind !== 'dsh' && cliKind !== 'codex' && cliKind !== 'claude') throw badRequest('未知的 CLI 后端')
+  const ws = String(workspace ?? '').trim()
+  if (!ws) throw badRequest('请填写工作区绝对路径')
+  if (!ws.startsWith('/')) throw badRequest('工作区必须是绝对路径')
+  const old = conv.cli_workspace == null ? null : String(conv.cli_workspace)
+  db.prepare('UPDATE conversations SET cli_kind = ?, cli_workspace = ? WHERE id = ?').run(cliKind, ws, id)
+  if (old !== ws) db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
 }
 
 /** 写入/更新会话滚动摘要（memory 模块使用） */

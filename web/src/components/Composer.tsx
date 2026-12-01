@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
 import { api } from '../api.ts'
+import RunModeChip from './RunModeChip.tsx'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
 
 const TEXTUAL = /\.(txt|md|markdown|json|jsonl|csv|tsv|ya?ml|log|ini|conf|toml|html|htm|css|sql|c|h|cpp|hpp|java|kt|py|js|ts|tsx|jsx|go|rs|sh|bat|ps1|php|rb|vue|svelte|xml|yaml)$/i
@@ -23,6 +24,10 @@ export default function Composer() {
 
   const conv = conversations.find((c) => c.id === activeId)
   const isGroup = conv?.kind === 'group'
+  const agents = useStore((s) => s.agents)
+  // 主智能体单聊才显示运行模式切换
+  const isParentDm =
+    conv?.kind === 'dm' && (conv?.members ?? []).some((m) => agents.find((a) => a.id === m.agentId)?.isParent)
   const botMembers = useMemo(
     () => (isGroup ? (conv?.members ?? []).filter((m) => m.agentId !== USER_MEMBER) : []),
     [isGroup, conv?.members],
@@ -119,6 +124,11 @@ export default function Composer() {
 
   return (
     <div className="relative border-t border-white/5 bg-[#0d1117] px-4 py-3">
+      {isParentDm && conv && (
+        <div className="mx-auto mb-1.5 flex max-w-3xl justify-start">
+          <RunModeChip conv={conv} />
+        </div>
+      )}
       {attachments.length > 0 && (
         <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2">
           {attachments.map((a, i) => (
