@@ -89,3 +89,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 ## 侧栏工作区按目录分组（v0.13.x 调整）
 
 - 「⌨️ 工作区」不再平铺：按会话绑定的工作区路径分组（`wsPathOf`：主智能体取 `conversations.cli_workspace`，CLI 智能体取 `agents.workspace`），每个目录一个可折叠子组（📁 目录名 + 计数，悬停显完整路径），组内会话缩进、副标题恢复消息预览；普通聊天保持平铺。同目录多会话/不同智能体同目录都会聚到一组。
+
+## v0.13.1 运行模式改为"开局选定、首条消息后锁定"
+
+- 需求：普通聊天开始后不再显示"模型 API"芯片；模式与工作区一旦选定不可改，要改请新建对话。
+- 前端 `RunModeChip`：以 store 中该会话消息数判断 `started`；`started && 无 cliKind` → 不渲染；`started && 有 cliKind` → 渲染 🔒 静态徽章（tooltip 说明"新建对话以更换"）。空对话仍是可交互选择器。锁定分支置于所有 hooks 之后（遵守 Hook 顺序）。
+- 服务端 `setConversationCli`：会话已有任意消息则拒绝（BAD_REQUEST：该对话已经开始…），双保险防绕过前端。

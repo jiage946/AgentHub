@@ -13,6 +13,7 @@ const short = (p: string) => (p.length <= 28 ? p : '…' + p.slice(-27))
 export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const setCliMode = useStore((s) => s.setCliMode)
   const showToast = useStore((s) => s.showToast)
+  const msgs = useStore((s) => s.messages[conv.id])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [backends, setBackends] = useState<CliBackendInfo[] | null>(null)
@@ -71,6 +72,21 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
     }
   }
 
+  // 第一条消息后模式锁定：普通聊天不再显示芯片；工作区会话只显示静态标识。要改请新建对话。
+  const started = !!msgs && msgs.length > 0
+  if (started) {
+    if (!active) return null
+    return (
+      <div
+        title={`本对话运行模式已锁定：${LABEL[active]} · ${conv.cliWorkspace ?? ''}\n如需更换模式或工作区，请新建对话`}
+        className="flex cursor-default items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-300/70"
+      >
+        <span>🔒 ⌨ {LABEL[active]}</span>
+        <span className="max-w-40 truncate font-mono text-[10px] text-emerald-400/50">{short(conv.cliWorkspace ?? '')}</span>
+      </div>
+    )
+  }
+
   return (
     <div ref={rootRef} className="relative">
       <button
@@ -95,7 +111,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
 
       {open && (
         <div className="absolute bottom-full left-0 z-40 mb-2 w-96 rounded-xl border border-white/10 bg-[#161b24] p-3 text-xs shadow-2xl">
-          <div className="mb-1.5 font-medium text-slate-300">主智能体运行模式（仅本会话）</div>
+          <div className="mb-1.5 font-medium text-slate-300">主智能体运行模式（本对话第一条消息后锁定，要改请新建对话）</div>
           <div className="grid grid-cols-2 gap-1.5">
             <button
               disabled={busy}

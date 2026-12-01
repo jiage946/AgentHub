@@ -538,6 +538,9 @@ export function setConversationCli(
 ) {
   const conv = getConversationRaw(id)
   if (String(conv.kind) !== 'dm') throw badRequest('只有与主智能体的单聊支持切换 CLI 运行模式')
+  // 模式在对话开始后锁定：想改请新建对话（避免半程换执行器导致上下文割裂）
+  const started = db.prepare('SELECT 1 FROM messages WHERE conversation_id = ? LIMIT 1').get(id)
+  if (started) throw badRequest('该对话已经开始，运行模式已锁定；如需更换请新建对话')
   if (cliKind === null) {
     db.prepare('UPDATE conversations SET cli_kind = NULL, cli_workspace = NULL, cli_permission = NULL WHERE id = ?').run(id)
     db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
