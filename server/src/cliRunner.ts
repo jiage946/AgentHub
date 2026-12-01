@@ -1,7 +1,23 @@
 // CLI 智能体的一轮执行：spawn 本机 CLI（cwd=工作区）→ 解析 JSONL → 复用与模型 API
 // 完全相同的事件流（message.started/delta、task.progress、completed/error）。
 // 会话续接：适配器解析出的 session id 按 (conversation, agent) 存库，下一条消息 resume。
-import { spawn } from 'node:child_process'
+import { spawn, execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
+/** dsh 的事件流不上报模型，从它的 profile 配置里读一次（缓存）：返回供应商标识或 null */
+let dshProviderCache: string | null | undefined
+async function detectDshProvider(): Promise<string | null> {
+  if (dshProviderCache !== undefined) return dshProviderCache
+  try {
+    const { stdout } = await execFileAsync('dsh', ['--profile', 'headless', '--dump-config'], { encoding: 'utf8', timeout: 20_000 })
+    const m = stdout.match(/id:\s*agent-default-model[\s\S]{0,400}?provider:\s*(\S+)/)
+    dshProviderCache = m ? m[1]! : null
+  } catch {
+    dshProviderCache = null
+  }
+  return dshProviderCache
+}
 import * as fs from 'node:fs'
 import { db } from './db.ts'
 import * as store from './store.ts'
@@ -47,6 +63,10 @@ export async function runCliTurn(opts: {
   // 权限：智能体自身设置 > 会话覆盖（runner 已合并进 agent.cliPermission）> 设置页默认
   const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'workspace-write'
   const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}`, cliPermission: permission }
+  if (backend.kind === 'dsh') {
+    const prov = await detectDshProvider()
+    if (prov) metaSeed.model = `${backend.label} · ${prov}` // dsh 用它自己的配置，从 profile 里探测供应商标注
+  }
   if (backend.kind !== 'dsh') {
     const st = store.getSettings()
     const effRef = agent.cliModel === 'self' ? null : agent.cliModel ?? (st.defaultProviderId && st.defaultModelId ? `${st.defaultProviderId}::${st.defaultModelId}` : null)

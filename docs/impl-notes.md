@@ -197,4 +197,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 需求：底注别刷长模型 id；用提供商名指代模型，引擎后接实际来源。
 - 前端 MessageItem 底注规则：模型 API 消息显示 `meta.provider`（即提供商名，如 strata）；CLI 消息显示 `meta.model`（引擎标签，带网关时 `Claude Code · strata`）。
 - cliRunner 的网关标注从 `引擎 · 模型id` 改为 `引擎 · 提供商名`（resolveCliModel 顺带返回 providerName）。meta.model 原始值仍入库供统计。
-- 已知边界：dsh CLI 的模型由它自身 profile 决定、事件流不上报，底注保持 `DeepSeek Harness`。
+- 已知边界：dsh CLI 的模型由它自身 profile 决定、事件流不上报。（v0.18.4 已解决，见下）
+
+## v0.18.4 dsh 底注接上供应商
+
+- 上一版说"dsh 的模型探测不到"，收回：`dsh --profile headless --dump-config` 会打印组合后的配置树，`agent-default-model` 节点带 `provider:`/`model:`。
+- cliRunner 加 detectDshProvider()：execFile dump-config → 正则取 provider（进程内缓存一次，失败静默 null 不影响主流程），dsh 底注变为 `DeepSeek Harness · deepseek-official`。
+- 注意：profile 名与适配器启动参数一致（`dsh headless` = profile headless）。
