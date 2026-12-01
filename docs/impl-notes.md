@@ -204,3 +204,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 上一版说"dsh 的模型探测不到"，收回：`dsh --profile headless --dump-config` 会打印组合后的配置树，`agent-default-model` 节点带 `provider:`/`model:`。
 - cliRunner 加 detectDshProvider()：execFile dump-config → 正则取 provider（进程内缓存一次，失败静默 null 不影响主流程），dsh 底注变为 `DeepSeek Harness · deepseek-official`。
 - 注意：profile 名与适配器启动参数一致（`dsh headless` = profile headless）。
+
+## v0.19.0 DSH 走 Agent Hub 网关（compose 去 key）
+
+- 需求：compose 里硬编码的 DEEPSEEK_API_KEY 删掉，DSH 只用 Agent Hub 里配置的模型出口。
+- 探测：dsh-llm-deepseek 读 `DEEPSEEK_BASE_URL`（Anthropic Messages 协议端点）；dsh-llm-deepseek-api-key 的凭据 ref 默认读 `DEEPSEEK_API_KEY`。strata 网关支持 Messages（Claude 已在用），故 base 取 provider.baseUrl 去尾 /v1，与 claude.ts 同款处理。
+- 模型 id：provider 路由不变（deepseek-official），仅换 model——用 `--patch <file>` 覆盖 agent-default-model 行。**patch 方言要点**：config 整行替换、必须重述全部必填字段（provider+model）；`--patch` 必须放在 profile 名之后（`dsh headless --patch x.yml ...`，放前面报 "--profile <name> is required"）。patch 文件按模型 id 哈希写 /tmp，幂等复用。
+- 统一化：cliRunner 不再豁免 dsh 的模型解析（显式>全局默认>self 链路三家一致）；RunModeChip 的 dsh"不跟随"提示移除，模型下拉三家通用；选「自身账号」(self) 时不注入，dsh 回退自身配置（探测供应商标注仍显示）。底注：有网关 → `DeepSeek Harness · strata`。
+- compose：删 DEEPSEEK_API_KEY 行（备份 docker-compose.yml.bak-with-dsh-key）。
+- 实测：无 key 环境下 dsh DM 正常应答，底注 `DeepSeek Harness · strata`。

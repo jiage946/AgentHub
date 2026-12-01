@@ -284,12 +284,12 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
             )}
           </div>
 
-          {active === 'dsh' && (
+          {false && active === 'dsh' && (
             <div className="mt-2 border-t border-white/5 pt-2 text-[10px] text-slate-500">
               DeepSeek Harness 使用它自己的配置（凭据与模型都在 dsh 配置里），不跟随此处选择。
             </div>
           )}
-          {active && active !== 'dsh' && (
+          {active && (
             <div className="mt-2 border-t border-white/5 pt-2">
               <div className="mb-1 text-[10px] text-slate-500">
                 模型（默认跟随设置页的全局默认模型；也可指定其他供应商，或用 CLI 自身账号。对话开始后随模式一起锁定）

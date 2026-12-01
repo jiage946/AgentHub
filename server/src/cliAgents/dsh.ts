@@ -1,5 +1,7 @@
 // DeepSeek Harness CLI（dsh headless --json）适配器。
 // 事件实测：session / status(phase,usage) / thinking / tool_call / tool_result / text / final。
+import * as fs from 'node:fs'
+import * as crypto from 'node:crypto'
 import type { CliBackendDef } from './types.ts'
 import { briefify } from './types.ts'
 
@@ -8,13 +10,30 @@ export const dshBackend: CliBackendDef = {
   label: 'DeepSeek Harness',
   bin: 'dsh',
   hint: 'dsh headless —— 工作区即会话目录，支持续接同一会话',
-  build({ prompt, sessionId, permission }) {
+  build({ prompt, sessionId, permission, model }) {
     // 任务文本走 stdin（'-'），避免转义问题；工作区由进程 cwd 决定（见 cliRunner）
     const mode = permission === 'read-only' ? 'read-only' : permission === 'full-access' ? 'danger-full-access' : 'workspace-write'
     const args = ['headless', '--json', '--approval-policy', 'never', '--permission-mode', mode]
     if (sessionId) args.push('--session-id', sessionId)
     args.push('-')
-    return { cmd: 'dsh', args, stdin: prompt }
+    let env: Record<string, string> | undefined
+    let dshArgs = args
+    if (model) {
+      // 走 Agent Hub 配置的网关：dsh 的 deepseek provider 读这两个环境变量（Messages 协议，同 Claude 的端点）
+      env = {
+        DEEPSEEK_BASE_URL: model.baseUrl.replace(/\/+$/, '').replace(/\/v1$/, ''),
+        DEEPSEEK_API_KEY: model.apiKey,
+      }
+      try {
+        // 模型 id 需要 profile patch 覆盖（provider 路由不变，仅换 model）
+        const patchPath = `/tmp/ah-dsh-${crypto.createHash('sha1').update(model.model).digest('hex').slice(0, 10)}.yml`
+        fs.writeFileSync(patchPath, `- id: agent-default-model\n  config:\n    provider: deepseek-official\n    model: ${model.model}\n`)
+        dshArgs = ['headless', '--patch', patchPath, ...args.slice(1)] // --patch 必须在 profile 名之后
+      } catch {
+        /* 写不了 patch 就用 dsh 默认模型，仍能跑 */
+      }
+    }
+    return { cmd: 'dsh', args: dshArgs, stdin: prompt, ...(env ? { env } : {}) }
   },
   parseLine(line) {
     let e: any

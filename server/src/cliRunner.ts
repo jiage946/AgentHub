@@ -63,16 +63,6 @@ export async function runCliTurn(opts: {
   // 权限：智能体自身设置 > 会话覆盖（runner 已合并进 agent.cliPermission）> 设置页默认
   const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'workspace-write'
   const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}`, cliPermission: permission }
-  if (backend.kind === 'dsh') {
-    const prov = await detectDshProvider()
-    if (prov) metaSeed.model = `${backend.label} · ${prov}` // dsh 用它自己的配置，从 profile 里探测供应商标注
-  }
-  if (backend.kind !== 'dsh') {
-    const st = store.getSettings()
-    const effRef = agent.cliModel === 'self' ? null : agent.cliModel ?? (st.defaultProviderId && st.defaultModelId ? `${st.defaultProviderId}::${st.defaultModelId}` : null)
-    const mi = store.resolveCliModel(effRef)
-    if (mi) metaSeed.model = `${backend.label} · ${mi.providerName}` // 底注用提供商短名，不刷一长串模型 id
-  }
   if (skill) metaSeed.skill = skill.name
 
   let messageId: string | null = null
@@ -124,7 +114,6 @@ export async function runCliTurn(opts: {
     }
     const sessionId = store.getCliSession(conversationId, agent.id)
     const prompt = buildPrompt(agent, sessionId, userText, skill)
-    // dsh 使用自己的配置体系，不注入 Agent Hub 模型；codex/claude：
     // 显式引用 > 跟随全局默认模型（'self' 例外 = 用 CLI 自身账号；本机 CLI 通常没登录，故默认走网关）
     let modelRef = agent.cliModel ?? null
     if (!modelRef) {
@@ -132,7 +121,12 @@ export async function runCliTurn(opts: {
       if (st.defaultProviderId && st.defaultModelId) modelRef = `${st.defaultProviderId}::${st.defaultModelId}`
     }
     if (modelRef === 'self') modelRef = null
-    const modelInfo = backend.kind === 'dsh' ? null : store.resolveCliModel(modelRef)
+    const modelInfo = store.resolveCliModel(modelRef)
+    if (modelInfo) metaSeed.model = `${backend.label} · ${modelInfo.providerName}` // 底注用提供商短名，不刷一长串模型 id
+    else if (backend.kind === 'dsh') {
+      const prov = await detectDshProvider() // 'self'：用 dsh 自己的配置，从 profile 探测供应商标注
+      if (prov) metaSeed.model = `${backend.label} · ${prov}`
+    }
     const inv = backend.build({ prompt, sessionId, workspace, permission, model: modelInfo })
     const DBG = process.env.AH_CLI_DEBUG === '1'
     if (DBG) console.error('[cli-debug] spawn:', inv.cmd, JSON.stringify(inv.args).slice(0, 3000), 'env:', Object.keys(inv.env ?? {}))
