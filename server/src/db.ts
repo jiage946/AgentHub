@@ -80,6 +80,15 @@ CREATE TABLE IF NOT EXISTS usage_log(
 );
 `
 
+/** CLI 智能体的会话映射：同一(会话,智能体)内续接同一个 CLI 进程会话 */
+const CREATE_TABLE_CLI_SESSIONS = `CREATE TABLE IF NOT EXISTS cli_sessions(
+  conversation_id  TEXT NOT NULL,
+  agent_id         TEXT NOT NULL,
+  session_id       TEXT NOT NULL,
+  updated_at       INTEGER NOT NULL,
+  PRIMARY KEY (conversation_id, agent_id)
+);`
+
 export function initDb() {
   db.exec('PRAGMA journal_mode = WAL;')
   db.exec(SCHEMA)
@@ -96,6 +105,10 @@ function migrate() {
     'ALTER TABLE conversations ADD COLUMN summary TEXT',
     'ALTER TABLE conversations ADD COLUMN summary_upto INTEGER',
     "ALTER TABLE agents ADD COLUMN kind TEXT NOT NULL DEFAULT 'role'",
+    "ALTER TABLE agents ADD COLUMN backend TEXT NOT NULL DEFAULT 'provider'",
+    'ALTER TABLE agents ADD COLUMN cli_kind TEXT',
+    'ALTER TABLE agents ADD COLUMN workspace TEXT',
+    CREATE_TABLE_CLI_SESSIONS,
   ]
   for (const sql of adds) {
     try {

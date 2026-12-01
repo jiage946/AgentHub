@@ -5,6 +5,7 @@ import crypto from 'node:crypto'
 import * as store from './store.ts'
 import { mapLlmError, testChat } from './llm.ts'
 import { toolInfoList } from './tools/registry.ts'
+import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
 import { pushSystemMessage } from './hub.ts'
@@ -119,6 +120,7 @@ export function registerApi(app: FastifyInstance) {
   // ---------- 智能体 ----------
   app.get('/api/agents', () => store.listAgents())
   app.get('/api/tools', () => toolInfoList())
+  app.get('/api/cli-backends', () => listCliBackends())
   app.post('/api/agents', (req, reply) => {
     const a = store.createAgent((req.body ?? {}) as any)
     reply.code(201)

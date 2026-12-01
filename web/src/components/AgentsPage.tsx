@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '../store.ts'
-import type { AgentDto } from '../../../shared/protocol.ts'
+import { api } from '../api.ts'
+import type { AgentDto, CliBackendInfo, CliBackendKind } from '../../../shared/protocol.ts'
 
 const AVATAR_CHOICES = ['🤖', '🕷️', '🌦️', '🐟', '🌐', '📝', '🔬', '📊', '🎨', '🍳', '💊', '📚', '🧑‍💻', '🕵️', '🎧', '🐱']
 
@@ -21,6 +22,9 @@ interface Draft {
   providerId: string
   modelId: string
   temperature: string
+  backend: 'provider' | 'cli'
+  cliKind: CliBackendKind | ''
+  workspace: string
 }
 
 const emptyDraft: Draft = {
@@ -34,22 +38,29 @@ const emptyDraft: Draft = {
   providerId: '',
   modelId: '',
   temperature: '',
+  backend: 'provider',
+  cliKind: '',
+  workspace: '',
 }
 
-function draftOf(a: AgentDto): Draft {
-  return {
-    id: a.id,
-    name: a.name,
-    avatar: a.avatar,
-    tagline: a.tagline,
-    kind: a.kind ?? 'role',
-    systemPrompt: a.systemPrompt,
-    modelMode: a.isParent ? 'inherit' : a.modelMode,
-    providerId: a.providerId ?? '',
-    modelId: a.modelId ?? '',
-    temperature: '',
-  }
-}
+const draftOf = (a: AgentDto): Draft => ({
+  id: a.id,
+  name: a.name,
+  avatar: a.avatar,
+  tagline: a.tagline,
+  kind: a.kind ?? 'role',
+  systemPrompt: a.systemPrompt,
+  modelMode: a.isParent ? 'inherit' : a.modelMode,
+  providerId: a.providerId ?? '',
+  modelId: a.modelId ?? '',
+  temperature: '',
+  backend: a.backend ?? 'provider',
+  cliKind: a.cliKind ?? '',
+  workspace: a.workspace ?? '',
+})
+
+const cliLabel = (k: CliBackendKind | null | undefined): string =>
+  k === 'dsh' ? 'DeepSeek Harness CLI' : k === 'codex' ? 'Codex CLI' : k === 'claude' ? 'Claude Code CLI' : 'CLI'
 
 export default function AgentsPage() {
   const agents = useStore((s) => s.agents)
@@ -62,6 +73,14 @@ export default function AgentsPage() {
 
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
+  const [cliBackends, setCliBackends] = useState<CliBackendInfo[] | null>(null)
+
+  // 打开编辑器时探测一次本机 CLI 可用性
+  useEffect(() => {
+    if (draft && cliBackends === null) {
+      api.cliBackends().then(setCliBackends).catch(() => setCliBackends([]))
+    }
+  }, [draft, cliBackends])
 
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d))
 
@@ -81,10 +100,16 @@ export default function AgentsPage() {
       const target = draft.id ? agents.find((a) => a.id === draft.id) : null
       if (!target?.isParent) {
         payload.kind = draft.kind
-        payload.modelMode = draft.modelMode
-        if (draft.modelMode === 'custom') {
-          payload.providerId = draft.providerId
-          payload.modelId = draft.modelId
+        payload.backend = draft.backend
+        if (draft.backend === 'cli') {
+          payload.cliKind = draft.cliKind || null
+          payload.workspace = draft.workspace.trim() || null
+        } else {
+          payload.modelMode = draft.modelMode
+          if (draft.modelMode === 'custom') {
+            payload.providerId = draft.providerId
+            payload.modelId = draft.modelId
+          }
         }
       }
       const t = Number(draft.temperature)
@@ -111,6 +136,7 @@ export default function AgentsPage() {
 
   const modelLabel = (a: AgentDto) => {
     if (a.isParent) return '全局默认模型'
+    if (a.backend === 'cli') return `${cliLabel(a.cliKind)} · ${a.workspace ?? '（工作区未设置）'}`
     if (a.modelMode === 'inherit') return '继承主智能体'
     const p = providers.find((x) => x.id === a.providerId)
     return `${p?.name ?? '?'}/${a.modelId ?? '?'}`
@@ -149,6 +175,11 @@ export default function AgentsPage() {
                       {a.kind === 'tool' && !a.isParent && (
                         <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300" title="只在被 @ 时回应，不主动参与自动接话">
                           🛠 工具
+                        </span>
+                      )}
+                      {a.backend === 'cli' && (
+                        <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300" title={`本机 CLI 编程智能体，工作区：${a.workspace ?? '未设置'}`}>
+                          ⌨ {cliLabel(a.cliKind)}
                         </span>
                       )}
                     </div>
@@ -257,8 +288,68 @@ export default function AgentsPage() {
                 </div>
               </div>
 
+              {!isParentEdit && (
+                <div>
+                  <label className={labelCls}>后端</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => set({ backend: 'provider' })}
+                      className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.backend === 'provider' ? 'border-indigo-500 bg-indigo-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                    >
+                      <div className="font-medium text-slate-200">💬 模型 API</div>
+                      <div className="mt-0.5 text-[10px] leading-relaxed text-slate-500">OpenAI 兼容接口，纯对话智能体</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => set({ backend: 'cli' })}
+                      className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.backend === 'cli' ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                    >
+                      <div className="font-medium text-slate-200">⌨ CLI 编程智能体</div>
+                      <div className="mt-0.5 text-[10px] leading-relaxed text-slate-500">连接本机 Codex / Claude Code / DSH CLI，带独立工作区</div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!isParentEdit && draft.backend === 'cli' && (
+                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
+                  <label className={labelCls}>CLI 后端 *</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(cliBackends ?? (['dsh', 'codex', 'claude'] as CliBackendKind[]).map((k) => ({ kind: k, label: cliLabel(k), bin: k, available: false }))).map((b) => (
+                      <button
+                        key={b.kind}
+                        type="button"
+                        onClick={() => set({ cliKind: b.kind })}
+                        className={`rounded-lg border p-2 text-left text-xs transition ${draft.cliKind === b.kind ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                      >
+                        <div className="font-medium text-slate-200">{b.label}</div>
+                        <div className={`mt-0.5 text-[10px] ${b.available ? 'text-emerald-400' : 'text-slate-500'}`}>
+                          {cliBackends === null ? '检测中…' : b.available ? `✓ ${b.version ?? '可用'}` : `✗ 未找到 ${b.bin}`}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+                    {cliBackends?.find((b) => b.kind === draft.cliKind)?.hint ?? '工作区是一个本机目录：CLI 在其中读写文件、执行命令；每个会话自动续接同一个 CLI 任务。'}
+                  </p>
+                  <div className="mt-2">
+                    <label className={labelCls}>工作区绝对路径 *（如 /home/dsh/workspace/xxx）</label>
+                    <input
+                      className={`${inputCls} font-mono text-xs`}
+                      value={draft.workspace}
+                      onChange={(e) => set({ workspace: e.target.value })}
+                      placeholder="/"
+                    />
+                  </div>
+                  <p className="mt-2 text-[10px] text-slate-500">
+                    系统设定将作为角色说明注入首轮任务；修改 CLI 或工作区会重置各会话与该 CLI 的续接关系。
+                  </p>
+                </div>
+              )}
+
               <div>
-                <label className={labelCls}>系统设定 *</label>
+                <label className={labelCls}>系统设定 {!isParentEdit && draft.backend === 'cli' ? '（可选，注入首轮）' : '*'}</label>
                 <textarea
                   className={`${inputCls} min-h-44 font-mono text-xs leading-relaxed`}
                   value={draft.systemPrompt}
@@ -267,7 +358,7 @@ export default function AgentsPage() {
                 />
               </div>
 
-              {!isParentEdit && (
+              {!isParentEdit && draft.backend === 'provider' && (
                 <div className="rounded-lg border border-white/10 bg-black/20 p-3">
                   <label className={labelCls}>模型</label>
                   <div className="flex items-center gap-4 text-xs">

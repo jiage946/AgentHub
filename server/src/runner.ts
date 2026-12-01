@@ -36,6 +36,14 @@ export async function runAgentTurn(opts: {
   admin?: boolean
 }): Promise<TurnResult> {
   const { conversationId, agent, emit, signal } = opts
+
+  // CLI 后端：不走模型 API，转交 cliRunner（工作区 + 会话续接）
+  if (agent.backend === 'cli') {
+    const userText = store.lastTriggerText(conversationId, agent.id) ?? ''
+    const { runCliTurn } = await import('./cliRunner.ts')
+    return runCliTurn({ conversationId, agent, userText, emit, signal })
+  }
+
   let messageId: string | null = null
   let full = ''
   let metaSeed: MessageMeta = {}

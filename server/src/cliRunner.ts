@@ -1,0 +1,227 @@
+// CLI 智能体的一轮执行：spawn 本机 CLI（cwd=工作区）→ 解析 JSONL → 复用与模型 API
+// 完全相同的事件流（message.started/delta、task.progress、completed/error）。
+// 会话续接：适配器解析出的 session id 按 (conversation, agent) 存库，下一条消息 resume。
+import { spawn } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as store from './store.ts'
+import { getBackend } from './cliAgents/index.ts'
+import type { CliParsedEvent } from './cliAgents/types.ts'
+import type { MessageMeta } from '../../shared/protocol.ts'
+import type { TurnEvents, TurnResult } from './runner.ts'
+
+/** 首轮把角色设定注入任务文本（CLI 没有系统提示参数；续接轮次靠其自身会话记忆） */
+function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string): string {
+  if (!sessionId && agent.systemPrompt.trim()) {
+    return `[角色设定]\n${agent.systemPrompt.trim()}\n[/角色设定]\n\n${userText}`
+  }
+  return userText
+}
+
+export async function runCliTurn(opts: {
+  conversationId: string
+  agent: store.AgentRaw
+  userText: string
+  emit: TurnEvents
+  signal: AbortSignal
+}): Promise<TurnResult> {
+  const { conversationId, agent, userText, emit, signal } = opts
+  const backend = getBackend(agent.cliKind)
+  if (!backend) {
+    emit.broadcast({ type: 'error', code: 'CLI_BACKEND_MISSING', message: '该智能体的 CLI 后端无效，请到智能体设置重新选择' })
+    return { messageId: null, content: '', meta: {}, handoff: null, aborted: false, failed: true }
+  }
+  const workspace = agent.workspace ?? ''
+  const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}` }
+
+  let messageId: string | null = null
+  let full = ''
+  let sawText = false
+  const toolCallsMeta: NonNullable<MessageMeta['toolCalls']> = []
+  const openTool = new Map<string, number>() // callId → toolCallsMeta 下标
+  const usage = { promptTokens: 0, completionTokens: 0 }
+
+  const finishAborted = (): TurnResult => {
+    const meta: MessageMeta = { ...metaSeed, stopped: true }
+    if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
+    if (messageId) {
+      store.updateMessage(messageId, full, meta)
+      emit.broadcast({ type: 'message.completed', messageId, content: full, meta })
+    }
+    return { messageId, content: full, meta, handoff: null, aborted: true, failed: false }
+  }
+  const finishFailed = (text: string): TurnResult => {
+    const meta: MessageMeta = { ...metaSeed, error: text }
+    if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
+    if (messageId) {
+      store.updateMessage(messageId, full, meta)
+      emit.broadcast({ type: 'message.error', messageId, error: text })
+    }
+    return { messageId, content: full, meta, handoff: null, aborted: false, failed: true }
+  }
+
+  try {
+    if (!fs.existsSync(workspace) || !fs.statSync(workspace).isDirectory()) {
+      throw Object.assign(new Error(`工作区不存在或不是目录：${workspace || '（未填写）'}`), { code: 'CLI_WORKSPACE' })
+    }
+    const sessionId = store.getCliSession(conversationId, agent.id)
+    const prompt = buildPrompt(agent, sessionId, userText)
+    const inv = backend.build({ prompt, sessionId, workspace })
+
+    messageId = store.insertMessage({ conversationId, senderType: 'agent', senderAgentId: agent.id, content: '', meta: metaSeed })
+    emit.broadcast({
+      type: 'message.started',
+      messageId,
+      conversationId,
+      senderAgentId: agent.id,
+      senderName: agent.name,
+      senderAvatar: agent.avatar,
+    })
+    if (signal.aborted) return finishAborted()
+
+    const child = spawn(inv.cmd, inv.args, {
+      cwd: workspace,
+      env: { ...process.env, ...(inv.env ?? {}) },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+
+    const onAbort = () => {
+      child.kill('SIGTERM')
+      const t = setTimeout(() => {
+        if (!child.killed) child.kill('SIGKILL')
+      }, 5000)
+      t.unref()
+    }
+    signal.addEventListener('abort', onAbort)
+
+    let stderrBuf = ''
+    child.stderr!.setEncoding('utf8')
+    child.stderr!.on('data', (d: string) => {
+      stderrBuf = (stderrBuf + d).slice(-4000)
+    })
+
+    const handleEvent = (ev: CliParsedEvent) => {
+      switch (ev.type) {
+        case 'session':
+          store.saveCliSession(conversationId, agent.id, ev.sessionId)
+          break
+        case 'text':
+          sawText = true
+          full += ev.text
+          emit.broadcast({ type: 'message.delta', messageId: messageId!, text: ev.text })
+          break
+        case 'final':
+          if (!sawText && ev.text) {
+            full = ev.text
+            emit.broadcast({ type: 'message.delta', messageId: messageId!, text: ev.text })
+          }
+          break
+        case 'tool': {
+          if (ev.state === 'running') {
+            toolCallsMeta.push({ tool: ev.name, argsBrief: ev.brief, state: 'running' })
+            if (ev.callId) openTool.set(ev.callId, toolCallsMeta.length - 1)
+            emit.broadcast({ type: 'task.progress', messageId: messageId!, step: toolCallsMeta.length, tool: ev.name, state: 'running', brief: ev.brief })
+          } else {
+            // 结束事件：优先按 callId 配对，否则配最近一个进行中的
+            let idx = ev.callId ? openTool.get(ev.callId) ?? -1 : -1
+            if (idx < 0) {
+              for (let i = toolCallsMeta.length - 1; i >= 0; i--) {
+                if (toolCallsMeta[i]!.state === 'running') {
+                  idx = i
+                  break
+                }
+              }
+            }
+            if (idx >= 0) {
+              const entry = toolCallsMeta[idx]!
+              entry.state = ev.state
+              emit.broadcast({ type: 'task.progress', messageId: messageId!, step: idx + 1, tool: entry.tool ?? ev.name, state: ev.state, brief: ev.brief })
+              if (ev.callId) openTool.delete(ev.callId)
+            }
+          }
+          break
+        }
+        case 'usage':
+          usage.promptTokens += ev.promptTokens
+          usage.completionTokens += ev.completionTokens
+          break
+        case 'error':
+          throw new Error(ev.message)
+      }
+    }
+
+    const exit = await new Promise<{ code: number | null; err?: Error }>((resolve) => {
+      let buf = ''
+      child.stdout!.setEncoding('utf8')
+      child.stdout!.on('data', (chunk: string) => {
+        buf += chunk
+        let i: number
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i)
+          buf = buf.slice(i + 1)
+          if (!line.trim()) continue
+          for (const ev of backend.parseLine(line)) {
+            try {
+              handleEvent(ev)
+            } catch (e: any) {
+              resolve({ code: -1, err: e })
+              onAbort()
+              return
+            }
+          }
+        }
+      })
+      child.on('error', (e: any) => resolve({ code: -1, err: e }))
+      child.on('close', (code) => {
+        if (buf.trim()) {
+          for (const ev of backend.parseLine(buf)) {
+            try {
+              handleEvent(ev)
+            } catch (e: any) {
+              resolve({ code: code ?? -1, err: e })
+              return
+            }
+          }
+        }
+        resolve({ code })
+      })
+      if (inv.stdin != null) {
+        child.stdin!.write(inv.stdin)
+      }
+      child.stdin!.end()
+    })
+
+    signal.removeEventListener('abort', onAbort)
+
+    if (signal.aborted) return finishAborted()
+    if (exit.err) {
+      const e: any = exit.err
+      if (e.code === 'ENOENT') {
+        return finishFailed(`找不到可执行文件「${backend.bin}」。请确认本机已安装该 CLI，或改用其他后端`)
+      }
+      throw e
+    }
+    if ((exit.code ?? 0) !== 0) {
+      const tail = stderrBuf.trim().split('\n').slice(-3).join(' ').slice(0, 200)
+      return finishFailed(`CLI 进程退出（code ${exit.code}）${tail ? '：' + tail : ''}`)
+    }
+
+    const meta: MessageMeta = { ...metaSeed }
+    if (usage.promptTokens || usage.completionTokens) meta.usage = usage
+    if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
+    store.updateMessage(messageId, full, meta)
+    store.recordUsage({
+      conversationId,
+      agentId: agent.id,
+      purpose: toolCallsMeta.length ? 'task' : 'chat',
+      provider: `cli:${backend.kind}`,
+      model: backend.label,
+      ...usage,
+    })
+    emit.broadcast({ type: 'message.completed', messageId, content: full, meta })
+    return { messageId, content: full, meta, handoff: null, aborted: false, failed: false }
+  } catch (err: any) {
+    if (signal.aborted) return finishAborted()
+    const text = typeof err?.message === 'string' && err.code ? err.message : `CLI 执行失败：${String(err?.message ?? err)}`
+    return finishFailed(text)
+  }
+}

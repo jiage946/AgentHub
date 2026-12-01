@@ -42,3 +42,15 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - **管理工具**（`tools/admin.ts`）：只注入给父智能体，与普通工具的区别是需要执行上下文（当前会话 id、调用者）。工具返回值是给模型看的中文。
 - **父提示词迁移**：`seed()` 检测到旧提示词（不含 `create_agent`）时一次性升级；用户自定义过的新版提示词不会被覆盖。
 - **调度器降级**：调度 LLM 调用失败 = 返回"无人接话"，不打断群聊；决策理由存在系统消息 meta.dispatch，UI 灰色行展示。
+
+## v0.10 CLI 编程智能体后端
+
+- **入口分流**：`runAgentTurn` 顶部按 `agent.backend==='cli'` 转交 `cliRunner.runCliTurn`；其余链路（消息落库、WS 事件、任务卡、停止、用量）与模型 API 完全共用。
+- **适配器**：`server/src/cliAgents/{dsh,codex,claude}.ts` 各自实现 `build()`（拼命令行）与 `parseLine()`（各家 JSONL → 统一 `CliParsedEvent`）。未识别事件一律忽略，向前兼容 CLI 升级。Codex/Claude 按公开 stream-json 文档实现，待装好 CLI 后实测校准。
+- **工作区**：CLI 进程 `cwd = agent.workspace`（绝对路径，创建/编辑时校验格式，运行前校验存在）。DSH 用 `dsh headless --json --approval-policy never --permission-mode workspace-write`，任务文本走 stdin。
+- **会话续接**：适配器解析出的 session id 存 `cli_sessions(conversation_id, agent_id)`，下一条消息带 `--session-id/--resume` 续接；修改 CLI 类型或工作区时清空该智能体的全部映射。
+- **角色设定**：CLI 无系统提示参数，首轮把 `systemPrompt` 以 `[角色设定]` 块注入任务文本；续接轮靠 CLI 自身记忆。
+- **触发文本**：`lastTriggerText` 取最近一条非本智能体的可见消息（支持用户直接发消息与群里接力/@ 两种触发）。
+- **停止**：AbortSignal → SIGTERM，5 秒后 SIGKILL；已产出文本保留（`meta.stopped`）。
+- **可用性探测**：`GET /api/cli-backends` 对每个 bin 跑 `--version`（8s 超时），编辑器展示 ✓/✗。
+- **已知边界**：CLI 智能体不提供 handoff；群自动接话的"要不要说话"判定仍走主智能体模型，不受后端影响。

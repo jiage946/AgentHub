@@ -19,6 +19,9 @@ export interface SettingsDto {
   defaultModelId: string | null
 }
 
+/** CLI 编程智能体后端类型 */
+export type CliBackendKind = 'dsh' | 'codex' | 'claude'
+
 export interface AgentDto {
   id: string
   name: string
@@ -34,6 +37,11 @@ export interface AgentDto {
   isParent: boolean
   archived: boolean
   createdAt: number
+  /** provider=模型 API（默认）| cli=本机 CLI 编程智能体（带工作区） */
+  backend: 'provider' | 'cli'
+  cliKind: CliBackendKind | null
+  /** CLI 后端的绝对工作区路径（进程 cwd） */
+  workspace: string | null
 }
 
 export interface MemberDto {
@@ -135,6 +143,19 @@ export interface AgentInput {
   modelId?: string | null
   params?: { temperature?: number }
   tools?: string[]
+  backend?: 'provider' | 'cli'
+  cliKind?: CliBackendKind | null
+  workspace?: string | null
+}
+
+/** 本机 CLI 后端的探测结果（供前端编辑器展示可用性） */
+export interface CliBackendInfo {
+  kind: CliBackendKind
+  label: string
+  bin: string
+  available: boolean
+  version?: string
+  hint?: string
 }
 
 export interface TestResult {

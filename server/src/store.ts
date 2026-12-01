@@ -4,6 +4,7 @@ import { AppError, badRequest, jsonParse, newId, notFound, now, USER_MEMBER } fr
 import type {
   AgentDto,
   AgentInput,
+  CliBackendKind,
   ConversationDto,
   MemberDto,
   MessageDto,
@@ -204,6 +205,9 @@ export interface AgentRaw {
   isParent: boolean
   archived: boolean
   createdAt: number
+  backend: 'provider' | 'cli'
+  cliKind: CliBackendKind | null
+  workspace: string | null
 }
 
 function rowToAgent(r: Row): AgentRaw {
@@ -222,6 +226,9 @@ function rowToAgent(r: Row): AgentRaw {
     isParent: b(r.is_parent),
     archived: b(r.archived),
     createdAt: Number(r.created_at),
+    backend: (r.backend === 'cli' ? 'cli' : 'provider') as 'provider' | 'cli',
+    cliKind: (r.cli_kind === 'dsh' || r.cli_kind === 'codex' || r.cli_kind === 'claude' ? r.cli_kind : null) as CliBackendKind | null,
+    workspace: s(r.workspace),
   }
 }
 
@@ -240,6 +247,9 @@ export function agentToDto(a: AgentRaw): AgentDto {
     isParent: a.isParent,
     archived: a.archived,
     createdAt: a.createdAt,
+    backend: a.backend,
+    cliKind: a.cliKind,
+    workspace: a.workspace,
   }
 }
 
@@ -277,7 +287,19 @@ export function createAgent(input: AgentInput): AgentDto {
   const name = String(input?.name ?? '').trim()
   if (!name) throw badRequest('智能体名称不能为空')
   const systemPrompt = String(input?.systemPrompt ?? '').trim()
-  if (!systemPrompt) throw badRequest('系统设定不能为空')
+  const backend = input?.backend === 'cli' ? 'cli' : 'provider'
+  if (backend === 'provider' && !systemPrompt) throw badRequest('系统设定不能为空')
+  let cliKind: CliBackendKind | null = null
+  let workspace: string | null = null
+  if (backend === 'cli') {
+    cliKind = input?.cliKind ?? null
+    if (cliKind !== 'dsh' && cliKind !== 'codex' && cliKind !== 'claude') {
+      throw badRequest('CLI 智能体需要选择具体的 CLI（dsh / codex / claude）')
+    }
+    workspace = String(input?.workspace ?? '').trim() || null
+    if (!workspace) throw badRequest('CLI 智能体需要填写工作区路径（绝对路径）')
+    if (!workspace.startsWith('/')) throw badRequest('工作区必须是绝对路径')
+  }
   const modelMode = input?.modelMode === 'custom' ? 'custom' : 'inherit'
   const providerId = modelMode === 'custom' ? String(input?.providerId ?? '') || null : null
   const modelId = modelMode === 'custom' ? String(input?.modelId ?? '') || null : null
@@ -288,8 +310,8 @@ export function createAgent(input: AgentInput): AgentDto {
   const kind = input?.kind === 'tool' ? 'tool' : 'role'
   const id = newId('agent-')
   db.prepare(
-    `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, provider_id, model_id, params, tools, kind, is_parent, archived, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
+    `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, provider_id, model_id, params, tools, kind, backend, cli_kind, workspace, is_parent, archived, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
   ).run(
     id,
     name,
@@ -302,6 +324,9 @@ export function createAgent(input: AgentInput): AgentDto {
     JSON.stringify(params),
     JSON.stringify(tools),
     kind,
+    backend,
+    cliKind,
+    workspace,
     now(),
   )
   return agentToDto(getAgentRaw(id))
@@ -343,9 +368,27 @@ export function updateAgent(id: string, patch: AgentInput): AgentDto {
   }
   const kind = patch.kind === 'tool' ? 'tool' : patch.kind === 'role' ? 'role' : a.kind
 
+  let backend = a.backend
+  let cliKind = a.cliKind
+  let workspace = a.workspace
+  if (patch.backend !== undefined) backend = patch.backend === 'cli' ? 'cli' : 'provider'
+  if (patch.cliKind !== undefined) cliKind = patch.cliKind
+  if (patch.workspace !== undefined) workspace = String(patch.workspace).trim() || null
+  if (backend === 'cli') {
+    if (cliKind !== 'dsh' && cliKind !== 'codex' && cliKind !== 'claude') throw badRequest('CLI 智能体需要选择具体的 CLI（dsh / codex / claude）')
+    if (!workspace) throw badRequest('CLI 智能体需要填写工作区路径（绝对路径）')
+    if (!workspace.startsWith('/')) throw badRequest('工作区必须是绝对路径')
+  } else {
+    cliKind = null
+    workspace = null
+  }
+  // CLI 配置变化会让既有 CLI 会话上下文失效：清掉，下条消息从头开新会话
+  const cliCfgChanged = backend !== a.backend || cliKind !== a.cliKind || workspace !== a.workspace
+  if (cliCfgChanged) db.prepare('DELETE FROM cli_sessions WHERE agent_id = ?').run(id)
+
   db.prepare(
-    'UPDATE agents SET name = ?, avatar = ?, tagline = ?, system_prompt = ?, model_mode = ?, provider_id = ?, model_id = ?, params = ?, tools = ?, kind = ? WHERE id = ?',
-  ).run(name, avatar, tagline, systemPrompt, modelMode, providerId, modelId, paramsJson, toolsJson, a.isParent ? 'role' : kind, id)
+    'UPDATE agents SET name = ?, avatar = ?, tagline = ?, system_prompt = ?, model_mode = ?, provider_id = ?, model_id = ?, params = ?, tools = ?, kind = ?, backend = ?, cli_kind = ?, workspace = ? WHERE id = ?',
+  ).run(name, avatar, tagline, systemPrompt, modelMode, providerId, modelId, paramsJson, toolsJson, a.isParent ? 'role' : kind, backend, cliKind, workspace, id)
   return agentToDto(getAgentRaw(id))
 }
 
@@ -354,6 +397,32 @@ export function archiveAgent(id: string) {
   const a = getAgentRaw(id)
   if (a.isParent) throw badRequest('主智能体不能归档')
   db.prepare('UPDATE agents SET archived = 1 WHERE id = ?').run(id)
+}
+
+// ---------------- CLI 会话映射 ----------------
+export function getCliSession(conversationId: string, agentId: string): string | null {
+  const r = db.prepare('SELECT session_id FROM cli_sessions WHERE conversation_id = ? AND agent_id = ?').get(conversationId, agentId)
+  return r ? String((r as Row).session_id) : null
+}
+
+export function saveCliSession(conversationId: string, agentId: string, sessionId: string) {
+  db.prepare(
+    `INSERT INTO cli_sessions (conversation_id, agent_id, session_id, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(conversation_id, agent_id) DO UPDATE SET session_id = excluded.session_id, updated_at = excluded.updated_at`,
+  ).run(conversationId, agentId, sessionId, now())
+}
+
+/** 本轮触发文本：最近一条非本智能体发出的可见消息（用户消息或接力/@ 它的智能体消息） */
+export function lastTriggerText(conversationId: string, excludeAgentId: string): string | null {
+  const r = db
+    .prepare(
+      `SELECT content FROM messages
+       WHERE conversation_id = ? AND kind = 'text' AND sender_type != 'system'
+         AND (sender_agent_id IS NULL OR sender_agent_id != ?)
+       ORDER BY created_at DESC, id DESC LIMIT 1`,
+    )
+    .get(conversationId, excludeAgentId) as Row | undefined
+  return r ? String(r.content ?? '') : null
 }
 
 // ---------------- 模型解析 ----------------

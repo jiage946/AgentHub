@@ -1,0 +1,66 @@
+// Claude Code CLI（claude -p --output-format stream-json）适配器。
+// 事件：system.init(session_id) / assistant(content[]) / user(tool_result) / result。
+import type { CliBackendDef } from './types.ts'
+import { briefify } from './types.ts'
+
+export const claudeBackend: CliBackendDef = {
+  kind: 'claude',
+  label: 'Claude Code',
+  bin: 'claude',
+  hint: 'claude -p stream-json，工作区即 cwd；需已登录或 ANTHROPIC_API_KEY',
+  build({ prompt, sessionId }) {
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--dangerously-skip-permissions']
+    if (sessionId) args.push('--resume', sessionId)
+    args.push(prompt)
+    return { cmd: 'claude', args }
+  },
+  parseLine(line) {
+    let e: any
+    try {
+      e = JSON.parse(line)
+    } catch {
+      return []
+    }
+    if (e.type === 'system' && e.subtype === 'init' && e.session_id) {
+      return [{ type: 'session', sessionId: String(e.session_id) }]
+    }
+    if (e.type === 'assistant') {
+      const content = e.message?.content
+      if (!Array.isArray(content)) return []
+      const out: any[] = []
+      for (const block of content) {
+        if (block.type === 'text' && typeof block.text === 'string' && block.text) {
+          out.push({ type: 'text', text: block.text })
+        } else if (block.type === 'tool_use') {
+          out.push({ type: 'tool', callId: String(block.id ?? ''), name: String(block.name ?? '工具'), state: 'running', brief: briefify(block.input) })
+        }
+      }
+      return out
+    }
+    if (e.type === 'user') {
+      const content = e.message?.content
+      if (!Array.isArray(content)) return []
+      const out: any[] = []
+      for (const block of content) {
+        if (block.type === 'tool_result') {
+          const isErr = block.is_error ? 'error' : 'done'
+          const text = typeof block.content === 'string' ? block.content : Array.isArray(block.content) ? block.content.map((c: any) => c.text ?? '').join('') : ''
+          out.push({ type: 'tool', callId: String(block.tool_use_id ?? ''), name: '', state: isErr, brief: String(text).replace(/\s+/g, ' ').slice(0, 60) })
+        }
+      }
+      return out
+    }
+    if (e.type === 'result') {
+      const u = e.total_usage ?? e.usage ?? {}
+      const events: any[] = []
+      if (e.is_error || (e.subtype && e.subtype !== 'success')) {
+        events.push({ type: 'error', message: String(e.result ?? e.subtype ?? 'Claude 运行失败') })
+      } else if (typeof e.result === 'string' && e.result) {
+        events.push({ type: 'final', text: e.result })
+      }
+      events.push({ type: 'usage', promptTokens: Number(u.input_tokens) || 0, completionTokens: Number(u.output_tokens) || 0 })
+      return events
+    }
+    return []
+  },
+}

@@ -68,6 +68,8 @@ export const api = {
     list: () => http<ToolInfoDto[]>('/api/tools'),
   },
 
+  cliBackends: () => http<import('../../shared/protocol.ts').CliBackendInfo[]>('/api/cli-backends'),
+
   usage: {
     get: () => http<import('../../shared/protocol.ts').UsageSummary>('/api/usage'),
   },
