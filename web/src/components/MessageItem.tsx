@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useStore } from '../store.ts'
@@ -61,9 +61,11 @@ function splitAsk(text: string): Seg[] {
   return out
 }
 
-function AskCard({ block, disabled }: { block: string; disabled?: boolean }) {
-  const send = useStore((s) => s.send)
-  const [picked, setPicked] = useState<string | null>(null)
+interface ParsedAsk {
+  question: string
+  options: string[]
+}
+function parseAsk(block: string): ParsedAsk {
   const lines = block.split('\n').map((l) => l.trim()).filter(Boolean)
   const options: string[] = []
   const question: string[] = []
@@ -72,33 +74,81 @@ function AskCard({ block, disabled }: { block: string; disabled?: boolean }) {
     if (m) options.push(m[1]!)
     else question.push(l)
   }
-  if (picked !== null) {
-    return (
-      <div className="my-2 rounded-lg border border-indigo-500/20 bg-indigo-500/[0.04] p-3 text-xs text-slate-500">
-        ❓ {question.join(' ')}
-        <div className="mt-1.5">已回答：<span className="text-indigo-300">{picked}</span></div>
-      </div>
-    )
+  return { question: question.join(' '), options }
+}
+
+/** 单题：点选项直接发送；多题：逐题点选（可改），选齐后合成一条发送 */
+function AskGroup({ blocks, disabled }: { blocks: string[]; disabled?: boolean }) {
+  const send = useStore((s) => s.send)
+  const parsed = useMemo(() => blocks.map(parseAsk), [blocks])
+  const single = parsed.length === 1
+  const [picks, setPicks] = useState<(string | null)[]>(() => parsed.map(() => null))
+  const [sent, setSent] = useState(false)
+  const allPicked = picks.every((p) => p !== null)
+
+  const click = (qi: number, opt: string) => {
+    if (disabled || sent) return
+    if (single) {
+      setPicks([opt])
+      setSent(true)
+      send(opt)
+      return
+    }
+    setPicks((prev) => {
+      const next = [...prev]
+      next[qi] = next[qi] === opt ? null : opt
+      return next
+    })
   }
+
+  const sendAll = () => {
+    if (!allPicked || disabled) return
+    const combined = parsed.map((q, i) => `${i + 1}. ${q.question}：${picks[i]}`).join('\n')
+    setSent(true)
+    send(combined)
+  }
+
   return (
-    <div className="my-2 rounded-lg border border-indigo-500/30 bg-indigo-500/[0.06] p-3">
-      <div className="mb-2 text-sm font-medium text-slate-100">❓ {question.join(' ')}</div>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((o) => (
+    <div className="my-2">
+      {parsed.map((q, qi) => (
+        <div key={qi} className="mb-2 rounded-lg border border-indigo-500/30 bg-indigo-500/[0.06] p-3">
+          <div className="mb-2 text-sm font-medium text-slate-100">
+            {!single && <span className="mr-1 text-indigo-300">{qi + 1}.</span>}❓ {q.question}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {q.options.map((o) => {
+              const chosen = picks[qi] === o
+              return (
+                <button
+                  key={o}
+                  disabled={disabled || sent}
+                  onClick={() => click(qi, o)}
+                  className={`rounded-full border px-3 py-1 text-xs transition disabled:opacity-50 ${
+                    chosen
+                      ? 'border-indigo-400 bg-indigo-500 text-white'
+                      : 'border-indigo-400/40 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500/30'
+                  }`}
+                >
+                  {o}
+                </button>
+              )
+            })}
+          </div>
+          {sent && <div className="mt-2 text-[11px] text-slate-500">已回答：<span className="text-indigo-300">{picks[qi]}</span></div>}
+        </div>
+      ))}
+      {!single && !sent && (
+        <div className="flex items-center gap-2 px-1">
           <button
-            key={o}
-            disabled={disabled}
-            onClick={() => {
-              setPicked(o)
-              send(o)
-            }}
-            className="rounded-full border border-indigo-400/40 bg-indigo-500/10 px-3 py-1 text-xs text-indigo-200 transition hover:bg-indigo-500/30 disabled:opacity-40"
+            disabled={!allPicked || disabled}
+            onClick={sendAll}
+            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:opacity-40"
           >
-            {o}
+            {allPicked ? '发送回答' : `已选 ${picks.filter(Boolean).length}/${parsed.length}（选完可发送）`}
           </button>
-        ))}
-      </div>
-      <div className="mt-1.5 text-[10px] text-slate-500">也可以点输入框自己回答</div>
+          <span className="text-[10px] text-slate-500">也可以点输入框自己回答</span>
+        </div>
+      )}
     </div>
   )
 }
@@ -209,15 +259,18 @@ export default function MessageItem({ m }: { m: UiMsg }) {
             </div>
           ) : m.content ? (
             <div className={`md prose prose-invert prose-sm max-w-none ${m.streaming ? 'cursor-blink' : ''}`}>
-              {splitAsk(m.content).map((sg, i) =>
-                sg.t === 'ask' ? (
-                  <AskCard key={`a${i}`} block={sg.v} disabled={m.streaming} />
-                ) : sg.v.trim() ? (
+              {(() => {
+                const segs = splitAsk(m.content)
+                const askBlocks = segs.filter((x) => x.t === 'ask').map((x) => x.v)
+                let askPlaced = false
+                return segs.map((sg, i) =>
+                  sg.t === 'ask' ? (askPlaced ? null : ((askPlaced = true), <AskGroup key={`a${i}`} blocks={askBlocks} disabled={m.streaming} />)) : sg.v.trim() ? (
                   <ReactMarkdown key={`t${i}`} remarkPlugins={[remarkGfm]} components={{ img: ZoomImg as any }}>
                     {sg.v}
                   </ReactMarkdown>
                 ) : null,
-              )}
+                )
+              })()}
             </div>
           ) : null}
           {m.errorText && (
