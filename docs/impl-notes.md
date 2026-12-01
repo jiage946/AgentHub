@@ -285,3 +285,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 上下文=整个群的聊天（不是各说各的）：模型成员每轮拿全群最近 50 条（含群事件），自己的发言以 assistant 角色、他人以 user 角色加"（成员·名字）/（用户·真人）"前缀，系统提示配【群聊环境】（群名/名单/归属规则）；长会话走记忆压缩。
 - CLI 成员（工作群主智能体）：自身 CLI 会话记忆 + 全群增量简报（groupBriefingForCli，自上次发言后所有人说的，排除自己）。缺群名/名单/规则 → withGroupBriefing 现在每轮前置【群聊环境】短说明（store.groupMemberNames 出名单，自己标注"这是你自己"）。
 - 实测：认知测试群 @主智能体 "你在哪个群里？都有谁？" → "我在群聊「认知测试群」里，成员有主智能体（我）和书生。"
+
+## v0.24.2 群内长按头像 @ 提及
+
+- `web/src/useLongPress.ts`：pointerdown 450ms 触发（移动>12px 取消、右键菜单屏蔽、支持 navigator.vibrate 反馈）。
+- 桥接：`mentionAgent(name)` 广播 window CustomEvent `ah-mention`；Composer 监听后在 textarea 光标处插入 `@名字 `（selectionStart 定位，无光标则追加），focus + autoResize。
+- 挂点：MessageItem 智能体头像（仅群聊，isGroup 从 store 判定）+ GroupDrawer 成员列表头像（用户自己的行不挂）。
+- 实测：群设置长按主智能体头像 → 输入框出现 `@主智能体 `。消息头像同机制（同群有历史消息时生效）。

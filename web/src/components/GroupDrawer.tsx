@@ -1,10 +1,20 @@
 import { useState } from 'react'
 import { useStore } from '../store.ts'
+import { useLongPress, mentionAgent } from '../useLongPress.ts'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
 import type { ConversationDto } from '../../../shared/protocol.ts'
 
 const inputCls =
   'w-full rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-xs outline-none focus:border-indigo-500/50'
+
+function MemberAvatar({ avatar, name }: { avatar: string; name: string }) {
+  const lp = useLongPress(() => mentionAgent(name))
+  return (
+    <span {...lp} title="长按：@ 提及 TA" className="cursor-pointer select-none text-base transition-transform active:scale-90">
+      {avatar}
+    </span>
+  )
+}
 
 export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
   const agents = useStore((s) => s.agents)
@@ -86,7 +96,11 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
           <div className="space-y-1">
             {conv.members.map((m) => (
               <div key={m.agentId} className="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-white/5">
-                <span className="select-none text-base">{m.avatar}</span>
+                {m.agentId === USER_MEMBER ? (
+                  <span className="select-none text-base">{m.avatar}</span>
+                ) : (
+                  <MemberAvatar avatar={m.avatar} name={m.name} />
+                )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{m.name}</span>
                   {m.agentId !== USER_MEMBER && (

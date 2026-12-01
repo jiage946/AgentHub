@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
 import { api } from '../api.ts'
 import RunModeChip from './RunModeChip.tsx'
@@ -101,6 +101,37 @@ export default function Composer() {
       ta.current?.focus()
     })
   }
+
+  // 群内长按头像 → 在光标处插入 @名字
+  useEffect(() => {
+    const h = (e: Event) => {
+      const name = (e as CustomEvent<string>).detail
+      if (!name) return
+      const el = ta.current
+      if (!el) return
+      const t = `@${name} `
+      const pos = el.selectionStart ?? undefined
+      setValue((v) => {
+        const p0 = pos === undefined || pos === null || pos > v.length ? v.length : pos
+        queueMicrotask(() => {
+          requestAnimationFrame(() => {
+            el.focus()
+            const np = p0 + t.length
+            try {
+              el.setSelectionRange(np, np)
+            } catch {
+              /* noop */
+            }
+            autoResize()
+          })
+        })
+        return v.slice(0, p0) + t + v.slice(p0)
+      })
+    }
+    window.addEventListener('ah-mention', h)
+    return () => window.removeEventListener('ah-mention', h)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const onPickFile = async (file: File | undefined) => {
     if (!file) return

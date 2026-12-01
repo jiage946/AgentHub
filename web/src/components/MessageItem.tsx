@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useStore } from '../store.ts'
+import { useLongPress, mentionAgent } from '../useLongPress.ts'
 import type { UiMsg } from '../store.ts'
 
 const fmtTime = (ts: number) =>
@@ -216,6 +217,8 @@ function JudgmentLine({ m }: { m: UiMsg }) {
 }
 
 export default function MessageItem({ m }: { m: UiMsg }) {
+  const isGroup = useStore((s) => s.conversations.find((c) => c.id === s.activeId)?.kind === 'group')
+  const avatarLongPress = useLongPress(() => mentionAgent(m.agentName || '智能体'))
   if (m.senderType === 'system' || m.kind === 'system') {
     if (m.meta?.judgments) return <JudgmentLine m={m} />
     return <div className="py-1 text-center text-xs text-slate-500">{m.content}</div>
@@ -240,7 +243,11 @@ export default function MessageItem({ m }: { m: UiMsg }) {
 
   return (
     <div className="flex items-start gap-3">
-      <div className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-white/10 text-base">
+      <div
+        {...(isGroup ? avatarLongPress : {})}
+        title={isGroup ? '长按：@ 提及 TA' : undefined}
+        className={`flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-white/10 text-base ${isGroup ? 'cursor-pointer active:scale-90' : ''} transition-transform`}
+      >
         {m.agentAvatar ?? '🤖'}
       </div>
       <div className="min-w-0 max-w-[85%] flex-1">
