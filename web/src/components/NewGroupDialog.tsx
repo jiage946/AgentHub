@@ -54,17 +54,16 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   const parent = agents.find((a) => a.isParent)
   const wsValid = workspace.trim().startsWith('/') && workspace.trim().length > 1
 
+  const parentSelected = !!parent && selected.has(parent.id)
   const submit = async () => {
     if (selected.size === 0) return
-    // 工作群：主智能体必须在群里（它是那双"动手"的手）
-    const memberIds = [...selected]
-    if (work && parent && !memberIds.includes(parent.id)) memberIds.push(parent.id)
-    const conv = await createGroup(title, memberIds)
-    if (conv && work) await setCliMode(conv.id, cliKind, workspace.trim(), permission || null)
+    // 主智能体默认不加入；勾选了它，工作区设置才生效（它是唯一吃"群工作区"配置的角色）
+    const conv = await createGroup(title, [...selected])
+    if (conv && work && parentSelected) await setCliMode(conv.id, cliKind, workspace.trim(), permission || null)
     onClose()
   }
 
-  const canSubmit = selected.size > 0 && (!work || wsValid)
+  const canSubmit = selected.size > 0 && (!work || !parentSelected || wsValid)
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
@@ -204,6 +203,11 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
                   </option>
                 ))}
               </select>
+              {!parentSelected && (
+                <p className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-2 py-1.5 text-[10px] leading-relaxed text-amber-200/80">
+                  未勾选主智能体：工作区设置不会生效，创建的就是「各成员用自己的配置干活」的群（需要时可在群设置里邀请主智能体再配工作区）。
+                </p>
+              )}
               <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
                 其他成员都用各自配置发言（模型 API 或各自的 CLI+目录），这里只给主智能体配手。群里 <b className="text-slate-400">@主智能体</b> 时它经该引擎在工作区干活；
                 不 @ 就不动手（避免每条闲聊都起进程）。其他成员照常讨论，看得到它做了什么、可以点评。
@@ -227,7 +231,7 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
                   <span className="min-w-0">
                     <span className="font-medium">{a.name}</span>
                     {a.isParent && <span className="ml-1.5 rounded bg-indigo-500/20 px-1 py-0.5 text-[10px] text-indigo-300">主</span>}
-                    {work && a.isParent && <span className="ml-1 text-[10px] text-emerald-400">工作群自动包含</span>}
+                    {work && a.isParent && !parentSelected && <span className="ml-1 text-[10px] text-slate-500">勾选后可为其配工作区</span>}
                     <span className="block truncate text-xs text-slate-500">{a.tagline || '（无简介）'}</span>
                   </span>
                 </label>
