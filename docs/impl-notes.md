@@ -125,3 +125,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - cliRunner：累积 `thinkingAcc`（尾部截断 20k）→ 实时广播 `message.thinking {messageId,text}` → 完成/中止时写入 `meta.thinking` 持久化（messages.meta JSON）。
 - 前端：store 处理 message.thinking 追加到流式消息 meta；MessageItem `ThinkingCard` 折叠区——仍在思考且无正文时自动展开（"正在思考…"），正文开始输出后收起为可展开条目；位于工具步骤卡之上。
 - 普通聊天（模型 API 路径）不受影响：streamChat 未接 reasoning（按需求仅工作区显示）。
+
+## v0.15.1 思考过程改用中文
+
+- 思考文本是模型原始推理流，无法事后"翻译"，只能引导模型用中文推理：
+  - 通用：`cliRunner.buildPrompt` 首轮注入 `[输出约定] 请始终使用中文进行思考与回答…`（原先仅在有角色设定时才注入首轮块，现在无角色设定也注入）；CLI 会话记忆会延续到后续轮次。
+  - Claude Code 额外每轮带 `--append-system-prompt`（含续接会话，约束更稳）。
+- 尽力而为：纯数学/代码类推理中符号与术语仍会夹杂英文，属正常现象。

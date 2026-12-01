@@ -9,14 +9,19 @@ import type { CliParsedEvent } from './cliAgents/types.ts'
 import type { MessageMeta, SkillDto } from '../../shared/protocol.ts'
 import type { TurnEvents, TurnResult } from './runner.ts'
 
+/** 语言约定：要求思考过程与回答都使用中文（首轮注入，CLI 会话记忆会延续） */
+const LANG_NOTE = '[输出约定] 请始终使用中文进行思考与回答——包括内部推理/思考过程，不要用英文。'
+
 /** 首轮把角色设定注入任务文本（CLI 没有系统提示参数；续接轮次靠其自身会话记忆） */
 function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skill: SkillDto | null): string {
   let text = userText
   if (skill) {
     text = `【技能：${skill.emoji} ${skill.name}】请严格按以下技能说明处理：\n${skill.content}\n\n${text}`
   }
-  if (!sessionId && agent.systemPrompt.trim()) {
-    return `[角色设定]\n${agent.systemPrompt.trim()}\n[/角色设定]\n\n${text}`
+  if (!sessionId) {
+    const role = agent.systemPrompt.trim()
+    const head = role ? `[角色设定]\n${role}\n[/角色设定]\n\n${LANG_NOTE}` : LANG_NOTE
+    return `${head}\n\n${text}`
   }
   return text
 }
