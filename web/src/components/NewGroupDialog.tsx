@@ -85,17 +85,26 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
 
           {work && (
             <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
-              <div className="mb-2 flex gap-1.5">
-                {(['dsh', 'codex', 'claude'] as CliBackendKind[]).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setCliKind(k)}
-                    className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] transition ${cliKind === k ? 'border-emerald-500 bg-emerald-500/10 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
-                  >
-                    {CLI_LABEL[k]}
-                  </button>
-                ))}
+              <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-500">
+                <span>主智能体的执行引擎：<span className="text-emerald-300">{CLI_LABEL[cliKind]}</span></span>
+                <details className="relative">
+                  <summary className="cursor-pointer list-none rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-400 hover:bg-white/5">
+                    更换 ▾
+                  </summary>
+                  <div className="absolute left-0 top-full z-10 mt-1 w-44 rounded-lg border border-white/10 bg-[#161b24] p-1 shadow-xl">
+                    {(['dsh', 'codex', 'claude'] as CliBackendKind[]).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setCliKind(k)}
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left text-[11px] transition ${cliKind === k ? 'bg-emerald-500/10 text-emerald-300' : 'text-slate-300 hover:bg-white/5'}`}
+                      >
+                        {CLI_LABEL[k]}
+                        {cliKind === k && <span className="ml-auto">✓</span>}
+                      </button>
+                    ))}
+                  </div>
+                </details>
               </div>
               <label className="mb-1 block text-xs text-slate-400">工作区绝对路径 *</label>
               <input
@@ -118,7 +127,7 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </select>
               <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
-                主智能体会自动加入群里。群里 <b className="text-slate-400">@主智能体</b> 时它经该 CLI 在工作区干活；
+                其他成员都用各自配置发言（模型 API 或各自的 CLI+目录），这里只给主智能体配手。群里 <b className="text-slate-400">@主智能体</b> 时它经该引擎在工作区干活；
                 不 @ 就不动手（避免每条闲聊都起进程）。其他成员照常讨论，看得到它做了什么、可以点评。
                 创建后可在输入框的模式芯片里改目录浏览选择；首条消息后模式锁定。
               </p>

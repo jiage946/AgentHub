@@ -161,3 +161,7 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 群聊上下文同步：`cli_sessions` 加 `context_upto` 水位列；`store.groupBriefingForCli(conv, agent)` 取"上次进场之后"的消息（排除 system 与自己的发言），格式化为【群聊近况】+【给你的任务】拼进 userText（runner 两个 CLI 分支统一经 withGroupBriefing）。水位在构建时推进，执行期间新消息留给下次；无行时先插占位行（getCliSession 空串按 null 处理）。
 - 建群锁定 bug 修复：模式锁的"已开始"判定排除系统消息（建群会插"加入"系统行，否则新群永远设不了模式）。
 - UI：NewGroupDialog 加群类型二选一 + CLI/路径/权限设置（工作群自动把主智能体拉进群）；createGroup 返回创建的会话供链式 setCliMode；Composer 运行模式芯片条件放宽为"成员含主智能体的任意会话"；侧栏 wsPathOf 对带 cliKind 的群直接归目录组。建群对话框同样去掉遮罩关闭。
+
+## v0.17.1 建群对话框引擎选择降噪
+
+- 用户反馈两连：①工作群为何要选 CLI → 三按钮收进「执行引擎：DeepSeek Harness [更换▾]」紧凑行；②澄清概念——群成员本来就各用自己的后端发言（实测同群 A=DSH、B=Claude 各自应答，meta.model 正确），工作群的引擎只为主智能体配置。文案改为「主智能体的执行引擎」并注明其他成员用各自配置。
