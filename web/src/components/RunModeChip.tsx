@@ -35,7 +35,7 @@ function PermChip({ conv }: { conv: ConversationDto }) {
 
   const pick = async (v: CliPermission | null) => {
     setBusy(true)
-    await setCliMode(conv.id, conv.cliKind ?? null, conv.cliWorkspace ?? null, v)
+    await setCliMode(conv.id, conv.cliKind ?? null, conv.cliWorkspace ?? null, v, conv.cliModel ?? null)
     setBusy(false)
     setOpen(false)
   }
@@ -83,12 +83,14 @@ function PermChip({ conv }: { conv: ConversationDto }) {
 export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const setCliMode = useStore((s) => s.setCliMode)
   const showToast = useStore((s) => s.showToast)
+  const providers = useStore((s) => s.providers)
   const msgs = useStore((s) => s.messages[conv.id])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [backends, setBackends] = useState<CliBackendInfo[] | null>(null)
   const [ws, setWs] = useState(conv.cliWorkspace ?? '/workspaces/')
   const [browse, setBrowse] = useState<{ path: string; parent: string | null; dirs: { name: string; path: string }[] } | null>(null)
+  const [pending, setPending] = useState<CliBackendKind | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
   const active = conv.cliKind ?? null
@@ -96,7 +98,8 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
 
   useEffect(() => {
     setWs(conv.cliWorkspace ?? '/workspaces/')
-  }, [conv.id, conv.cliWorkspace])
+    setPending(null)
+  }, [conv.id])
 
   useEffect(() => {
     if (!open) return
@@ -120,10 +123,18 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
 
   const apply = async (kind: CliBackendKind | null, workspace?: string) => {
     setBusy(true)
-    const ok = await setCliMode(conv.id, kind, kind ? workspace ?? ws : null, kind ? conv.cliPermission ?? null : null)
+    const ok = await setCliMode(conv.id, kind, kind ? workspace ?? ws : null, kind ? conv.cliPermission ?? null : null, kind ? conv.cliModel ?? null : null)
     setBusy(false)
     if (ok) showToast(kind ? `已切换：${LABEL[kind]} · ${workspace ?? ws}` : '已切回模型 API', 'info')
     if (ok && kind === null) setOpen(false)
+  }
+
+  const applyModel = async (ref: string | null) => {
+    if (!active) return
+    setBusy(true)
+    const ok = await setCliMode(conv.id, active, conv.cliWorkspace, conv.cliPermission ?? null, ref)
+    setBusy(false)
+    if (ok) showToast(ref ? `模型已切换：${ref.split('::')[1]}` : '已改回 CLI 自身账号', 'info')
   }
 
   const createAndUse = async () => {
@@ -132,7 +143,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
     setBusy(true)
     try {
       await api.mkdirWorkspace(p)
-      if (await setCliMode(conv.id, active ?? 'dsh', p, conv.cliPermission ?? null)) showToast(`已创建并切换：${p}`, 'info')
+      if (await setCliMode(conv.id, pending ?? active ?? 'dsh', p, conv.cliPermission ?? null, conv.cliModel ?? null)) showToast(`已创建并切换：${p}`, 'info')
     } finally {
       setBusy(false)
     }
@@ -147,7 +158,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
     return (
       <div className="flex items-center gap-1.5">
         <div
-          title={`本对话运行模式已锁定：${LABEL[active]} · ${conv.cliWorkspace ?? ''}\n如需更换模式或工作区，请新建对话`}
+          title={`本对话运行模式已锁定：${LABEL[active]} · ${conv.cliWorkspace ?? ''}\n模型：${conv.cliModel ? `Agent Hub 配置（${conv.cliModel.split('::')[1]}）` : 'CLI 自身账号'}\n如需更换模式或工作区，请新建对话`}
           className="flex cursor-default items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-300/70"
         >
           <span>🔒 ⌨ {LABEL[active]}</span>
@@ -202,9 +213,11 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
                   key={k}
                   disabled={busy}
                   onClick={() => {
+                    setPending(k)
                     if (on) return
-                    if (conv.cliWorkspace) void apply(k, conv.cliWorkspace)
-                    else setWs((v) => v)
+                    const typed = ws.trim()
+                    const target = conv.cliWorkspace || (typed.startsWith('/') && typed.length > 1 ? typed : null)
+                    if (target) void apply(k, target)
                   }}
                   className={`rounded-lg border p-2 text-left transition ${on ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
                 >
@@ -229,7 +242,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
               />
               <button
                 disabled={busy}
-                onClick={() => void apply(active ?? 'dsh', ws.trim())}
+                onClick={() => void apply(pending ?? active ?? 'dsh', ws.trim())}
                 className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-emerald-500 disabled:opacity-40"
               >
                 应用
@@ -266,6 +279,34 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
               </div>
             )}
           </div>
+
+          {active === 'dsh' && (
+            <div className="mt-2 border-t border-white/5 pt-2 text-[10px] text-slate-500">
+              DeepSeek Harness 使用它自己的配置（凭据与模型都在 dsh 配置里），不跟随此处选择。
+            </div>
+          )}
+          {active && active !== 'dsh' && (
+            <div className="mt-2 border-t border-white/5 pt-2">
+              <div className="mb-1 text-[10px] text-slate-500">
+                模型（默认用 {LABEL[active]} 自己的账号；选「Agent Hub 模型」则走设置页配置好的供应商，对话开始后随模式一起锁定）
+              </div>
+              <select
+                disabled={busy}
+                value={conv.cliModel ?? ''}
+                onChange={(e) => void applyModel(e.target.value || null)}
+                className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] outline-none focus:border-emerald-500/50"
+              >
+                <option value="">🔑 {LABEL[active]} 自身账号</option>
+                {providers.flatMap((pv) =>
+                  (pv.models ?? []).map((m) => (
+                    <option key={`${pv.id}::${m}`} value={`${pv.id}::${m}`}>
+                      🧩 Agent Hub · {pv.name} / {m}
+                    </option>
+                  )),
+                )}
+              </select>
+            </div>
+          )}
         </div>
       )}
     </div>

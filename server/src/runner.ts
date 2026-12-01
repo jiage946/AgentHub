@@ -51,6 +51,7 @@ export async function runAgentTurn(opts: {
           convRow.cli_permission === 'read-only' || convRow.cli_permission === 'workspace-write' || convRow.cli_permission === 'full-access'
             ? convRow.cli_permission
             : null,
+        cliModel: convRow.cli_model == null ? null : String(convRow.cli_model),
       }
       const trig = store.lastTriggerWithSkill(conversationId, agent.id)
       const { runCliTurn } = await import('./cliRunner.ts')

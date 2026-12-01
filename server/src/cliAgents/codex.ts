@@ -9,12 +9,24 @@ export const codexBackend: CliBackendDef = {
   label: 'Codex CLI',
   bin: 'codex',
   hint: 'codex exec --json，沙箱 workspace-write；需已登录或 OPENAI_API_KEY',
-  build({ prompt, sessionId, permission }) {
+  build({ prompt, sessionId, permission, model }) {
     const sandbox = permission === 'read-only' ? 'read-only' : permission === 'full-access' ? 'danger-full-access' : 'workspace-write'
-    const args = ['exec', '--json', '--sandbox', sandbox, '--ask-for-approval', 'never']
+    const args = ['exec', '--json', '--sandbox', sandbox, '--skip-git-repo-check', '-c', 'approval_policy="never"']
+    let env: Record<string, string> | undefined
+    if (model) {
+      // 走 Agent Hub 配置的 OpenAI 兼容网关：注入临时 provider（key 经 env_key 传递，不落命令行）
+      args.push(
+        '-c', 'model_provider="ah"',
+        '-c', 'model_providers.ah.name="Agent Hub"',
+        '-c', `model_providers.ah.base_url="${model.baseUrl}"`,
+        '-c', 'model_providers.ah.env_key="AH_CLI_API_KEY"',
+        '-c', `model="${model.model}"`,
+      )
+      env = { AH_CLI_API_KEY: model.apiKey }
+    }
     if (sessionId) args.push('resume', sessionId)
     args.push(prompt)
-    return { cmd: 'codex', args }
+    return { cmd: 'codex', args, ...(env ? { env } : {}) }
   },
   parseLine(line) {
     let e: any

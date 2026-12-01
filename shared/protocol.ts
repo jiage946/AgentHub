@@ -56,6 +56,8 @@ export interface AgentDto {
   workspace: string | null
   /** 工作区权限；null=继承设置页的默认值 */
   cliPermission: CliPermission | null
+  /** CLI 模型来源："providerId::modelId" = 用 Agent Hub 里配置的模型；null = CLI 自身账号 */
+  cliModel: string | null
 }
 
 export interface MemberDto {
@@ -81,6 +83,7 @@ export interface ConversationDto {
   cliWorkspace?: string | null
   /** 本会话 CLI 权限；null=继承设置页默认 */
   cliPermission?: CliPermission | null
+  cliModel?: string | null
 }
 
 export interface GroupSettingsDto {
@@ -167,6 +170,7 @@ export interface AgentInput {
   backend?: 'provider' | 'cli'
   cliKind?: CliBackendKind | null
   workspace?: string | null
+  cliModel?: string | null
   cliPermission?: CliPermission | null
 }
 

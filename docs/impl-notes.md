@@ -102,3 +102,15 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 前端 `RunModeChip` 拆出 `PermChip`（🛡 下拉：继承默认/只读/工作区可写/完全访问，显示当前生效值）。已开始的会话渲染 [🔒 模式静态标识] + [🛡 PermChip]；空会话渲染 [模式选择器] +（选了 CLI 时）[🛡 PermChip]。模式选择器内部不再含权限段；apply/createAndUse 透传现有权限避免被重置。
 - 服务端 `setConversationCli` 语义细化：started 时先判断本次请求是否改动模式（kind+workspace 与当前一致=没改）——没改则仅更新 cli_permission 放行；改了才拒绝（提示"权限仍可随时调整"）。
 - 生效时机：权限在每轮 runCliTurn 现取（agent.cliPermission ?? settings default 链），下一条消息即生效，无需重开 CLI 会话。
+
+## v0.14 CLI 使用 Agent Hub 配置的模型（cliModel）
+
+- 动机：服务器上没配 OPENAI/ANTHROPIC 密钥也能用 Codex / Claude Code——直接复用设置页的供应商。用户的 strata 网关实测同时支持 /v1/chat/completions 与 /v1/messages。
+- 数据：`agents.cli_model` / `conversations.cli_model`，值 `"providerId::modelId"`，null=CLI 自身账号。优先级沿用权限链：会话覆盖 > 智能体设置 > 自身账号。解析 `store.resolveCliModel` 现取（改供应商密钥即时生效）；校验 provider 存在且模型在其列表内。
+- 注入：`backend.build({ ..., model })`。
+  - codex：`exec` 级 `-c model_provider="ah" -c model_providers.ah.base_url=... -c model_providers.ah.env_key="AH_CLI_API_KEY" -c model=...` + 环境变量传密钥（不落命令行）。
+  - claude：`ANTHROPIC_BASE_URL`（去掉尾部 /v1，CLI 自己拼 /v1/messages）+ `ANTHROPIC_AUTH_TOKEN` + `ANTHROPIC_MODEL` + `ANTHROPIC_SMALL_FAST_MODEL`。
+  - dsh：忽略（自有配置体系），UI 明确提示。
+- 语义：模型属于"模式"的一部分——会话开始后随模式一起锁定（modeUnchanged 比较包含 cliModel）；权限仍独立随时可调（PermChip 请求需带上当前 cliModel，避免被误判为改模式）。
+- **Codex 0.172 兼容修复**：`codex exec` 无 `--ask-for-approval`（v0.10 起就没人跑通过），改用 `-c approval_policy="never"`；非 git 目录需 `--skip-git-repo-check`。
+- 面板流程修复：kind 选择恢复 pending 状态——先填工作区再点 CLI 卡片立即生效；"应用/新建"按 pending 处理，不再误落 dsh。

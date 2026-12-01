@@ -8,14 +8,24 @@ export const claudeBackend: CliBackendDef = {
   label: 'Claude Code',
   bin: 'claude',
   hint: 'claude -p stream-json，工作区即 cwd；需已登录或 ANTHROPIC_API_KEY',
-  build({ prompt, sessionId, permission }) {
+  build({ prompt, sessionId, permission, model }) {
     // 任务走 stdin：--allowedTools 是变长参数，放末尾不会吞掉位置参数
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
+    let env: Record<string, string> | undefined
+    if (model) {
+      // 走 Agent Hub 配置的 Anthropic 兼容端点（Claude Code 自己拼 /v1/messages，base 去掉尾部 /v1）
+      env = {
+        ANTHROPIC_BASE_URL: model.baseUrl.replace(/\/+$/, '').replace(/\/v1$/, ''),
+        ANTHROPIC_AUTH_TOKEN: model.apiKey,
+        ANTHROPIC_MODEL: model.model,
+        ANTHROPIC_SMALL_FAST_MODEL: model.model,
+      }
+    }
     if (permission === 'read-only') args.push('--permission-mode', 'plan')
     else if (permission === 'full-access') args.push('--dangerously-skip-permissions')
     else args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'Bash')
     if (sessionId) args.push('--resume', sessionId)
-    return { cmd: 'claude', args, stdin: prompt }
+    return { cmd: 'claude', args, stdin: prompt, ...(env ? { env } : {}) }
   },
   parseLine(line) {
     let e: any

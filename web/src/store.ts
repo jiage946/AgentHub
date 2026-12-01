@@ -58,6 +58,7 @@ interface State {
     cliKind: import('../../shared/protocol.ts').CliBackendKind | null,
     workspace?: string | null,
     permission?: import('../../shared/protocol.ts').CliPermission | null,
+    cliModel?: string | null,
   ) => Promise<boolean>
   send: (content: string) => void
   retry: () => void
@@ -243,9 +244,9 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  setCliMode: async (convId, cliKind, workspace, permission) => {
+  setCliMode: async (convId, cliKind, workspace, permission, cliModel) => {
     try {
-      const conv = await api.conversations.setCliMode(convId, cliKind, workspace, permission)
+      const conv = await api.conversations.setCliMode(convId, cliKind, workspace, permission, cliModel)
       set((st) => ({ conversations: st.conversations.map((c) => (c.id === conv.id ? conv : c)) }))
       return true
     } catch (e: any) {

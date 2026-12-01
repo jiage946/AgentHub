@@ -121,6 +121,8 @@ function migrate() {
     'ALTER TABLE conversations ADD COLUMN cli_workspace TEXT',
     'ALTER TABLE agents ADD COLUMN cli_permission TEXT',
     'ALTER TABLE conversations ADD COLUMN cli_permission TEXT',
+    'ALTER TABLE agents ADD COLUMN cli_model TEXT',
+    'ALTER TABLE conversations ADD COLUMN cli_model TEXT',
     CREATE_TABLE_CLI_SESSIONS,
   ]
   for (const sql of adds) {

@@ -193,7 +193,8 @@ export function registerApi(app: FastifyInstance) {
     const body = (req.body ?? {}) as Record<string, unknown>
     const kind = body.cliKind === null || body.cliKind === undefined ? null : (body.cliKind as 'dsh' | 'codex' | 'claude')
     const perm = body.permission === null || body.permission === undefined ? null : (body.permission as import('../../shared/protocol.ts').CliPermission)
-    store.setConversationCli((req.params as any).id as string, kind, body.workspace == null ? null : String(body.workspace), perm)
+    const cliModel = body.cliModel === null || body.cliModel === undefined ? null : String(body.cliModel)
+    store.setConversationCli((req.params as any).id as string, kind, body.workspace == null ? null : String(body.workspace), perm, cliModel)
     return store.conversationToDto(store.getConversationRaw((req.params as any).id as string))
   })
   // 工作区目录浏览（供前端选择器）：列指定路径下的子目录，默认从 / 起

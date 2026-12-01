@@ -27,6 +27,7 @@ interface Draft {
   cliKind: CliBackendKind | ''
   workspace: string
   cliPermission: CliPermission | ''
+  cliModel: string
 }
 
 const emptyDraft: Draft = {
@@ -44,6 +45,7 @@ const emptyDraft: Draft = {
   cliKind: '',
   workspace: '',
   cliPermission: '',
+  cliModel: '',
 }
 
 const draftOf = (a: AgentDto): Draft => ({
@@ -61,6 +63,7 @@ const draftOf = (a: AgentDto): Draft => ({
   cliKind: a.cliKind ?? '',
   workspace: a.workspace ?? '',
   cliPermission: a.cliPermission ?? '',
+  cliModel: a.cliModel ?? '',
 })
 
 const cliLabel = (k: CliBackendKind | null | undefined): string =>
@@ -109,6 +112,7 @@ export default function AgentsPage() {
           payload.cliKind = draft.cliKind || null
           payload.workspace = draft.workspace.trim() || null
           payload.cliPermission = draft.cliPermission || null
+          payload.cliModel = draft.cliModel || null
         } else {
           payload.modelMode = draft.modelMode
           if (draft.modelMode === 'custom') {
@@ -141,7 +145,7 @@ export default function AgentsPage() {
 
   const modelLabel = (a: AgentDto) => {
     if (a.isParent) return '全局默认模型'
-    if (a.backend === 'cli') return `${cliLabel(a.cliKind)} · ${a.workspace ?? '（工作区未设置）'}`
+    if (a.backend === 'cli') return `${cliLabel(a.cliKind)} · ${a.workspace ?? '（工作区未设置）'}${a.cliModel ? ` · 🧩 ${a.cliModel.split('::')[1]}` : ''}`
     if (a.modelMode === 'inherit') return '继承主智能体'
     const p = providers.find((x) => x.id === a.providerId)
     return `${p?.name ?? '?'}/${a.modelId ?? '?'}`
@@ -371,6 +375,29 @@ export default function AgentsPage() {
                       ))}
                     </div>
                   </div>
+                  {draft.cliKind && draft.cliKind !== 'dsh' && (
+                    <div className="mt-3">
+                      <label className={labelCls}>模型</label>
+                      <select
+                        className={inputCls}
+                        value={draft.cliModel}
+                        onChange={(e) => set({ cliModel: e.target.value })}
+                      >
+                        <option value="">🔑 {cliLabel(draft.cliKind)} 自身账号（默认）</option>
+                        {providers.flatMap((pv) =>
+                          (pv.models ?? []).map((m) => (
+                            <option key={`${pv.id}::${m}`} value={`${pv.id}::${m}`}>
+                              🧩 Agent Hub · {pv.name} / {m}
+                            </option>
+                          )),
+                        )}
+                      </select>
+                      <p className="mt-1 text-[10px] text-slate-500">选「Agent Hub」即用设置页配置好的供应商与密钥驱动该 CLI（Codex 走 OpenAI 兼容、Claude Code 走 Anthropic 兼容端点）。</p>
+                    </div>
+                  )}
+                  {draft.cliKind === 'dsh' && (
+                    <p className="mt-3 text-[10px] text-slate-500">DeepSeek Harness 使用它自己的配置（凭据与模型在 dsh 配置里），不在此处指定。</p>
+                  )}
                   <p className="mt-2 text-[10px] text-slate-500">
                     系统设定将作为角色说明注入首轮任务；修改 CLI 或工作区会重置各会话与该 CLI 的续接关系。
                   </p>

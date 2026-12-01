@@ -124,10 +124,11 @@ export const api = {
       cliKind: import('../../shared/protocol.ts').CliBackendKind | null,
       workspace?: string | null,
       permission?: import('../../shared/protocol.ts').CliPermission | null,
+      cliModel?: string | null,
     ) =>
       http<ConversationDto>(`/api/conversations/${id}/cli-mode`, {
         method: 'PUT',
-        body: JSON.stringify({ cliKind, workspace, permission }),
+        body: JSON.stringify({ cliKind, workspace, permission, cliModel }),
       }),
     del: (id: string) => http<{ ok: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
     rename: (id: string, title: string) =>

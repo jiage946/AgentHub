@@ -40,6 +40,10 @@ export async function runCliTurn(opts: {
   // 权限：智能体自身设置 > 会话覆盖（runner 已合并进 agent.cliPermission）> 设置页默认
   const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'workspace-write'
   const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}`, cliPermission: permission }
+  if (backend.kind !== 'dsh' && agent.cliModel) {
+    const mi = store.resolveCliModel(agent.cliModel)
+    if (mi) metaSeed.model = `${backend.label} · ${mi.model}`
+  }
   if (skill) metaSeed.skill = skill.name
 
   let messageId: string | null = null
@@ -74,7 +78,9 @@ export async function runCliTurn(opts: {
     }
     const sessionId = store.getCliSession(conversationId, agent.id)
     const prompt = buildPrompt(agent, sessionId, userText, skill)
-    const inv = backend.build({ prompt, sessionId, workspace, permission })
+    // dsh 使用自己的配置体系，不注入 Agent Hub 模型；codex/claude 支持网关覆盖
+    const modelInfo = backend.kind === 'dsh' ? null : store.resolveCliModel(agent.cliModel ?? null)
+    const inv = backend.build({ prompt, sessionId, workspace, permission, model: modelInfo })
 
     messageId = store.insertMessage({ conversationId, senderType: 'agent', senderAgentId: agent.id, content: '', meta: metaSeed })
     emit.broadcast({
