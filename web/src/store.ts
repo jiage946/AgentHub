@@ -8,6 +8,7 @@ import type {
   MessageDto,
   ProviderDto,
   SettingsDto,
+  SkillDto,
   ToolInfoDto,
   WsServerEvent,
 } from '../../shared/protocol.ts'
@@ -35,6 +36,7 @@ interface State {
   settings: SettingsDto
   agents: AgentDto[]
   tools: ToolInfoDto[]
+  skills: SkillDto[]
   toast: Toast | null
   lightboxUrl: string | null
 
@@ -97,6 +99,7 @@ export const useStore = create<State>((set, get) => ({
   settings: { defaultProviderId: null, defaultModelId: null },
   agents: [],
   tools: [],
+  skills: [],
   toast: null,
   lightboxUrl: null,
 
@@ -115,15 +118,16 @@ export const useStore = create<State>((set, get) => ({
 
   refreshStatic: async () => {
     try {
-      const [conversations, providers, settings, agents, tools, health] = await Promise.all([
+      const [conversations, providers, settings, agents, tools, skills, health] = await Promise.all([
         api.conversations.list(),
         api.providers.list(),
         api.settings.get(),
         api.agents.list(),
         api.tools.list().catch(() => [] as ToolInfoDto[]),
+        api.skills.list().catch(() => [] as SkillDto[]),
         api.health().catch(() => ({ version: '' } as Awaited<ReturnType<typeof api.health>>)),
       ])
-      set({ conversations, providers, settings, agents, tools, appVersion: health.version || '' })
+      set({ conversations, providers, settings, agents, tools, skills, appVersion: health.version || '' })
     } catch (e: any) {
       get().showToast(e?.message ?? '加载失败，请确认后端已启动', 'error')
     }

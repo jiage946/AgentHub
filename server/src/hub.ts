@@ -74,14 +74,23 @@ export class Hub implements TurnEvents {
       }
       store.getConversationRaw(conversationId) // 不存在则抛错
 
+      // 解析 /技能名：命中则注入技能指令，消息正文取其后内容
+      const parsed = store.parseSkill(content)
+      const bodyText = parsed.skill ? parsed.rest || '（请依据该技能的说明开始工作；若需要我提供内容，请告知。）' : content
+
       // 用户消息立即落库并广播（输入不阻塞：不排队等待即可继续发下一条）
-      const userMsgId = store.insertMessage({ conversationId, senderType: 'user', content })
+      const userMsgId = store.insertMessage({
+        conversationId,
+        senderType: 'user',
+        content: bodyText,
+        meta: parsed.skill ? { skill: parsed.skill.name } : null,
+      })
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
       this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
 
       // 入队并驱动处理循环
       const q = this.queues.get(conversationId) ?? []
-      q.push(content)
+      q.push(bodyText)
       this.queues.set(conversationId, q)
       this.kick(conversationId)
     } else if (ev?.type === 'chat.retry') {

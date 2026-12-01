@@ -95,6 +95,8 @@ export interface MessageMeta {
   usage?: { promptTokens?: number; completionTokens?: number }
   error?: string
   stopped?: boolean
+  /** 用户消息使用的技能名（/技能 触发） */
+  skill?: string
   toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error' }[]
   handoff?: { from: string; to: string; instruction?: string }
   dispatch?: { speakers: string[]; reason?: string }
@@ -176,6 +178,24 @@ export interface CliBackendInfo {
   available: boolean
   version?: string
   hint?: string
+}
+
+// ---------- 技能（输入框 / 唤起） ----------
+export interface SkillDto {
+  id: string
+  name: string
+  emoji: string
+  description: string
+  content: string
+  builtin: boolean
+  createdAt: number
+}
+
+export interface SkillInput {
+  name?: string
+  emoji?: string
+  description?: string
+  content?: string
 }
 
 export interface TestResult {

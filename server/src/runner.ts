@@ -52,17 +52,17 @@ export async function runAgentTurn(opts: {
             ? convRow.cli_permission
             : null,
       }
-      const userText = store.lastTriggerText(conversationId, agent.id) ?? ''
+      const trig = store.lastTriggerWithSkill(conversationId, agent.id)
       const { runCliTurn } = await import('./cliRunner.ts')
-      return runCliTurn({ conversationId, agent: asCli, userText, emit, signal })
+      return runCliTurn({ conversationId, agent: asCli, userText: trig.text, skill: trig.skill, emit, signal })
     }
   }
 
   // CLI 后端：不走模型 API，转交 cliRunner（工作区 + 会话续接）
   if (agent.backend === 'cli') {
-    const userText = store.lastTriggerText(conversationId, agent.id) ?? ''
+    const trig = store.lastTriggerWithSkill(conversationId, agent.id)
     const { runCliTurn } = await import('./cliRunner.ts')
-    return runCliTurn({ conversationId, agent, userText, emit, signal })
+    return runCliTurn({ conversationId, agent, userText: trig.text, skill: trig.skill, emit, signal })
   }
 
   let messageId: string | null = null

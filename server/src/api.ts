@@ -122,6 +122,19 @@ export function registerApi(app: FastifyInstance) {
   app.get('/api/agents', () => store.listAgents())
   app.get('/api/tools', () => toolInfoList())
   app.get('/api/cli-backends', () => listCliBackends())
+
+  // ---------- 技能（输入框 / 唤起） ----------
+  app.get('/api/skills', () => store.listSkills())
+  app.post('/api/skills', (req, reply) => {
+    const s = store.createSkill((req.body ?? {}) as any)
+    reply.code(201)
+    return s
+  })
+  app.patch('/api/skills/:id', (req) => store.updateSkill((req.params as any).id, (req.body ?? {}) as any))
+  app.delete('/api/skills/:id', (req) => {
+    store.deleteSkill((req.params as any).id)
+    return { ok: true }
+  })
   app.post('/api/agents', (req, reply) => {
     const a = store.createAgent((req.body ?? {}) as any)
     reply.code(201)

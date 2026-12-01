@@ -99,8 +99,14 @@ export default function MessageItem({ m }: { m: UiMsg }) {
   }
 
   if (m.senderType === 'user') {
+    const skillName = m.meta?.skill as string | undefined
     return (
       <div className="flex flex-col items-end">
+        {skillName && (
+          <div className="mb-1 flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-300">
+            ⚡ 技能 · {skillName}
+          </div>
+        )}
         <div className="max-w-[80%] break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-white">
           <UserContent text={m.content} />
         </div>

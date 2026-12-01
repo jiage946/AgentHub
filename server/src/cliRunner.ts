@@ -6,25 +6,31 @@ import * as fs from 'node:fs'
 import * as store from './store.ts'
 import { getBackend } from './cliAgents/index.ts'
 import type { CliParsedEvent } from './cliAgents/types.ts'
-import type { MessageMeta } from '../../shared/protocol.ts'
+import type { MessageMeta, SkillDto } from '../../shared/protocol.ts'
 import type { TurnEvents, TurnResult } from './runner.ts'
 
 /** 首轮把角色设定注入任务文本（CLI 没有系统提示参数；续接轮次靠其自身会话记忆） */
-function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string): string {
-  if (!sessionId && agent.systemPrompt.trim()) {
-    return `[角色设定]\n${agent.systemPrompt.trim()}\n[/角色设定]\n\n${userText}`
+function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skill: SkillDto | null): string {
+  let text = userText
+  if (skill) {
+    text = `【技能：${skill.emoji} ${skill.name}】请严格按以下技能说明处理：\n${skill.content}\n\n${text}`
   }
-  return userText
+  if (!sessionId && agent.systemPrompt.trim()) {
+    return `[角色设定]\n${agent.systemPrompt.trim()}\n[/角色设定]\n\n${text}`
+  }
+  return text
 }
 
 export async function runCliTurn(opts: {
   conversationId: string
   agent: store.AgentRaw
   userText: string
+  skill?: SkillDto | null
   emit: TurnEvents
   signal: AbortSignal
 }): Promise<TurnResult> {
   const { conversationId, agent, userText, emit, signal } = opts
+  const skill = opts.skill ?? null
   const backend = getBackend(agent.cliKind)
   if (!backend) {
     emit.broadcast({ type: 'error', code: 'CLI_BACKEND_MISSING', message: '该智能体的 CLI 后端无效，请到智能体设置重新选择' })
@@ -34,6 +40,7 @@ export async function runCliTurn(opts: {
   // 权限：智能体自身设置 > 会话覆盖（runner 已合并进 agent.cliPermission）> 设置页默认
   const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'workspace-write'
   const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}`, cliPermission: permission }
+  if (skill) metaSeed.skill = skill.name
 
   let messageId: string | null = null
   let full = ''
@@ -66,7 +73,7 @@ export async function runCliTurn(opts: {
       throw Object.assign(new Error(`工作区不存在或不是目录：${workspace || '（未填写）'}`), { code: 'CLI_WORKSPACE' })
     }
     const sessionId = store.getCliSession(conversationId, agent.id)
-    const prompt = buildPrompt(agent, sessionId, userText)
+    const prompt = buildPrompt(agent, sessionId, userText, skill)
     const inv = backend.build({ prompt, sessionId, workspace, permission })
 
     messageId = store.insertMessage({ conversationId, senderType: 'agent', senderAgentId: agent.id, content: '', meta: metaSeed })

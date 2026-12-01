@@ -435,6 +435,8 @@ export default function SettingsPage() {
             )}
           </section>
 
+          <SkillsSection />
+
           <p className="pb-2 text-center text-[10px] text-slate-600">
             Agent Hub · M1–M5 —— 完整功能版
           </p>
@@ -537,6 +539,113 @@ function UsageCard() {
                 title={`${d.day}：${d.calls} 次 / ${d.tokens} tokens`}
               />
             ))}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function SkillsSection() {
+  const skills = useStore((s) => s.skills)
+  const refresh = useStore((s) => s.refreshStatic)
+  const showToast = useStore((s) => s.showToast)
+  const [editing, setEditing] = useState<{ id: string | null; name: string; emoji: string; description: string; content: string } | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const openNew = () => setEditing({ id: null, name: '', emoji: '⚡', description: '', content: '' })
+  const openEdit = (sk: (typeof skills)[number]) =>
+    setEditing({ id: sk.id, name: sk.name, emoji: sk.emoji, description: sk.description, content: sk.content })
+
+  const save = async () => {
+    if (!editing) return
+    setSaving(true)
+    try {
+      if (editing.id) await api.skills.update(editing.id, { name: editing.name, emoji: editing.emoji, description: editing.description, content: editing.content })
+      else await api.skills.create({ name: editing.name, emoji: editing.emoji, description: editing.description, content: editing.content })
+      await refresh()
+      setEditing(null)
+      showToast('技能已保存', 'info')
+    } catch (e: any) {
+      showToast(e?.message ?? '保存失败', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const del = async (id: string, name: string) => {
+    if (!window.confirm(`删除技能「${name}」？不可恢复。`)) return
+    try {
+      await api.skills.del(id)
+      await refresh()
+    } catch (e: any) {
+      showToast(e?.message ?? '删除失败', 'error')
+    }
+  }
+
+  const set = (patch: Partial<NonNullable<typeof editing>>) => setEditing((e) => (e ? { ...e, ...patch } : e))
+  const valid = editing && editing.name.trim() && editing.content.trim()
+
+  return (
+    <section className={cardCls}>
+      <div className="mb-1 flex items-center">
+        <h2 className="font-semibold">技能</h2>
+        {!editing && (
+          <button onClick={openNew} className={`${btnPrimary} ml-auto text-xs`}>
+            ＋ 新建技能
+          </button>
+        )}
+      </div>
+      <p className="mb-4 text-xs text-slate-500">在聊天输入框输入 <code className="rounded bg-white/10 px-1">/</code> 唤起技能列表；选中后技能指令会注入本轮，指导智能体如何处理这条消息。</p>
+
+      {!editing && (
+        <div className="flex flex-col gap-2">
+          {skills.length === 0 && <div className="text-xs text-slate-500">还没有技能，点上方新建。</div>}
+          {skills.map((sk) => (
+            <div key={sk.id} className="flex items-start gap-3 rounded-lg border border-white/10 bg-black/20 p-3">
+              <span className="select-none text-lg">{sk.emoji}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm font-medium">/{sk.name}</span>
+                  {sk.builtin && <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-400">内置</span>}
+                </div>
+                <div className="mt-0.5 text-xs text-slate-500">{sk.description || '（无简介）'}</div>
+                <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-[10px] text-slate-600">{sk.content}</div>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <button onClick={() => openEdit(sk)} className={`${btnGhost} text-xs`}>编辑</button>
+                <button onClick={() => void del(sk.id, sk.name)} className={`${btnGhost} text-xs text-red-400`}>删除</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {editing && (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-[1fr_5rem] gap-3">
+            <div>
+              <label className={labelCls}>技能名（唯一，用于 /命令，中英文数字）*</label>
+              <input className={`${inputCls} font-mono`} value={editing.name} onChange={(e) => set({ name: e.target.value })} placeholder="例如：commit-msg" />
+            </div>
+            <div>
+              <label className={labelCls}>emoji</label>
+              <input className={`${inputCls} text-center`} value={editing.emoji} maxLength={4} onChange={(e) => set({ emoji: e.target.value })} />
+            </div>
+          </div>
+          <div>
+            <label className={labelCls}>一句话简介（列表里展示，帮自己想起来它是干嘛的）</label>
+            <input className={inputCls} value={editing.description} onChange={(e) => set({ description: e.target.value })} placeholder="例如：按 Conventional Commits 生成提交信息" />
+          </div>
+          <div>
+            <label className={labelCls}>技能指令（注入本轮的提示词）*</label>
+            <textarea className={`${inputCls} min-h-32 font-mono text-xs leading-relaxed`} value={editing.content} onChange={(e) => set({ content: e.target.value })} placeholder="当用户使用该技能时，你应当……" />
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => void save()} disabled={saving || !valid} className={btnPrimary}>
+              {saving ? '保存中…' : '保存'}
+            </button>
+            <button onClick={() => setEditing(null)} className={btnGhost}>取消</button>
           </div>
         </div>
       )}

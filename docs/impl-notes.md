@@ -74,3 +74,14 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - **隔离强度差异**（UI 已注明）：DSH/Codex 由自身沙箱强制；Claude 的中间档靠权限模式+工具白名单，约束相对宽松。
 - **存储**：`settings.cliPermDefault`（键值）、`agents.cli_permission`、`conversations.cli_permission`（均 NULL=继承）。
 - **实测**：继承全局只读时 DSH 写文件被沙箱拒绝（`file access denied under read-only mode`）；会话覆盖为可写后立即成功。
+
+## v0.13 技能（Slash Skills）
+
+- **模型**：技能=命名的指令模板（name/emoji/description/content）。用户在输入框以 `/name 正文` 发送；服务端解析出技能并把其 `content` 注入本轮，指导如何处理这条消息。
+- **解析**：`store.parseSkill(text)` 匹配 `^/(\S+)(\s+rest)?$`，命中已存在技能才算技能（否则原样当普通文本）。`chat.send` 里解析：命中的用户消息 `meta.skill=name`、正文取其后内容（空则给一句引导语），队列传正文。
+- **注入（两条路径都覆盖）**：
+  - 模型 API：`buildChatMessages` 遍历历史时，带 `meta.skill` 的用户消息后紧跟一条 system 注记「【技能：…】…」——放在该消息紧邻处、且每轮都在，保证延续。
+  - CLI：`lastTriggerWithSkill` 一并回传技能，`cliRunner.buildPrompt` 把技能说明拼在任务文本前（角色设定之后）。
+- **前端**：Composer 监听输入以 `/` 开头且无空格时弹出匹配技能（复用 @ 提及的浮层/键盘交互：↑↓/Tab/Enter 选择、Esc 清空）；选中插入 `/name `。用户气泡带 `meta.skill` 时渲染 ⚡ 技能徽章。
+- **管理**：`skills` 表；`/api/skills` CRUD；首次播种 4 个内置（翻译/总结/润色/代码审查，`builtin=1`，用户删除不复活——以"表非空"为已播种标志）。设置页「技能」区可增删改；自定义技能名唯一、限中英文数字下划线连字符 ≤24。
+- **边界**：技能仅匹配消息开头的 `/命令`（与 DSH 一致，避免误伤正文里的斜杠）；技能内容计入上下文预算。

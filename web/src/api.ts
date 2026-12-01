@@ -68,6 +68,15 @@ export const api = {
     list: () => http<ToolInfoDto[]>('/api/tools'),
   },
 
+  skills: {
+    list: () => http<import('../../shared/protocol.ts').SkillDto[]>('/api/skills'),
+    create: (input: import('../../shared/protocol.ts').SkillInput) =>
+      http<import('../../shared/protocol.ts').SkillDto>('/api/skills', { method: 'POST', body: JSON.stringify(input) }),
+    update: (id: string, patch: import('../../shared/protocol.ts').SkillInput) =>
+      http<import('../../shared/protocol.ts').SkillDto>(`/api/skills/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    del: (id: string) => http<{ ok: boolean }>(`/api/skills/${id}`, { method: 'DELETE' }),
+  },
+
   cliBackends: () => http<import('../../shared/protocol.ts').CliBackendInfo[]>('/api/cli-backends'),
 
   cliWorkspaces: (path: string) =>

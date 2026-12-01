@@ -13,6 +13,8 @@ import type {
   ProviderDto,
   ProviderInput,
   SettingsDto,
+  SkillDto,
+  SkillInput,
 } from '../../shared/protocol.ts'
 
 // ---------------- 工具 ----------------
@@ -445,6 +447,22 @@ export function lastTriggerText(conversationId: string, excludeAgentId: string):
   return r ? String(r.content ?? '') : null
 }
 
+/** 同 lastTriggerText，但附带该消息的技能（供 CLI 路径注入） */
+export function lastTriggerWithSkill(conversationId: string, excludeAgentId: string): { text: string; skill: SkillDto | null } {
+  const r = db
+    .prepare(
+      `SELECT content, meta FROM messages
+       WHERE conversation_id = ? AND kind = 'text' AND sender_type != 'system'
+         AND (sender_agent_id IS NULL OR sender_agent_id != ?)
+       ORDER BY created_at DESC, id DESC LIMIT 1`,
+    )
+    .get(conversationId, excludeAgentId) as Row | undefined
+  if (!r) return { text: '', skill: null }
+  const meta = jsonParse<{ skill?: string } | null>(r.meta, null)
+  const skill = meta?.skill ? getSkillByName(meta.skill) : null
+  return { text: String(r.content ?? ''), skill }
+}
+
 // ---------------- 模型解析 ----------------
 export interface ResolvedModel {
   provider: ProviderRaw
@@ -857,4 +875,82 @@ export function recordUsage(input: {
     input.completionTokens ?? null,
     now(),
   )
+}
+
+// ---------------- 技能（输入框 / 唤起） ----------------
+function rowToSkill(r: Row): SkillDto {
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    emoji: String(r.emoji ?? '⚡'),
+    description: String(r.description ?? ''),
+    content: String(r.content ?? ''),
+    builtin: b(r.builtin),
+    createdAt: Number(r.created_at),
+  }
+}
+
+export function listSkills(): SkillDto[] {
+  const rows = db.prepare('SELECT * FROM skills ORDER BY created_at').all() as Row[]
+  return rows.map(rowToSkill)
+}
+
+export function getSkillByName(name: string): SkillDto | null {
+  const r = db.prepare('SELECT * FROM skills WHERE name = ?').get(name)
+  return r ? rowToSkill(r as Row) : null
+}
+
+const SKILL_NAME_RE = /^[一-龥A-Za-z0-9_-]{1,24}$/
+
+function validateSkillName(name: string, excludeId?: string) {
+  if (!SKILL_NAME_RE.test(name)) throw badRequest('技能名仅允许中英文、数字、下划线、连字符，且不超过 24 字')
+  const dup = db.prepare('SELECT id FROM skills WHERE name = ? AND id != ?').get(name, excludeId ?? '')
+  if (dup) throw badRequest(`技能「${name}」已存在`)
+}
+
+export function createSkill(input: SkillInput): SkillDto {
+  const name = String(input?.name ?? '').trim()
+  if (!name) throw badRequest('技能名不能为空')
+  validateSkillName(name)
+  const content = String(input?.content ?? '').trim()
+  if (!content) throw badRequest('技能指令内容不能为空')
+  const id = newId('skill-')
+  db.prepare('INSERT INTO skills (id, name, emoji, description, content, builtin, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)').run(
+    id,
+    name,
+    String(input?.emoji ?? '').trim() || '⚡',
+    String(input?.description ?? '').slice(0, 80),
+    content,
+    now(),
+  )
+  return rowToSkill(db.prepare('SELECT * FROM skills WHERE id = ?').get(id) as Row)
+}
+
+export function updateSkill(id: string, patch: SkillInput): SkillDto {
+  const r = db.prepare('SELECT * FROM skills WHERE id = ?').get(id)
+  if (!r) throw notFound('技能')
+  const cur = rowToSkill(r as Row)
+  const name = patch.name !== undefined ? String(patch.name).trim() || cur.name : cur.name
+  if (name !== cur.name) validateSkillName(name, id)
+  const content = patch.content !== undefined ? String(patch.content).trim() || cur.content : cur.content
+  if (!content) throw badRequest('技能指令内容不能为空')
+  const emoji = patch.emoji !== undefined ? String(patch.emoji).trim() || cur.emoji : cur.emoji
+  const description = patch.description !== undefined ? String(patch.description).slice(0, 80) : cur.description
+  db.prepare('UPDATE skills SET name = ?, emoji = ?, description = ?, content = ? WHERE id = ?').run(name, emoji, description, content, id)
+  return rowToSkill(db.prepare('SELECT * FROM skills WHERE id = ?').get(id) as Row)
+}
+
+export function deleteSkill(id: string) {
+  const r = db.prepare('SELECT builtin FROM skills WHERE id = ?').get(id) as Row | undefined
+  if (!r) throw notFound('技能')
+  db.prepare('DELETE FROM skills WHERE id = ?').run(id)
+}
+
+/** 解析消息开头的 /技能名：命中则返回 { skill, rest }，否则 { skill: null, rest: 原文 } */
+export function parseSkill(text: string): { skill: SkillDto | null; rest: string } {
+  const m = /^\s*\/([^\s/]+)(?:\s+([\s\S]*))?$/.exec(text)
+  if (!m) return { skill: null, rest: text }
+  const skill = getSkillByName(m[1])
+  if (!skill) return { skill: null, rest: text }
+  return { skill, rest: String(m[2] ?? '').trim() }
 }

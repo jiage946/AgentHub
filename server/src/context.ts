@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { getAgentRaw, getConversationRaw, historyForContext, responderAgentsFor, resolveModelForAgent, type AgentRaw } from './store.ts'
+import { getAgentRaw, getConversationRaw, getSkillByName, historyForContext, responderAgentsFor, resolveModelForAgent, type AgentRaw } from './store.ts'
 import { contextBudgetFor } from './memory.ts'
 import type { ChatContentPart, ChatMessage } from './llm.ts'
 import { jsonParse, USER_MEMBER } from './utils.ts'
@@ -103,12 +103,26 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string): Chat
   for (let i = rows.length - 1; i >= 0; i--) {
     const r: Row = rows[i]
     if (upto && Number(r.created_at) <= upto) break // 更早的都在摘要里了
-    const meta = jsonParse<{ error?: string } | null>(r.meta, null)
+    const meta = jsonParse<{ error?: string; skill?: string } | null>(r.meta, null)
     if (meta?.error) continue // 生成失败的消息不进入上下文
     let content = String(r.content ?? '')
     if (!content.trim()) continue
     const senderType = String(r.sender_type)
     if (senderType === 'user') {
+      // 技能：把技能指令作为 system 注记紧跟该用户消息（历史每轮都带上，保证延续）
+      if (meta?.skill) {
+        const skill = getSkillByName(meta.skill)
+        if (skill) {
+          history.unshift({ role: 'user', content: toMultimodal(content) })
+          history.unshift({
+            role: 'system',
+            content: `【技能：${skill.emoji} ${skill.name}】请严格按以下技能说明处理紧随其后的这条用户消息：\n${skill.content}`,
+          })
+          total += content.length
+          if (total > charBudget) break
+          continue
+        }
+      }
       const text = isGroup ? `（用户·真人）：${content}` : content
       history.unshift({ role: 'user', content: toMultimodal(text) })
     } else if (senderType === 'agent') {

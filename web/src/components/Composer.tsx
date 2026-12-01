@@ -20,6 +20,7 @@ export default function Composer() {
   const conversations = useStore((s) => s.conversations)
   const settings = useStore((s) => s.settings)
   const providers = useStore((s) => s.providers)
+  const skills = useStore((s) => s.skills)
   const showToast = useStore((s) => s.showToast)
 
   const conv = conversations.find((c) => c.id === activeId)
@@ -36,6 +37,27 @@ export default function Composer() {
   const configured = providers.length > 0 && Boolean(settings.defaultProviderId) && Boolean(settings.defaultModelId)
   // 允许生成中继续发送：消息进服务端队列按序处理
   const canSend = Boolean(activeId) && connected && configured
+
+  // 技能：消息以 / 开头且未输入空格时列出匹配技能（服务端解析注入）
+  const slashQuery = useMemo(() => {
+    const m = /^\/([^\s]*)$/.exec(value)
+    return m ? m[1] : null
+  }, [value])
+  const skillMatches = useMemo(() => {
+    if (slashQuery === null || !activeId) return []
+    const q = slashQuery.toLowerCase()
+    return skills.filter((s) => s.name.toLowerCase().startsWith(q) || s.description.toLowerCase().includes(q)).slice(0, 8)
+  }, [slashQuery, skills, activeId])
+  const slashOpen = skillMatches.length > 0
+
+  const pickSkill = (name: string) => {
+    setValue('/' + name + ' ')
+    setIdx(0)
+    requestAnimationFrame(() => {
+      autoResize()
+      ta.current?.focus()
+    })
+  }
 
   // 光标前的 @token 解析（简化：按 value 尾部匹配）
   const mentionQuery = useMemo(() => {
@@ -164,6 +186,27 @@ export default function Composer() {
           {uploading ? '⏳' : '📎'}
         </button>
         <div className="relative flex-1">
+          {slashOpen && (
+            <div className="absolute bottom-full left-0 z-30 mb-2 max-h-72 w-80 overflow-y-auto rounded-lg border border-white/10 bg-[#161b24] py-1 shadow-2xl">
+              <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-slate-500">技能</div>
+              {skillMatches.map((s, i) => (
+                <button
+                  key={s.id}
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    pickSkill(s.name)
+                  }}
+                  className={`flex w-full items-start gap-2.5 px-3 py-2 text-left ${i === idx ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
+                >
+                  <span className="select-none pt-0.5 text-base">{s.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">/{s.name}</span>
+                    {s.description && <span className="block truncate text-xs text-slate-500">{s.description}</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           {open && (
             <div className="absolute bottom-full left-0 z-30 mb-2 w-64 overflow-hidden rounded-lg border border-white/10 bg-[#161b24] shadow-xl">
               {suggestions.map((m, i) => (
@@ -191,6 +234,28 @@ export default function Composer() {
               autoResize()
             }}
             onKeyDown={(e) => {
+              if (slashOpen) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault()
+                  setIdx((i) => (i + 1) % skillMatches.length)
+                  return
+                }
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  setIdx((i) => (i - 1 + skillMatches.length) % skillMatches.length)
+                  return
+                }
+                if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+                  e.preventDefault()
+                  pickSkill(skillMatches[Math.min(idx, skillMatches.length - 1)].name)
+                  return
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setValue('')
+                  return
+                }
+              }
               if (open) {
                 if (e.key === 'ArrowDown') {
                   e.preventDefault()
@@ -223,8 +288,8 @@ export default function Composer() {
                 ? '正在连接后端…'
                 : activeId
                   ? isGroup
-                    ? '输入消息 · @成员名 点名 · Enter 发送'
-                    : '输入消息 · Enter 发送 · Shift+Enter 换行'
+                    ? '输入消息 · @成员名 点名 · / 技能 · Enter 发送'
+                    : '输入消息 · / 使用技能 · Enter 发送 · Shift+Enter 换行'
                   : '请先在左侧选择或新建一个会话'
             }
             className="max-h-40 min-h-[44px] w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 outline-none placeholder:text-slate-600 focus:border-indigo-500/50"

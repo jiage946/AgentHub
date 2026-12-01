@@ -78,6 +78,15 @@ CREATE TABLE IF NOT EXISTS usage_log(
   completion_tokens  INTEGER,
   created_at         INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS skills(
+  id           TEXT PRIMARY KEY,
+  name         TEXT NOT NULL UNIQUE,
+  emoji        TEXT NOT NULL DEFAULT '⚡',
+  description  TEXT NOT NULL DEFAULT '',
+  content      TEXT NOT NULL DEFAULT '',
+  builtin      INTEGER NOT NULL DEFAULT 0,
+  created_at   INTEGER NOT NULL
+);
 `
 
 /** CLI 智能体的会话映射：同一(会话,智能体)内续接同一个 CLI 进程会话 */
@@ -229,4 +238,19 @@ function seed() {
     stmt.run(PARENT_DM_ID, PARENT_AGENT_ID, 1)
   }
   seedBuiltins()
+  seedSkills()
+}
+
+/** 内置技能（输入框 / 唤起）。仅在首次没有任何技能时播种，用户删了不复活。 */
+function seedSkills() {
+  const any = db.prepare('SELECT id FROM skills LIMIT 1').get()
+  if (any) return
+  const rows: Array<[string, string, string, string, string]> = [
+    ['translate', '翻译', '🌐', '把下面的内容翻译成自然的中文（保留术语与格式）', '请把用户接下来提供的内容翻译成地道、流畅的中文。要求：保留原文的专有名词、代码、链接与格式；不臆造、不漏译；译文自然通顺，必要时在括号里标注难以直译的术语原文。若用户同时指定了目标语言，则以用户指定的语言为准。'],
+    ['summarize', '总结', '📝', '提炼要点，输出结构化摘要', '请对用户接下来提供的内容做一份高质量摘要。输出包含：①一句话概括；②3-6 条关键要点（每条一句话，按重要性排序）；③如有结论、数据、待办或风险，单独列出。保持客观，忠实原文，不添加原文没有的信息。'],
+    ['polish', '润色', '✨', '改写得更清晰、专业、通顺', '请对用户接下来提供的文字进行润色改写，使其更清晰、专业、通顺。要求：保持原意与关键信息不变；纠正语病、错别字与标点；优化句式与逻辑衔接，删除冗余；语气与用途匹配（如为正式场合则更书面）。先给出润色后的版本，再用一句话说明主要改动。'],
+    ['code-review', '代码审查', '🔍', '审查代码，指出问题与改进建议', '请对用户接下来提供的代码做一次代码审查。从以下维度给出具体、可操作的意见：①正确性与潜在 bug；②边界与错误处理；③性能；④可读性与命名；⑤安全隐患。每条意见标注严重程度（🔴严重 / 🟡建议 / 🔵可选），并尽量给出修改示例。若代码整体良好，也请明确说明。'],
+  ]
+  const stmt = db.prepare('INSERT INTO skills (id, name, emoji, description, content, builtin, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)')
+  for (const [id, name, emoji, desc, content] of rows) stmt.run(id, name, emoji, desc, content, now())
 }
