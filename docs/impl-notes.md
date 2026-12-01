@@ -217,3 +217,7 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 ## v0.19.1 建群对话框可选已有工作区
 
 - NewGroupDialog 工作区输入框旁：①「已有：」快捷 chips（去重收集所有会话 cliWorkspace + CLI 智能体 workspace，最多 6 个，点击填入）；②「📁 浏览」内嵌目录浏览器（复用 /api/cli/workspaces，进入/双击选中/选择当前目录），与运行模式芯片同款交互。
+
+## v0.19.2 群设置邀请改多选弹窗
+
+- GroupDrawer：移除内联「邀请智能体」下拉（单个邀请），标题行右上角加「＋ 邀请」按钮 → 弹窗多选（排除已在群成员），「确认邀请（n）」逐个调用 inviteMember 后统一 toast；无候选人时按钮禁用。
