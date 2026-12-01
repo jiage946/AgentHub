@@ -227,15 +227,10 @@ export default function AgentsPage() {
       </div>
 
       {/* 编辑器弹窗 */}
+      {/* 编辑器弹窗：仅「取消/保存」可关闭，点遮罩不关（防误触丢失填写内容） */}
       {draft && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4"
-          onClick={() => setDraft(null)}
-        >
-          <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-white/10 bg-[#141a23] p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-white/10 bg-[#141a23] p-5">
             <h3 className="mb-4 text-base font-semibold">
               {draft.id ? `编辑「${draftTarget?.name ?? ''}」` : '新建智能体'}
             </h3>

@@ -114,3 +114,7 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 语义：模型属于"模式"的一部分——会话开始后随模式一起锁定（modeUnchanged 比较包含 cliModel）；权限仍独立随时可调（PermChip 请求需带上当前 cliModel，避免被误判为改模式）。
 - **Codex 0.172 兼容修复**：`codex exec` 无 `--ask-for-approval`（v0.10 起就没人跑通过），改用 `-c approval_policy="never"`；非 git 目录需 `--skip-git-repo-check`。
 - 面板流程修复：kind 选择恢复 pending 状态——先填工作区再点 CLI 卡片立即生效；"应用/新建"按 pending 处理，不再误落 dsh。
+
+## v0.14.1 智能体编辑器防误触
+
+- 编辑器弹窗去掉遮罩点击关闭（含 stopPropagation 一并移除）：仅「取消」或保存成功可关闭，避免点错丢失已填内容。浏览器实测遮罩不关、取消可关。
