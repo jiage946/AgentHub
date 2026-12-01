@@ -17,6 +17,7 @@ function timeAgo(ts?: number | null): string {
 
 export default function Sidebar() {
   const conversations = useStore((s) => s.conversations)
+  const appVersion = useStore((s) => s.appVersion)
   const activeId = useStore((s) => s.activeId)
   const view = useStore((s) => s.view)
   const connected = useStore((s) => s.connected)
@@ -109,7 +110,7 @@ export default function Sidebar() {
         >
           ⚙️ 设置
         </button>
-        <div className="px-2 pt-2 text-[10px] text-slate-600">v0.9.2 · 本地单人版</div>
+        <div className="px-2 pt-2 text-[10px] text-slate-600">{appVersion ? `v${appVersion}` : 'Agent Hub'} · 本地单人版</div>
       </div>
       {showNewGroup && <NewGroupDialog onClose={() => setShowNewGroup(false)} />}
     </aside>

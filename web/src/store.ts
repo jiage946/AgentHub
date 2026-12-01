@@ -30,6 +30,7 @@ interface State {
   messages: Record<string, UiMsg[]>
   generating: boolean
   connected: boolean
+  appVersion: string
   providers: ProviderDto[]
   settings: SettingsDto
   agents: AgentDto[]
@@ -91,6 +92,7 @@ export const useStore = create<State>((set, get) => ({
   messages: {},
   generating: false,
   connected: false,
+  appVersion: '',
   providers: [],
   settings: { defaultProviderId: null, defaultModelId: null },
   agents: [],
@@ -113,14 +115,15 @@ export const useStore = create<State>((set, get) => ({
 
   refreshStatic: async () => {
     try {
-      const [conversations, providers, settings, agents, tools] = await Promise.all([
+      const [conversations, providers, settings, agents, tools, health] = await Promise.all([
         api.conversations.list(),
         api.providers.list(),
         api.settings.get(),
         api.agents.list(),
         api.tools.list().catch(() => [] as ToolInfoDto[]),
+        api.health().catch(() => ({ version: '' } as Awaited<ReturnType<typeof api.health>>)),
       ])
-      set({ conversations, providers, settings, agents, tools })
+      set({ conversations, providers, settings, agents, tools, appVersion: health.version || '' })
     } catch (e: any) {
       get().showToast(e?.message ?? '加载失败，请确认后端已启动', 'error')
     }

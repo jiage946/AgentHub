@@ -459,7 +459,13 @@ export default function AgentsPage() {
               <div className="mt-1 flex gap-2">
                 <button
                   onClick={() => void save()}
-                  disabled={saving || !draft.name.trim() || !draft.systemPrompt.trim()}
+                  disabled={
+                    saving ||
+                    !draft.name.trim() ||
+                    (draft.backend === 'cli'
+                      ? !draft.cliKind || !draft.workspace.trim()
+                      : !draft.systemPrompt.trim())
+                  }
                   className={btnPrimary}
                 >
                   {saving ? '保存中…' : '保存'}
