@@ -83,6 +83,7 @@ function PermChip({ conv }: { conv: ConversationDto }) {
 export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const setCliMode = useStore((s) => s.setCliMode)
   const showToast = useStore((s) => s.showToast)
+  const newSessionLike = useStore((s) => s.newSessionLike)
   const providers = useStore((s) => s.providers)
   const settings = useStore((s) => s.settings)
   const msgs = useStore((s) => s.messages[conv.id])
@@ -95,7 +96,8 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const rootRef = useRef<HTMLDivElement>(null)
 
   const active = conv.cliKind ?? null
-  const started = !!msgs && msgs.length > 0
+  // 与后端锁一致：系统消息（建群/成员进出）不算"已开始"
+  const started = !!msgs && msgs.some((m) => m.senderType !== "system" && m.kind !== "system")
   const defProvider = providers.find((x) => x.id === settings.defaultProviderId)
   const defaultModelLabel = defProvider && settings.defaultModelId ? `${defProvider.name} / ${settings.defaultModelId}` : ''
 
@@ -168,6 +170,13 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
           <span className="max-w-40 truncate font-mono text-[10px] text-emerald-400/50">{short(conv.cliWorkspace ?? '')}</span>
         </div>
         <PermChip conv={conv} />
+        <button
+          onClick={() => void newSessionLike(conv.id)}
+          title={conv.kind === 'group' ? '开一个新会话：群成员与工作区配置保持不变，模式重新可选' : '开一个新会话：工作区配置保持不变，模式重新可选'}
+          className="flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[11px] text-slate-400 transition hover:bg-white/5"
+        >
+          ＋ 新会话
+        </button>
       </div>
     )
   }

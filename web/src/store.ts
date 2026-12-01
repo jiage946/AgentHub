@@ -53,6 +53,7 @@ interface State {
   inviteMember: (convId: string, agentId: string) => Promise<void>
   kickMember: (convId: string, agentId: string) => Promise<void>
   updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string }) => Promise<void>
+  newSessionLike: (convId: string) => Promise<void>
   setCliMode: (
     convId: string,
     cliKind: import('../../shared/protocol.ts').CliBackendKind | null,
@@ -243,6 +244,26 @@ export const useStore = create<State>((set, get) => ({
       set((st) => ({ conversations: st.conversations.map((c) => (c.id === conv.id ? conv : c)) }))
     } catch (e: any) {
       get().showToast(e?.message ?? '设置已还原（保存失败）', 'error')
+    }
+  },
+
+  newSessionLike: async (convId) => {
+    const src = get().conversations.find((c) => c.id === convId)
+    if (!src) return
+    try {
+      const memberIds = (src.members ?? []).map((m) => m.agentId).filter((id) => id && id !== '__user__')
+      const nc =
+        src.kind === 'group'
+          ? await api.conversations.createGroup(src.title ?? '', memberIds)
+          : await api.conversations.createDm(memberIds[0] ?? null)
+      set((st) => ({ conversations: [...st.conversations, nc] }))
+      // 复制工作区模式（成员不变、配置不变，模式重新可选）
+      if (src.cliKind) await api.conversations.setCliMode(nc.id, src.cliKind, src.cliWorkspace, src.cliPermission, src.cliModel)
+      await get().openConv(nc.id)
+      set({ view: 'chat' })
+      await get().refreshStatic()
+    } catch (e: any) {
+      get().showToast(e?.message ?? '开新会话失败', 'error')
     }
   },
 

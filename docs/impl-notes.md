@@ -174,3 +174,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 分发：runner 工具循环按 WS_TOOL_NAMES 分流到 runWsTool(name, args, wsPath)。
 - 设计边界：只读避免与 CLI 写冲突；主智能体在 CLI 模式走的是自己的执行器不经过这里（无递归）。
 - 实测：工作群内 @书生 "notes.txt 第三行暗号" → 调用 ws_read → 答出"青柠布丁"。
+
+## v0.18.1 锁旁「＋ 新会话」（同配置重开）
+
+- 需求：模式锁定后想重开——群应"成员不变、配置不变"地新建会话。锁徽章行加「＋ 新会话」按钮。
+- `store.newSessionLike(convId)`：群→createGroup(原标题, 原成员)；单聊→createDm(同对象)；若源会话有 cli 模式则 setCliMode 复制 kind/工作区/权限/模型；打开新会话并 refreshStatic。新会话未开始，模式仍可微调。
+- 一致性修复：前端 RunModeChip 的 `started` 之前把系统消息（建群/成员进出）也算作已开始，与后端锁（已排除 system）不一致，导致复制出的新群直接显示锁。改为只数非 system 消息。
