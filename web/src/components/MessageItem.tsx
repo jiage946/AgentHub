@@ -30,6 +30,21 @@ function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/p
   )
 }
 
+/** 推理/思考过程（CLI 工作区模式）：可折叠；仍在思考且没有正文时自动展开 */
+function ThinkingCard({ text, streaming }: { text: string; streaming?: boolean }) {
+  return (
+    <details
+      open={!!streaming}
+      className={`mb-2 rounded-lg border px-3 py-2 text-xs ${streaming ? 'border-sky-500/30 bg-sky-500/5' : 'border-white/10 bg-black/20'}`}
+    >
+      <summary className="cursor-pointer select-none text-slate-400">
+        🧠 思考过程{streaming && <span className="ml-1 text-sky-400/80">（正在思考…）</span>}
+      </summary>
+      <div className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap leading-relaxed text-slate-400">{text}</div>
+    </details>
+  )
+}
+
 const IMG_LINE = /^\s*!\[([^\]]*)\]\((\/uploads\/[^)\s]+)\)\s*$/
 
 /** 所有聊天气泡里的图片都可点击放大 */
@@ -126,8 +141,9 @@ export default function MessageItem({ m }: { m: UiMsg }) {
           <span className="text-[10px] text-slate-600">{fmtTime(m.createdAt)}</span>
         </div>
         <div className="rounded-2xl rounded-tl-sm bg-[#161b24] px-4 py-2.5">
+          {m.meta?.thinking && <ThinkingCard text={m.meta.thinking} streaming={m.streaming && !m.content} />}
           {m.meta?.toolCalls && <ToolCallsCard calls={m.meta.toolCalls} />}
-          {m.streaming && !m.content ? (
+          {m.streaming && !m.content && !m.meta?.thinking ? (
             <div className="flex gap-1 py-1.5">
               <span className="typing-dot" />
               <span className="typing-dot" />

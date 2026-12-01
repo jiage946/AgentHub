@@ -101,6 +101,8 @@ export interface MessageMeta {
   /** 用户消息使用的技能名（/技能 触发） */
   skill?: string
   toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error' }[]
+  /** CLI 工作区模式下模型输出的推理/思考过程（累积文本） */
+  thinking?: string
   handoff?: { from: string; to: string; instruction?: string }
   dispatch?: { speakers: string[]; reason?: string }
   /** 自动模式判定透明化：每个成员"要不要接话"的判定结果 */
@@ -140,6 +142,7 @@ export type WsServerEvent =
   | { type: 'message.completed'; messageId: string; content: string; meta: MessageMeta }
   | { type: 'message.error'; messageId: string; error: string }
   | { type: 'task.progress'; messageId: string; step: number; tool: string; state: 'running' | 'done' | 'error'; brief?: string }
+  | { type: 'message.thinking'; messageId: string; text: string }
   | { type: 'chat.stopped'; conversationId: string }
   | { type: 'chat.idle'; conversationId: string } // 本轮不会再有回复（含无人接话/调度失败），前端据此复位
   | { type: 'error'; code: string; message: string }

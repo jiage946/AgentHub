@@ -50,12 +50,14 @@ export async function runCliTurn(opts: {
   let full = ''
   let sawText = false
   const toolCallsMeta: NonNullable<MessageMeta['toolCalls']> = []
+  let thinkingAcc = ''
   const openTool = new Map<string, number>() // callId → toolCallsMeta 下标
   const usage = { promptTokens: 0, completionTokens: 0 }
 
   const finishAborted = (): TurnResult => {
     const meta: MessageMeta = { ...metaSeed, stopped: true }
     if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
+    if (thinkingAcc) meta.thinking = thinkingAcc
     if (messageId) {
       store.updateMessage(messageId, full, meta)
       emit.broadcast({ type: 'message.completed', messageId, content: full, meta })
@@ -119,6 +121,14 @@ export async function runCliTurn(opts: {
         case 'session':
           store.saveCliSession(conversationId, agent.id, ev.sessionId)
           break
+        case 'thinking': {
+          if (typeof ev.text === 'string' && ev.text) {
+            thinkingAcc = (thinkingAcc ? thinkingAcc + '\n' : '') + ev.text
+            if (thinkingAcc.length > 20_000) thinkingAcc = thinkingAcc.slice(-20_000)
+            emit.broadcast({ type: 'message.thinking', messageId: messageId!, text: ev.text })
+          }
+          break
+        }
         case 'text':
           sawText = true
           full += ev.text
@@ -223,6 +233,7 @@ export async function runCliTurn(opts: {
     const meta: MessageMeta = { ...metaSeed }
     if (usage.promptTokens || usage.completionTokens) meta.usage = usage
     if (toolCallsMeta.length) meta.toolCalls = toolCallsMeta
+    if (thinkingAcc) meta.thinking = thinkingAcc
     store.updateMessage(messageId, full, meta)
     store.recordUsage({
       conversationId,

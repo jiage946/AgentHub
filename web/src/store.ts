@@ -370,6 +370,16 @@ export const useStore = create<State>((set, get) => ({
           })
         break
       }
+      case 'message.thinking': {
+        const convId = locateConv(get().messages, ev.messageId)
+        if (convId)
+          patchMessage(set, convId, ev.messageId, (m) => {
+            const meta = { ...(m.meta ?? {}) }
+            meta.thinking = ((meta.thinking as string) ?? '') + (meta.thinking ? '\n' : '') + ev.text
+            return { ...m, meta }
+          })
+        break
+      }
       case 'chat.stopped': {
         set({ generating: false })
         break

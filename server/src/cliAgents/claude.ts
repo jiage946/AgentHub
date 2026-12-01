@@ -44,6 +44,8 @@ export const claudeBackend: CliBackendDef = {
       for (const block of content) {
         if (block.type === 'text' && typeof block.text === 'string' && block.text) {
           out.push({ type: 'text', text: block.text })
+        } else if (block.type === 'thinking' && typeof block.thinking === 'string' && block.thinking) {
+          out.push({ type: 'thinking', text: block.thinking })
         } else if (block.type === 'tool_use') {
           out.push({ type: 'tool', callId: String(block.id ?? ''), name: String(block.name ?? '工具'), state: 'running', brief: briefify(block.input) })
         }

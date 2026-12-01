@@ -26,6 +26,10 @@ export const dshBackend: CliBackendDef = {
     switch (e.type) {
       case 'session':
         return e.sessionId ? [{ type: 'session', sessionId: String(e.sessionId) }] : []
+      case 'thinking': {
+        const t = typeof e.text === 'string' ? e.text : typeof e.thinking === 'string' ? e.thinking : ''
+        return t ? [{ type: 'thinking', text: t }] : []
+      }
       case 'text':
         return typeof e.text === 'string' && e.text ? [{ type: 'text', text: e.text }] : []
       case 'tool_call':

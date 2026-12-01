@@ -118,3 +118,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 ## v0.14.1 智能体编辑器防误触
 
 - 编辑器弹窗去掉遮罩点击关闭（含 stopPropagation 一并移除）：仅「取消」或保存成功可关闭，避免点错丢失已填内容。浏览器实测遮罩不关、取消可关。
+
+## v0.15 工作区模式显示思考过程
+
+- 通道：`CliParsedEvent` 新增 `thinking`；三适配器解析——dsh `thinking` 事件、codex `item.completed(item.type=reasoning)`（text 或 summary 数组兼容）、claude assistant content 的 `thinking` block。
+- cliRunner：累积 `thinkingAcc`（尾部截断 20k）→ 实时广播 `message.thinking {messageId,text}` → 完成/中止时写入 `meta.thinking` 持久化（messages.meta JSON）。
+- 前端：store 处理 message.thinking 追加到流式消息 meta；MessageItem `ThinkingCard` 折叠区——仍在思考且无正文时自动展开（"正在思考…"），正文开始输出后收起为可展开条目；位于工具步骤卡之上。
+- 普通聊天（模型 API 路径）不受影响：streamChat 未接 reasoning（按需求仅工作区显示）。

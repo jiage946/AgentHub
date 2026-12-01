@@ -16,6 +16,8 @@ export interface CliInvocation {
 export type CliParsedEvent =
   | { type: 'session'; sessionId: string }
   | { type: 'text'; text: string }
+  /** 模型的推理/思考过程（reasoning/thinking 块），展示用，不进入回复正文 */
+  | { type: 'thinking'; text: string }
   /** final 里的兜底正文：只有整轮没有任何 text 事件时才被采用 */
   | { type: 'final'; text: string }
   | { type: 'tool'; callId: string; name: string; state: 'running' | 'done' | 'error'; brief?: string }

@@ -49,6 +49,15 @@ export const codexBackend: CliBackendDef = {
         return []
       }
       case 'item.completed': {
+        if (item.type === 'reasoning') {
+          const t =
+            typeof item.text === 'string'
+              ? item.text
+              : Array.isArray(item.summary)
+                ? item.summary.map((x: any) => (typeof x === 'string' ? x : String(x?.text ?? ''))).join('\n')
+                : ''
+          return t.trim() ? [{ type: 'thinking', text: t.trim() }] : []
+        }
         if (item.type === 'agent_message' && typeof item.text === 'string' && item.text) {
           return [{ type: 'text', text: item.text }]
         }
