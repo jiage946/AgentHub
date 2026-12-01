@@ -6,11 +6,12 @@ import * as fs from 'node:fs'
 import * as store from './store.ts'
 import { getBackend } from './cliAgents/index.ts'
 import type { CliParsedEvent } from './cliAgents/types.ts'
+import { ASK_PROTOCOL_NOTE } from './prompts.ts'
 import type { MessageMeta, SkillDto } from '../../shared/protocol.ts'
 import type { TurnEvents, TurnResult } from './runner.ts'
 
 /** 语言约定：要求思考过程与回答都使用中文（首轮注入，CLI 会话记忆会延续） */
-const LANG_NOTE = '[输出约定] 请始终使用中文进行思考与回答——包括内部推理/思考过程，不要用英文。'
+const LANG_NOTE = `[输出约定] 请始终使用中文进行思考与回答——包括内部推理/思考过程，不要用英文。\n\n${ASK_PROTOCOL_NOTE}`
 
 /** 首轮把角色设定注入任务文本（CLI 没有系统提示参数；续接轮次靠其自身会话记忆） */
 function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skill: SkillDto | null): string {

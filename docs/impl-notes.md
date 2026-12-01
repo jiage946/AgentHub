@@ -132,3 +132,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
   - 通用：`cliRunner.buildPrompt` 首轮注入 `[输出约定] 请始终使用中文进行思考与回答…`（原先仅在有角色设定时才注入首轮块，现在无角色设定也注入）；CLI 会话记忆会延续到后续轮次。
   - Claude Code 额外每轮带 `--append-system-prompt`（含续接会话，约束更稳）。
 - 尽力而为：纯数学/代码类推理中符号与术语仍会夹杂英文，属正常现象。
+
+## v0.16 提问选项（Ask Options）
+
+- 协议：约定式文本块 `<ask>\n问题？\n- 选项…\n</ask>`，多个问题写多段。注入三处：composeSystemPrompt（模型 API）、cliRunner 首轮 LANG_NOTE（全部 CLI）、claude --append-system-prompt（每轮）。共享文案 `ASK_PROTOCOL_NOTE`（prompts.ts）。
+- 前端 MessageItem：`splitAsk` 只切分**已闭合**的块（流式未闭合部分按普通文本渲染，闭合瞬间变卡片）；AskCard 解析问题行与 `- ` 选项行，选项按钮点击 → store.send(选项文本) 直接发送（服务端队列天然支持生成中回答），卡片本地切换为"已回答：×"态。
+- 与 DSH ask_user 的区别：无工具调用回路，纯文本约定，胜在跨后端通用、零协议侵入；模型不遵守约定时退化为普通文本，无损。

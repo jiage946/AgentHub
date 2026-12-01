@@ -1,5 +1,6 @@
 // Claude Code CLI（claude -p --output-format stream-json）适配器。
 // 事件：system.init(session_id) / assistant(content[]) / user(tool_result) / result。
+import { ASK_PROTOCOL_NOTE } from '../prompts.ts'
 import type { CliBackendDef } from './types.ts'
 import { briefify } from './types.ts'
 
@@ -10,7 +11,7 @@ export const claudeBackend: CliBackendDef = {
   hint: 'claude -p stream-json，工作区即 cwd；需已登录或 ANTHROPIC_API_KEY',
   build({ prompt, sessionId, permission, model }) {
     // 任务走 stdin：--allowedTools 是变长参数，放末尾不会吞掉位置参数
-    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--append-system-prompt', '始终使用中文进行思考与回答（内部推理/思考过程也必须用中文，不要用英文）。']
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--append-system-prompt', `始终使用中文进行思考与回答（内部推理/思考过程也必须用中文，不要用英文）。\n\n${ASK_PROTOCOL_NOTE}`]
     let env: Record<string, string> | undefined
     if (model) {
       // 走 Agent Hub 配置的 Anthropic 兼容端点（Claude Code 自己拼 /v1/messages，base 去掉尾部 /v1）

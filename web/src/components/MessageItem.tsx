@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useStore } from '../store.ts'
@@ -42,6 +43,63 @@ function ThinkingCard({ text, streaming }: { text: string; streaming?: boolean }
       </summary>
       <div className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap leading-relaxed text-slate-400">{text}</div>
     </details>
+  )
+}
+
+/** 提问-选项块：<ask>…</ask>（只解析已闭合的，流式输出中未闭合部分仍按普通文本走） */
+type Seg = { t: 'text'; v: string } | { t: 'ask'; v: string }
+function splitAsk(text: string): Seg[] {
+  const out: Seg[] = []
+  const re = /<ask>([\s\S]*?)<\/ask>/g
+  let last = 0
+  for (const m of text.matchAll(re)) {
+    if (m.index! > last) out.push({ t: 'text', v: text.slice(last, m.index) })
+    out.push({ t: 'ask', v: m[1].trim() })
+    last = m.index! + m[0].length
+  }
+  if (last < text.length) out.push({ t: 'text', v: text.slice(last) })
+  return out
+}
+
+function AskCard({ block, disabled }: { block: string; disabled?: boolean }) {
+  const send = useStore((s) => s.send)
+  const [picked, setPicked] = useState<string | null>(null)
+  const lines = block.split('\n').map((l) => l.trim()).filter(Boolean)
+  const options: string[] = []
+  const question: string[] = []
+  for (const l of lines) {
+    const m = /^[-·*]\s+(.*)$/.exec(l)
+    if (m) options.push(m[1]!)
+    else question.push(l)
+  }
+  if (picked !== null) {
+    return (
+      <div className="my-2 rounded-lg border border-indigo-500/20 bg-indigo-500/[0.04] p-3 text-xs text-slate-500">
+        ❓ {question.join(' ')}
+        <div className="mt-1.5">已回答：<span className="text-indigo-300">{picked}</span></div>
+      </div>
+    )
+  }
+  return (
+    <div className="my-2 rounded-lg border border-indigo-500/30 bg-indigo-500/[0.06] p-3">
+      <div className="mb-2 text-sm font-medium text-slate-100">❓ {question.join(' ')}</div>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <button
+            key={o}
+            disabled={disabled}
+            onClick={() => {
+              setPicked(o)
+              send(o)
+            }}
+            className="rounded-full border border-indigo-400/40 bg-indigo-500/10 px-3 py-1 text-xs text-indigo-200 transition hover:bg-indigo-500/30 disabled:opacity-40"
+          >
+            {o}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1.5 text-[10px] text-slate-500">也可以点输入框自己回答</div>
+    </div>
   )
 }
 
@@ -151,9 +209,15 @@ export default function MessageItem({ m }: { m: UiMsg }) {
             </div>
           ) : m.content ? (
             <div className={`md prose prose-invert prose-sm max-w-none ${m.streaming ? 'cursor-blink' : ''}`}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: ZoomImg as any }}>
-                {m.content}
-              </ReactMarkdown>
+              {splitAsk(m.content).map((sg, i) =>
+                sg.t === 'ask' ? (
+                  <AskCard key={`a${i}`} block={sg.v} disabled={m.streaming} />
+                ) : sg.v.trim() ? (
+                  <ReactMarkdown key={`t${i}`} remarkPlugins={[remarkGfm]} components={{ img: ZoomImg as any }}>
+                    {sg.v}
+                  </ReactMarkdown>
+                ) : null,
+              )}
             </div>
           ) : null}
           {m.errorText && (
