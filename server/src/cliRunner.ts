@@ -31,7 +31,9 @@ export async function runCliTurn(opts: {
     return { messageId: null, content: '', meta: {}, handoff: null, aborted: false, failed: true }
   }
   const workspace = agent.workspace ?? ''
-  const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}` }
+  // 权限：智能体自身设置 > 会话覆盖（runner 已合并进 agent.cliPermission）> 设置页默认
+  const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'workspace-write'
+  const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}`, cliPermission: permission }
 
   let messageId: string | null = null
   let full = ''
@@ -65,7 +67,7 @@ export async function runCliTurn(opts: {
     }
     const sessionId = store.getCliSession(conversationId, agent.id)
     const prompt = buildPrompt(agent, sessionId, userText)
-    const inv = backend.build({ prompt, sessionId, workspace })
+    const inv = backend.build({ prompt, sessionId, workspace, permission })
 
     messageId = store.insertMessage({ conversationId, senderType: 'agent', senderAgentId: agent.id, content: '', meta: metaSeed })
     emit.broadcast({

@@ -9,8 +9,9 @@ export const codexBackend: CliBackendDef = {
   label: 'Codex CLI',
   bin: 'codex',
   hint: 'codex exec --json，沙箱 workspace-write；需已登录或 OPENAI_API_KEY',
-  build({ prompt, sessionId }) {
-    const args = ['exec', '--json', '--sandbox', 'workspace-write']
+  build({ prompt, sessionId, permission }) {
+    const sandbox = permission === 'read-only' ? 'read-only' : permission === 'full-access' ? 'danger-full-access' : 'workspace-write'
+    const args = ['exec', '--json', '--sandbox', sandbox, '--ask-for-approval', 'never']
     if (sessionId) args.push('resume', sessionId)
     args.push(prompt)
     return { cmd: 'codex', args }

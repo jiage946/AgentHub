@@ -8,9 +8,10 @@ export const dshBackend: CliBackendDef = {
   label: 'DeepSeek Harness',
   bin: 'dsh',
   hint: 'dsh headless —— 工作区即会话目录，支持续接同一会话',
-  build({ prompt, sessionId }) {
+  build({ prompt, sessionId, permission }) {
     // 任务文本走 stdin（'-'），避免转义问题；工作区由进程 cwd 决定（见 cliRunner）
-    const args = ['headless', '--json', '--approval-policy', 'never', '--permission-mode', 'workspace-write']
+    const mode = permission === 'read-only' ? 'read-only' : permission === 'full-access' ? 'danger-full-access' : 'workspace-write'
+    const args = ['headless', '--json', '--approval-policy', 'never', '--permission-mode', mode]
     if (sessionId) args.push('--session-id', sessionId)
     args.push('-')
     return { cmd: 'dsh', args, stdin: prompt }

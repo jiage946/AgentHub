@@ -110,10 +110,15 @@ export const api = {
         body: JSON.stringify({ kind: 'group', title, agentIds }),
       }),
     messages: (id: string) => http<MessageDto[]>(`/api/conversations/${id}/messages`),
-    setCliMode: (id: string, cliKind: import('../../shared/protocol.ts').CliBackendKind | null, workspace?: string | null) =>
+    setCliMode: (
+      id: string,
+      cliKind: import('../../shared/protocol.ts').CliBackendKind | null,
+      workspace?: string | null,
+      permission?: import('../../shared/protocol.ts').CliPermission | null,
+    ) =>
       http<ConversationDto>(`/api/conversations/${id}/cli-mode`, {
         method: 'PUT',
-        body: JSON.stringify({ cliKind, workspace }),
+        body: JSON.stringify({ cliKind, workspace, permission }),
       }),
     del: (id: string) => http<{ ok: boolean }>(`/api/conversations/${id}`, { method: 'DELETE' }),
     rename: (id: string, title: string) =>

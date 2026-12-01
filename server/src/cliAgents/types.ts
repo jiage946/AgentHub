@@ -1,6 +1,9 @@
 // CLI 编程智能体适配器：把各家 CLI 的 JSONL 事件流统一翻译成 CliParsedEvent。
 // 未识别的事件一律忽略（向前兼容 CLI 版本升级），核心原则：宁可少显示，不可崩。
-import type { CliBackendKind } from '../../../shared/protocol.ts'
+import type { CliBackendKind, CliPermission } from '../../../shared/protocol.ts'
+
+/** 统一的三档权限 → 各 CLI 的沙箱/权限模式映射 */
+export type { CliPermission }
 
 export interface CliInvocation {
   cmd: string
@@ -23,6 +26,7 @@ export interface CliBuildOpts {
   prompt: string
   sessionId: string | null
   workspace: string
+  permission: CliPermission
 }
 
 export interface CliBackendDef {

@@ -17,10 +17,22 @@ export interface ProviderDto {
 export interface SettingsDto {
   defaultProviderId: string | null
   defaultModelId: string | null
+  /** CLI 智能体 / 主智能体 CLI 模式的默认工作区权限（未单独设置时继承） */
+  defaultCliPermission?: CliPermission
 }
 
 /** CLI 编程智能体后端类型 */
 export type CliBackendKind = 'dsh' | 'codex' | 'claude'
+
+/** CLI 在工作区的权限档位（映射到各 CLI 的沙箱/权限模式） */
+export type CliPermission = 'read-only' | 'workspace-write' | 'full-access'
+
+/** 权限档位的展示文案（前端多处复用） */
+export const CLI_PERMISSION_OPTIONS: { v: CliPermission; label: string; desc: string }[] = [
+  { v: 'read-only', label: '只读', desc: '只能查看文件，不能修改' },
+  { v: 'workspace-write', label: '工作区可写', desc: '在工作区内读写、执行命令（推荐）' },
+  { v: 'full-access', label: '完全访问', desc: '可越出工作区读写，谨慎' },
+]
 
 export interface AgentDto {
   id: string
@@ -42,6 +54,8 @@ export interface AgentDto {
   cliKind: CliBackendKind | null
   /** CLI 后端的绝对工作区路径（进程 cwd） */
   workspace: string | null
+  /** 工作区权限；null=继承设置页的默认值 */
+  cliPermission: CliPermission | null
 }
 
 export interface MemberDto {
@@ -65,6 +79,8 @@ export interface ConversationDto {
   /** 主智能体 DM 的运行模式覆盖：设置后该会话主智能体经本机 CLI + 工作区回答 */
   cliKind?: CliBackendKind | null
   cliWorkspace?: string | null
+  /** 本会话 CLI 权限；null=继承设置页默认 */
+  cliPermission?: CliPermission | null
 }
 
 export interface GroupSettingsDto {
@@ -149,6 +165,7 @@ export interface AgentInput {
   backend?: 'provider' | 'cli'
   cliKind?: CliBackendKind | null
   workspace?: string | null
+  cliPermission?: CliPermission | null
 }
 
 /** 本机 CLI 后端的探测结果（供前端编辑器展示可用性） */

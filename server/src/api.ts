@@ -30,9 +30,10 @@ export function registerApi(app: FastifyInstance) {
   app.get('/api/settings', () => store.getSettings())
   app.put('/api/settings', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>
-    const patch: { defaultProviderId?: string | null; defaultModelId?: string | null } = {}
+    const patch: { defaultProviderId?: string | null; defaultModelId?: string | null; defaultCliPermission?: import('../../shared/protocol.ts').CliPermission } = {}
     if ('defaultProviderId' in body) patch.defaultProviderId = (body.defaultProviderId as string) || null
     if ('defaultModelId' in body) patch.defaultModelId = (body.defaultModelId as string) || null
+    if ('defaultCliPermission' in body) patch.defaultCliPermission = body.defaultCliPermission as import('../../shared/protocol.ts').CliPermission
     if (patch.defaultProviderId && patch.defaultModelId) {
       const models = store.getProviderRaw(patch.defaultProviderId).models
       if (models.length && !models.includes(patch.defaultModelId)) {
@@ -174,11 +175,12 @@ export function registerApi(app: FastifyInstance) {
       before: q.before ? Number(q.before) : undefined,
     })
   })
-  // 主智能体 DM 的运行模式：切换 CLI + 工作区（cliKind=null 回到模型 API）
+  // 主智能体 DM 的运行模式：切换 CLI + 工作区 + 权限（cliKind=null 回到模型 API）
   app.put('/api/conversations/:id/cli-mode', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     const kind = body.cliKind === null || body.cliKind === undefined ? null : (body.cliKind as 'dsh' | 'codex' | 'claude')
-    store.setConversationCli((req.params as any).id as string, kind, body.workspace == null ? null : String(body.workspace))
+    const perm = body.permission === null || body.permission === undefined ? null : (body.permission as import('../../shared/protocol.ts').CliPermission)
+    store.setConversationCli((req.params as any).id as string, kind, body.workspace == null ? null : String(body.workspace), perm)
     return store.conversationToDto(store.getConversationRaw((req.params as any).id as string))
   })
   // 工作区目录浏览（供前端选择器）：列指定路径下的子目录，默认从 / 起

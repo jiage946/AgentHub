@@ -5,6 +5,7 @@ import type {
   AgentDto,
   AgentInput,
   CliBackendKind,
+  CliPermission,
   ConversationDto,
   MemberDto,
   MessageDto,
@@ -174,9 +175,12 @@ function setSetting(key: string, value: string | null) {
 }
 
 export function getSettings(): SettingsDto {
+  const perm = getSetting('cliPermDefault')
   return {
     defaultProviderId: getSetting('defaultProviderId'),
     defaultModelId: getSetting('defaultModelId'),
+    defaultCliPermission:
+      perm === 'read-only' || perm === 'workspace-write' || perm === 'full-access' ? perm : 'workspace-write',
   }
 }
 
@@ -186,6 +190,11 @@ export function setSettings(patch: Partial<SettingsDto>): SettingsDto {
     setSetting('defaultProviderId', patch.defaultProviderId)
   }
   if (patch.defaultModelId !== undefined) setSetting('defaultModelId', patch.defaultModelId)
+  if (patch.defaultCliPermission !== undefined) {
+    const p = patch.defaultCliPermission
+    if (p !== 'read-only' && p !== 'workspace-write' && p !== 'full-access') throw badRequest('未知的工作区权限')
+    setSetting('cliPermDefault', p)
+  }
   return getSettings()
 }
 
@@ -208,7 +217,11 @@ export interface AgentRaw {
   backend: 'provider' | 'cli'
   cliKind: CliBackendKind | null
   workspace: string | null
+  cliPermission: CliPermission | null
 }
+
+const parseCliPerm = (v: unknown): CliPermission | null =>
+  v === 'read-only' || v === 'workspace-write' || v === 'full-access' ? (v as CliPermission) : null
 
 function rowToAgent(r: Row): AgentRaw {
   return {
@@ -229,6 +242,7 @@ function rowToAgent(r: Row): AgentRaw {
     backend: (r.backend === 'cli' ? 'cli' : 'provider') as 'provider' | 'cli',
     cliKind: (r.cli_kind === 'dsh' || r.cli_kind === 'codex' || r.cli_kind === 'claude' ? r.cli_kind : null) as CliBackendKind | null,
     workspace: s(r.workspace),
+    cliPermission: parseCliPerm(r.cli_permission),
   }
 }
 
@@ -250,6 +264,7 @@ export function agentToDto(a: AgentRaw): AgentDto {
     backend: a.backend,
     cliKind: a.cliKind,
     workspace: a.workspace,
+    cliPermission: a.cliPermission,
   }
 }
 
@@ -300,6 +315,7 @@ export function createAgent(input: AgentInput): AgentDto {
     if (!workspace) throw badRequest('CLI 智能体需要填写工作区路径（绝对路径）')
     if (!workspace.startsWith('/')) throw badRequest('工作区必须是绝对路径')
   }
+  const cliPermission = parseCliPerm(input?.cliPermission ?? null)
   const modelMode = input?.modelMode === 'custom' ? 'custom' : 'inherit'
   const providerId = modelMode === 'custom' ? String(input?.providerId ?? '') || null : null
   const modelId = modelMode === 'custom' ? String(input?.modelId ?? '') || null : null
@@ -310,8 +326,8 @@ export function createAgent(input: AgentInput): AgentDto {
   const kind = input?.kind === 'tool' ? 'tool' : 'role'
   const id = newId('agent-')
   db.prepare(
-    `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, provider_id, model_id, params, tools, kind, backend, cli_kind, workspace, is_parent, archived, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
+    `INSERT INTO agents (id, name, avatar, tagline, system_prompt, model_mode, provider_id, model_id, params, tools, kind, backend, cli_kind, workspace, cli_permission, is_parent, archived, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
   ).run(
     id,
     name,
@@ -327,6 +343,7 @@ export function createAgent(input: AgentInput): AgentDto {
     backend,
     cliKind,
     workspace,
+    cliPermission,
     now(),
   )
   return agentToDto(getAgentRaw(id))
@@ -371,9 +388,11 @@ export function updateAgent(id: string, patch: AgentInput): AgentDto {
   let backend = a.backend
   let cliKind = a.cliKind
   let workspace = a.workspace
+  let cliPermission = a.cliPermission
   if (patch.backend !== undefined) backend = patch.backend === 'cli' ? 'cli' : 'provider'
   if (patch.cliKind !== undefined) cliKind = patch.cliKind
   if (patch.workspace !== undefined) workspace = String(patch.workspace).trim() || null
+  if (patch.cliPermission !== undefined) cliPermission = patch.cliPermission === null ? null : parseCliPerm(patch.cliPermission)
   if (backend === 'cli') {
     if (cliKind !== 'dsh' && cliKind !== 'codex' && cliKind !== 'claude') throw badRequest('CLI 智能体需要选择具体的 CLI（dsh / codex / claude）')
     if (!workspace) throw badRequest('CLI 智能体需要填写工作区路径（绝对路径）')
@@ -381,14 +400,15 @@ export function updateAgent(id: string, patch: AgentInput): AgentDto {
   } else {
     cliKind = null
     workspace = null
+    cliPermission = null
   }
   // CLI 配置变化会让既有 CLI 会话上下文失效：清掉，下条消息从头开新会话
   const cliCfgChanged = backend !== a.backend || cliKind !== a.cliKind || workspace !== a.workspace
   if (cliCfgChanged) db.prepare('DELETE FROM cli_sessions WHERE agent_id = ?').run(id)
 
   db.prepare(
-    'UPDATE agents SET name = ?, avatar = ?, tagline = ?, system_prompt = ?, model_mode = ?, provider_id = ?, model_id = ?, params = ?, tools = ?, kind = ?, backend = ?, cli_kind = ?, workspace = ? WHERE id = ?',
-  ).run(name, avatar, tagline, systemPrompt, modelMode, providerId, modelId, paramsJson, toolsJson, a.isParent ? 'role' : kind, backend, cliKind, workspace, id)
+    'UPDATE agents SET name = ?, avatar = ?, tagline = ?, system_prompt = ?, model_mode = ?, provider_id = ?, model_id = ?, params = ?, tools = ?, kind = ?, backend = ?, cli_kind = ?, workspace = ?, cli_permission = ? WHERE id = ?',
+  ).run(name, avatar, tagline, systemPrompt, modelMode, providerId, modelId, paramsJson, toolsJson, a.isParent ? 'role' : kind, backend, cliKind, workspace, cliPermission, id)
   return agentToDto(getAgentRaw(id))
 }
 
@@ -487,15 +507,21 @@ export function conversationToDto(r: ConvRow): ConversationDto {
     summaryUpto: r.summary_upto == null ? null : Number(r.summary_upto),
     cliKind: r.cli_kind === 'dsh' || r.cli_kind === 'codex' || r.cli_kind === 'claude' ? r.cli_kind : null,
     cliWorkspace: r.cli_workspace == null ? null : String(r.cli_workspace),
+    cliPermission: parseCliPerm(r.cli_permission),
   }
 }
 
 /** 主智能体 DM 的运行模式：CLI 后端 + 工作区（null=回到模型 API）。改工作区会重置该会话的 CLI 续接。 */
-export function setConversationCli(id: string, cliKind: 'dsh' | 'codex' | 'claude' | null, workspace: string | null) {
+export function setConversationCli(
+  id: string,
+  cliKind: 'dsh' | 'codex' | 'claude' | null,
+  workspace: string | null,
+  permission: CliPermission | null = null,
+) {
   const conv = getConversationRaw(id)
   if (String(conv.kind) !== 'dm') throw badRequest('只有与主智能体的单聊支持切换 CLI 运行模式')
   if (cliKind === null) {
-    db.prepare('UPDATE conversations SET cli_kind = NULL, cli_workspace = NULL WHERE id = ?').run(id)
+    db.prepare('UPDATE conversations SET cli_kind = NULL, cli_workspace = NULL, cli_permission = NULL WHERE id = ?').run(id)
     db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
     return
   }
@@ -503,8 +529,10 @@ export function setConversationCli(id: string, cliKind: 'dsh' | 'codex' | 'claud
   const ws = String(workspace ?? '').trim()
   if (!ws) throw badRequest('请填写工作区绝对路径')
   if (!ws.startsWith('/')) throw badRequest('工作区必须是绝对路径')
+  const perm = permission === undefined ? null : permission
+  if (perm !== null && perm !== 'read-only' && perm !== 'workspace-write' && perm !== 'full-access') throw badRequest('未知的工作区权限')
   const old = conv.cli_workspace == null ? null : String(conv.cli_workspace)
-  db.prepare('UPDATE conversations SET cli_kind = ?, cli_workspace = ? WHERE id = ?').run(cliKind, ws, id)
+  db.prepare('UPDATE conversations SET cli_kind = ?, cli_workspace = ?, cli_permission = ? WHERE id = ?').run(cliKind, ws, perm, id)
   if (old !== ws) db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
 }
 

@@ -8,11 +8,14 @@ export const claudeBackend: CliBackendDef = {
   label: 'Claude Code',
   bin: 'claude',
   hint: 'claude -p stream-json，工作区即 cwd；需已登录或 ANTHROPIC_API_KEY',
-  build({ prompt, sessionId }) {
-    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--dangerously-skip-permissions']
+  build({ prompt, sessionId, permission }) {
+    // 任务走 stdin：--allowedTools 是变长参数，放末尾不会吞掉位置参数
+    const args = ['-p', '--output-format', 'stream-json', '--verbose']
+    if (permission === 'read-only') args.push('--permission-mode', 'plan')
+    else if (permission === 'full-access') args.push('--dangerously-skip-permissions')
+    else args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'Bash')
     if (sessionId) args.push('--resume', sessionId)
-    args.push(prompt)
-    return { cmd: 'claude', args }
+    return { cmd: 'claude', args, stdin: prompt }
   },
   parseLine(line) {
     let e: any

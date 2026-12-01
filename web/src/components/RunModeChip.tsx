@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
 import { api } from '../api.ts'
-import type { CliBackendInfo, CliBackendKind, ConversationDto } from '../../../shared/protocol.ts'
+import type { CliBackendInfo, CliBackendKind, CliPermission, ConversationDto } from '../../../shared/protocol.ts'
+import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
 
 const LABEL: Record<CliBackendKind, string> = { dsh: 'DeepSeek Harness', codex: 'Codex CLI', claude: 'Claude Code' }
 const EMOJI: Record<CliBackendKind, string> = { dsh: '🐳', codex: '🟢', claude: '🟠' }
@@ -17,6 +18,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const [backends, setBackends] = useState<CliBackendInfo[] | null>(null)
   const [pending, setPending] = useState<CliBackendKind | null>(conv.cliKind ?? null)
   const [ws, setWs] = useState(conv.cliWorkspace ?? '/workspaces/')
+  const [perm, setPerm] = useState<CliPermission | null>(conv.cliPermission ?? null)
   const [browse, setBrowse] = useState<{ path: string; parent: string | null; dirs: { name: string; path: string }[] } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -25,7 +27,8 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   useEffect(() => {
     setPending(conv.cliKind ?? null)
     setWs(conv.cliWorkspace ?? '/workspaces/')
-  }, [conv.id, conv.cliKind, conv.cliWorkspace])
+    setPerm(conv.cliPermission ?? null)
+  }, [conv.id, conv.cliKind, conv.cliWorkspace, conv.cliPermission])
 
   useEffect(() => {
     if (!open) return
@@ -47,9 +50,9 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
     }
   }
 
-  const apply = async (kind: CliBackendKind | null, workspace?: string) => {
+  const apply = async (kind: CliBackendKind | null, workspace?: string, permission?: CliPermission | null) => {
     setBusy(true)
-    const ok = await setCliMode(conv.id, kind, kind ? workspace ?? ws : null)
+    const ok = await setCliMode(conv.id, kind, kind ? workspace ?? ws : null, kind ? permission ?? perm : null)
     setBusy(false)
     if (ok) showToast(kind ? `已切换：${LABEL[kind]} · ${workspace ?? ws}` : '已切回模型 API', 'info')
     if (ok && kind === null) setOpen(false)
@@ -127,6 +130,33 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
 
           {(pending ?? active) && (
             <div className="mt-2 border-t border-white/5 pt-2">
+              <div className="mb-1 text-[10px] text-slate-500">工作区权限（默认继承「设置」里的全局档位）</div>
+              <div className="mb-2 grid grid-cols-4 gap-1">
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setPerm(null)
+                    if (active) void apply(active, undefined, null)
+                  }}
+                  className={`rounded-lg border px-1.5 py-1.5 text-[10px] transition ${perm === null ? 'border-emerald-500 bg-emerald-500/10 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+                >
+                  继承默认
+                </button>
+                {CLI_PERMISSION_OPTIONS.map((o) => (
+                  <button
+                    key={o.v}
+                    disabled={busy}
+                    title={o.desc}
+                    onClick={() => {
+                      setPerm(o.v)
+                      if (active) void apply(active, undefined, o.v)
+                    }}
+                    className={`rounded-lg border px-1.5 py-1.5 text-[10px] transition ${perm === o.v ? 'border-emerald-500 bg-emerald-500/10 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
               <div className="mb-1 text-[10px] text-slate-500">
                 工作区绝对路径（CLI 在其中读写文件、执行命令；改目录会重开该 CLI 会话）
               </div>

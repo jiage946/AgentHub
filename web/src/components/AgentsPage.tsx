@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store.ts'
 import { api } from '../api.ts'
-import type { AgentDto, CliBackendInfo, CliBackendKind } from '../../../shared/protocol.ts'
+import type { AgentDto, CliBackendInfo, CliBackendKind, CliPermission } from '../../../shared/protocol.ts'
+import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
 
 const AVATAR_CHOICES = ['🤖', '🕷️', '🌦️', '🐟', '🌐', '📝', '🔬', '📊', '🎨', '🍳', '💊', '📚', '🧑‍💻', '🕵️', '🎧', '🐱']
 
@@ -25,6 +26,7 @@ interface Draft {
   backend: 'provider' | 'cli'
   cliKind: CliBackendKind | ''
   workspace: string
+  cliPermission: CliPermission | ''
 }
 
 const emptyDraft: Draft = {
@@ -41,6 +43,7 @@ const emptyDraft: Draft = {
   backend: 'provider',
   cliKind: '',
   workspace: '',
+  cliPermission: '',
 }
 
 const draftOf = (a: AgentDto): Draft => ({
@@ -57,6 +60,7 @@ const draftOf = (a: AgentDto): Draft => ({
   backend: a.backend ?? 'provider',
   cliKind: a.cliKind ?? '',
   workspace: a.workspace ?? '',
+  cliPermission: a.cliPermission ?? '',
 })
 
 const cliLabel = (k: CliBackendKind | null | undefined): string =>
@@ -104,6 +108,7 @@ export default function AgentsPage() {
         if (draft.backend === 'cli') {
           payload.cliKind = draft.cliKind || null
           payload.workspace = draft.workspace.trim() || null
+          payload.cliPermission = draft.cliPermission || null
         } else {
           payload.modelMode = draft.modelMode
           if (draft.modelMode === 'custom') {
@@ -341,6 +346,30 @@ export default function AgentsPage() {
                       onChange={(e) => set({ workspace: e.target.value })}
                       placeholder="/"
                     />
+                  </div>
+                  <div className="mt-3">
+                    <label className={labelCls}>工作区权限</label>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => set({ cliPermission: '' })}
+                        className={`rounded-lg border p-2 text-left text-[11px] transition ${draft.cliPermission === '' ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                      >
+                        <div className="font-medium text-slate-200">继承默认</div>
+                        <div className="mt-0.5 text-[10px] text-slate-500">用设置页的全局档位</div>
+                      </button>
+                      {CLI_PERMISSION_OPTIONS.map((o) => (
+                        <button
+                          key={o.v}
+                          type="button"
+                          onClick={() => set({ cliPermission: o.v })}
+                          className={`rounded-lg border p-2 text-left text-[11px] transition ${draft.cliPermission === o.v ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                        >
+                          <div className="font-medium text-slate-200">{o.label}</div>
+                          <div className="mt-0.5 text-[10px] text-slate-500">{o.desc}</div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <p className="mt-2 text-[10px] text-slate-500">
                     系统设定将作为角色说明注入首轮任务；修改 CLI 或工作区会重置各会话与该 CLI 的续接关系。

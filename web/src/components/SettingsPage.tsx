@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
 import { useStore } from '../store.ts'
-import type { ProviderDto, TestResult } from '../../../shared/protocol.ts'
+import type { CliPermission, ProviderDto, TestResult } from '../../../shared/protocol.ts'
+import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
 
 const inputCls =
   'w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 outline-none placeholder:text-slate-600 focus:border-indigo-500/50'
@@ -153,6 +154,16 @@ export default function SettingsPage() {
 
   const draftProvider = providers.find((p) => p.id === defaultDraft.providerId)
 
+  const saveCliPerm = async (p: CliPermission) => {
+    try {
+      await api.settings.set({ defaultCliPermission: p })
+      await refresh()
+      showToast(`默认工作区权限已设为「${CLI_PERMISSION_OPTIONS.find((o) => o.v === p)?.label}」`, 'info')
+    } catch (e: any) {
+      showToast(e?.message ?? '设置失败', 'error')
+    }
+  }
+
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-3 border-b border-white/5 bg-[#0d1117] px-5 py-3">
@@ -226,6 +237,36 @@ export default function SettingsPage() {
                 </span>
               )}
             </div>
+          </section>
+
+          {/* CLI 工作区默认权限 */}
+          <section className={cardCls}>
+            <h2 className="mb-1 font-semibold">CLI 工作区默认权限</h2>
+            <p className="mb-4 text-xs text-slate-500">
+              CLI 智能体与主智能体 CLI 模式在工作区里的默认权限。单个智能体 / 单个会话可各自覆盖这里的设置。
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {CLI_PERMISSION_OPTIONS.map((o) => {
+                const on = (settings.defaultCliPermission ?? 'workspace-write') === o.v
+                return (
+                  <button
+                    key={o.v}
+                    onClick={() => void saveCliPerm(o.v)}
+                    className={`rounded-lg border p-3 text-left text-xs transition ${on ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                  >
+                    <div className="font-medium text-slate-200">
+                      {o.v === 'read-only' ? '🔒' : o.v === 'workspace-write' ? '✏️' : '🌐'} {o.label}
+                    </div>
+                    <div className="mt-1 leading-relaxed text-slate-500">{o.desc}</div>
+                    {on && <div className="mt-1 text-[10px] text-emerald-400">✓ 当前默认</div>}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-3 text-[10px] leading-relaxed text-slate-600">
+              说明：不同 CLI 的隔离强度不同——DeepSeek Harness 与 Codex 由自身沙箱强制（越界写/危险命令会被拒绝）；Claude Code
+              的「工作区可写」通过权限模式与工具白名单实现，约束相对宽松。
+            </p>
           </section>
 
           {/* 提供商 */}

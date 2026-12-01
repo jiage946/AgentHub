@@ -63,3 +63,14 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - **API**：`PUT /api/conversations/:id/cli-mode`（kind=null 切回）；`GET /api/cli/workspaces?path=` 浏览目录（列子目录，限 500）；`POST /api/cli/workspaces` mkdir -p 新建。
 - **前端**：`RunModeChip` 挂在 Composer（仅主智能体 DM 显示）。芯片显示当前模式+工作区末段；展开可选模型 API / 三个 CLI（带本机可用性探测），CLI 选中后出现工作区输入 + 目录浏览器 + 应用/新建。改模式即时 PUT，会话对象按返回值更新（乐观回滚由 setCliMode 失败提示兜底）。
 - **边界**：群聊不提供此开关（群成员各有后端）；CLI 模式沿用 v0.10 的停止/错误/任务卡链路。
+
+## v0.12 工作区权限
+
+- **三档统一模型** `CliPermission`：`read-only` / `workspace-write`（默认）/ `full-access`，优先级：**会话覆盖（主智能体 DM）> 智能体设置 > 设置页全局默认**；生效档位写入 `meta.cliPermission`（透明可查）。
+- **各 CLI 映射**：
+  - dsh：`--permission-mode read-only|workspace-write|danger-full-access`（+ 恒 `--approval-policy never`）
+  - codex：`--sandbox read-only|workspace-write|danger-full-access --ask-for-approval never`
+  - claude：`--permission-mode plan` / `--permission-mode acceptEdits --allowedTools Read Grep Glob Write Edit Bash` / `--dangerously-skip-permissions`；任务改走 stdin（--allowedTools 是变长参数，避免吞位置参数）
+- **隔离强度差异**（UI 已注明）：DSH/Codex 由自身沙箱强制；Claude 的中间档靠权限模式+工具白名单，约束相对宽松。
+- **存储**：`settings.cliPermDefault`（键值）、`agents.cli_permission`、`conversations.cli_permission`（均 NULL=继承）。
+- **实测**：继承全局只读时 DSH 写文件被沙箱拒绝（`file access denied under read-only mode`）；会话覆盖为可写后立即成功。
