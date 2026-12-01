@@ -213,3 +213,7 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 统一化：cliRunner 不再豁免 dsh 的模型解析（显式>全局默认>self 链路三家一致）；RunModeChip 的 dsh"不跟随"提示移除，模型下拉三家通用；选「自身账号」(self) 时不注入，dsh 回退自身配置（探测供应商标注仍显示）。底注：有网关 → `DeepSeek Harness · strata`。
 - compose：删 DEEPSEEK_API_KEY 行（备份 docker-compose.yml.bak-with-dsh-key）。
 - 实测：无 key 环境下 dsh DM 正常应答，底注 `DeepSeek Harness · strata`。
+
+## v0.19.1 建群对话框可选已有工作区
+
+- NewGroupDialog 工作区输入框旁：①「已有：」快捷 chips（去重收集所有会话 cliWorkspace + CLI 智能体 workspace，最多 6 个，点击填入）；②「📁 浏览」内嵌目录浏览器（复用 /api/cli/workspaces，进入/双击选中/选择当前目录），与运行模式芯片同款交互。

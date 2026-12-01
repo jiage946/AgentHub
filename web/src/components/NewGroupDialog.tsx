@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { api } from '../api.ts'
 import { useStore } from '../store.ts'
 import type { CliBackendKind, CliPermission } from '../../../shared/protocol.ts'
 import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
@@ -12,6 +13,7 @@ const CLI_LABEL: Record<CliBackendKind, string> = { dsh: 'DeepSeek Harness', cod
 
 export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   const agents = useStore((s) => s.agents)
+  const conversations = useStore((s) => s.conversations)
   const createGroup = useStore((s) => s.createGroup)
   const setCliMode = useStore((s) => s.setCliMode)
   const [title, setTitle] = useState('')
@@ -20,6 +22,26 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   const [cliKind, setCliKind] = useState<CliBackendKind>('dsh')
   const [workspace, setWorkspace] = useState('/workspaces/')
   const [permission, setPermission] = useState<CliPermission | ''>('')
+  const [browse, setBrowse] = useState<{ path: string; parent: string | null; dirs: { name: string; path: string }[] } | null>(null)
+
+  // 已有工作区：其他会话/CLI 智能体用过的目录，一键复用
+  const recentWorkspaces = useMemo(() => {
+    const set = new Set<string>()
+    for (const c of conversations) if (c.cliWorkspace) set.add(c.cliWorkspace)
+    for (const a of agents) if (a.backend === 'cli' && a.workspace) set.add(a.workspace)
+    set.delete(workspace.trim())
+    return [...set].slice(0, 6)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversations, agents, workspace])
+
+  const loadDir = async (p: string) => {
+    try {
+      const r = await api.cliWorkspaces(p)
+      setBrowse(r.error ? null : { path: r.path, parent: r.parent ?? null, dirs: r.dirs })
+    } catch {
+      setBrowse(null)
+    }
+  }
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -107,12 +129,68 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
                 </details>
               </div>
               <label className="mb-1 block text-xs text-slate-400">工作区绝对路径 *</label>
-              <input
-                className={`${inputCls} font-mono text-xs`}
-                value={workspace}
-                onChange={(e) => setWorkspace(e.target.value)}
-                placeholder="/"
-              />
+              <div className="flex gap-1.5">
+                <input
+                  className={`${inputCls} font-mono text-xs`}
+                  value={workspace}
+                  onChange={(e) => setWorkspace(e.target.value)}
+                  placeholder="/"
+                />
+                <button
+                  type="button"
+                  onClick={() => (browse ? setBrowse(null) : void loadDir(workspace.trim().startsWith('/') ? workspace.trim().replace(/\/+$/, '').slice(0, workspace.trim().lastIndexOf('/')) || '/workspaces' : '/workspaces'))}
+                  className="shrink-0 rounded-lg border border-white/10 px-2.5 text-xs text-slate-300 hover:bg-white/5"
+                >
+                  📁 {browse ? '收起' : '浏览'}
+                </button>
+              </div>
+              {recentWorkspaces.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <span className="text-[10px] text-slate-500">已有：</span>
+                  {recentWorkspaces.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setWorkspace(w)}
+                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition ${workspace.trim() === w ? 'border-emerald-500 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {browse && (
+                <div className="mt-1.5 max-h-36 overflow-y-auto rounded-lg border border-white/5 bg-black/20">
+                  <div className="flex items-center gap-1 border-b border-white/5 px-2 py-1 text-[10px] text-slate-500">
+                    {browse.parent !== null && (
+                      <button type="button" className="hover:text-slate-300" onClick={() => void loadDir(browse.parent!)}>
+                        ↩ {browse.parent}
+                      </button>
+                    )}
+                    <span className="ml-auto font-mono">{browse.path}</span>
+                  </div>
+                  {browse.dirs.map((d) => (
+                    <button
+                      key={d.path}
+                      type="button"
+                      className="flex w-full items-center gap-1.5 px-2 py-1 text-left font-mono text-[11px] text-slate-400 hover:bg-white/5"
+                      onClick={() => void loadDir(d.path)}
+                      onDoubleClick={() => setWorkspace(d.path)}
+                    >
+                      📁 {d.name}
+                      <span className="ml-auto text-[10px] text-slate-600">进入 / 双击选中</span>
+                    </button>
+                  ))}
+                  {browse.dirs.length === 0 && <div className="px-2 py-1.5 text-[10px] text-slate-600">（无子目录）</div>}
+                  <button
+                    type="button"
+                    className="w-full border-t border-white/5 px-2 py-1 text-left text-[10px] text-emerald-400/80 hover:bg-white/5"
+                    onClick={() => setWorkspace(browse.path)}
+                  >
+                    ⤴ 选择当前浏览的目录
+                  </button>
+                </div>
+              )}
               <label className="mb-1 mt-2 block text-xs text-slate-400">工作区权限</label>
               <select
                 className={inputCls}
