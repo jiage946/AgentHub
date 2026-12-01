@@ -1,7 +1,7 @@
 // 主智能体 DM 的运行模式与权限控制：
 //  - 模式（模型 API ⇄ CLI+工作区）：本对话第一条消息后锁定，要改请新建对话
 //  - 工作区权限：独立控件，随时可调（下一轮生效）
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
 import { api } from '../api.ts'
 import type { CliBackendInfo, CliBackendKind, CliPermission, ConversationDto } from '../../../shared/protocol.ts'
@@ -89,8 +89,19 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [backends, setBackends] = useState<CliBackendInfo[] | null>(null)
+  const conversations = useStore((s) => s.conversations)
+  const agents = useStore((s) => s.agents)
   const [ws, setWs] = useState(conv.cliWorkspace ?? '/workspaces/')
   const [browse, setBrowse] = useState<{ path: string; parent: string | null; dirs: { name: string; path: string }[] } | null>(null)
+  // 已有工作区：其他会话 / CLI 智能体用过的目录，一键复用
+  const recentWorkspaces = useMemo(() => {
+    const set = new Set<string>()
+    for (const c of conversations) if (c.cliWorkspace) set.add(c.cliWorkspace)
+    for (const a of agents) if (a.backend === 'cli' && a.workspace) set.add(a.workspace)
+    set.delete(ws.trim())
+    return [...set].slice(0, 6)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversations, agents])
   const [pending, setPending] = useState<CliBackendKind | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -255,6 +266,22 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
                 新建
               </button>
             </div>
+            {recentWorkspaces.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                <span className="text-[10px] text-slate-500">已有：</span>
+                {recentWorkspaces.map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setWs(w)}
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition ${ws.trim() === w ? 'border-emerald-500 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
+            )}
             {browse && (
               <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg border border-white/5 bg-black/20">
                 <div className="flex items-center gap-1 border-b border-white/5 px-2 py-1 text-[10px] text-slate-500">
