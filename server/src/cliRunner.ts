@@ -46,8 +46,10 @@ export async function runCliTurn(opts: {
   // 权限：智能体自身设置 > 会话覆盖（runner 已合并进 agent.cliPermission）> 设置页默认
   const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'workspace-write'
   const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}`, cliPermission: permission }
-  if (backend.kind !== 'dsh' && agent.cliModel) {
-    const mi = store.resolveCliModel(agent.cliModel)
+  if (backend.kind !== 'dsh') {
+    const st = store.getSettings()
+    const effRef = agent.cliModel === 'self' ? null : agent.cliModel ?? (st.defaultProviderId && st.defaultModelId ? `${st.defaultProviderId}::${st.defaultModelId}` : null)
+    const mi = store.resolveCliModel(effRef)
     if (mi) metaSeed.model = `${backend.label} · ${mi.model}`
   }
   if (skill) metaSeed.skill = skill.name
@@ -86,9 +88,18 @@ export async function runCliTurn(opts: {
     }
     const sessionId = store.getCliSession(conversationId, agent.id)
     const prompt = buildPrompt(agent, sessionId, userText, skill)
-    // dsh 使用自己的配置体系，不注入 Agent Hub 模型；codex/claude 支持网关覆盖
-    const modelInfo = backend.kind === 'dsh' ? null : store.resolveCliModel(agent.cliModel ?? null)
+    // dsh 使用自己的配置体系，不注入 Agent Hub 模型；codex/claude：
+    // 显式引用 > 跟随全局默认模型（'self' 例外 = 用 CLI 自身账号；本机 CLI 通常没登录，故默认走网关）
+    let modelRef = agent.cliModel ?? null
+    if (!modelRef) {
+      const st = store.getSettings()
+      if (st.defaultProviderId && st.defaultModelId) modelRef = `${st.defaultProviderId}::${st.defaultModelId}`
+    }
+    if (modelRef === 'self') modelRef = null
+    const modelInfo = backend.kind === 'dsh' ? null : store.resolveCliModel(modelRef)
     const inv = backend.build({ prompt, sessionId, workspace, permission, model: modelInfo })
+    const DBG = process.env.AH_CLI_DEBUG === '1'
+    if (DBG) console.error('[cli-debug] spawn:', inv.cmd, JSON.stringify(inv.args).slice(0, 3000), 'env:', Object.keys(inv.env ?? {}))
 
     messageId = store.insertMessage({ conversationId, senderType: 'agent', senderAgentId: agent.id, content: '', meta: metaSeed })
     emit.broadcast({
@@ -189,6 +200,7 @@ export async function runCliTurn(opts: {
         while ((i = buf.indexOf('\n')) >= 0) {
           const line = buf.slice(0, i)
           buf = buf.slice(i + 1)
+          if (DBG && line.trim()) console.error('[cli-debug] out:', line.slice(0, 400))
           if (!line.trim()) continue
           for (const ev of backend.parseLine(line)) {
             try {

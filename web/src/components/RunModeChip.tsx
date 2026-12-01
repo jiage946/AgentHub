@@ -84,6 +84,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
   const setCliMode = useStore((s) => s.setCliMode)
   const showToast = useStore((s) => s.showToast)
   const providers = useStore((s) => s.providers)
+  const settings = useStore((s) => s.settings)
   const msgs = useStore((s) => s.messages[conv.id])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -95,6 +96,8 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
 
   const active = conv.cliKind ?? null
   const started = !!msgs && msgs.length > 0
+  const defProvider = providers.find((x) => x.id === settings.defaultProviderId)
+  const defaultModelLabel = defProvider && settings.defaultModelId ? `${defProvider.name} / ${settings.defaultModelId}` : ''
 
   useEffect(() => {
     setWs(conv.cliWorkspace ?? '/workspaces/')
@@ -158,7 +161,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
     return (
       <div className="flex items-center gap-1.5">
         <div
-          title={`本对话运行模式已锁定：${LABEL[active]} · ${conv.cliWorkspace ?? ''}\n模型：${conv.cliModel ? `Agent Hub 配置（${conv.cliModel.split('::')[1]}）` : 'CLI 自身账号'}\n如需更换模式或工作区，请新建对话`}
+          title={`本对话运行模式已锁定：${LABEL[active]} · ${conv.cliWorkspace ?? ''}\n模型：${conv.cliModel === 'self' ? 'CLI 自身账号' : conv.cliModel ? `Agent Hub 配置（${conv.cliModel.split('::')[1]}）` : `跟随全局默认${defaultModelLabel ? '（' + defaultModelLabel + '）' : ''}`}\n如需更换模式或工作区，请新建对话`}
           className="flex cursor-default items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-300/70"
         >
           <span>🔒 ⌨ {LABEL[active]}</span>
@@ -288,7 +291,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
           {active && active !== 'dsh' && (
             <div className="mt-2 border-t border-white/5 pt-2">
               <div className="mb-1 text-[10px] text-slate-500">
-                模型（默认用 {LABEL[active]} 自己的账号；选「Agent Hub 模型」则走设置页配置好的供应商，对话开始后随模式一起锁定）
+                模型（默认跟随设置页的全局默认模型；也可指定其他供应商，或用 CLI 自身账号。对话开始后随模式一起锁定）
               </div>
               <select
                 disabled={busy}
@@ -296,7 +299,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
                 onChange={(e) => void applyModel(e.target.value || null)}
                 className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] outline-none focus:border-emerald-500/50"
               >
-                <option value="">🔑 {LABEL[active]} 自身账号</option>
+                <option value="">🌐 跟随全局默认{defaultModelLabel ? `（${defaultModelLabel}）` : '（未配置）'}</option>
                 {providers.flatMap((pv) =>
                   (pv.models ?? []).map((m) => (
                     <option key={`${pv.id}::${m}`} value={`${pv.id}::${m}`}>
@@ -304,6 +307,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
                     </option>
                   )),
                 )}
+                <option value="self">🔑 {LABEL[active]} 自身账号（需本机已登录/配置该 CLI）</option>
               </select>
             </div>
           )}

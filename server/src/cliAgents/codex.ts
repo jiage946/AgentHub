@@ -49,6 +49,7 @@ export const codexBackend: CliBackendDef = {
         return []
       }
       case 'item.completed': {
+        if (item.type === 'error') return [] // 非致命告警（如模型元数据缺失），不影响后续输出
         if (item.type === 'reasoning') {
           const t =
             typeof item.text === 'string'

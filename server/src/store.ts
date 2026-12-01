@@ -230,6 +230,7 @@ const parseCliPerm = (v: unknown): CliPermission | null =>
 function parseCliModel(v: unknown, _cliKind?: CliBackendKind | null): string | null {
   if (v === null || v === undefined || v === '') return null
   const ref = String(v)
+  if (ref === 'self') return 'self'
   const i = ref.indexOf('::')
   if (i <= 0 || i === ref.length - 2) throw badRequest('CLI 模型引用格式应为 providerId::modelId')
   const pid = ref.slice(0, i)

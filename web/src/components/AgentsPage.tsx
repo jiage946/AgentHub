@@ -145,7 +145,7 @@ export default function AgentsPage() {
 
   const modelLabel = (a: AgentDto) => {
     if (a.isParent) return '全局默认模型'
-    if (a.backend === 'cli') return `${cliLabel(a.cliKind)} · ${a.workspace ?? '（工作区未设置）'}${a.cliModel ? ` · 🧩 ${a.cliModel.split('::')[1]}` : ''}`
+    if (a.backend === 'cli') return `${cliLabel(a.cliKind)} · ${a.workspace ?? '（工作区未设置）'}${a.cliModel && a.cliModel !== 'self' ? ` · 🧩 ${a.cliModel.split('::')[1]}` : ''}`
     if (a.modelMode === 'inherit') return '继承主智能体'
     const p = providers.find((x) => x.id === a.providerId)
     return `${p?.name ?? '?'}/${a.modelId ?? '?'}`
@@ -378,7 +378,7 @@ export default function AgentsPage() {
                         value={draft.cliModel}
                         onChange={(e) => set({ cliModel: e.target.value })}
                       >
-                        <option value="">🔑 {cliLabel(draft.cliKind)} 自身账号（默认）</option>
+                        <option value="">🌐 跟随全局默认模型（设置页配置的那个）</option>
                         {providers.flatMap((pv) =>
                           (pv.models ?? []).map((m) => (
                             <option key={`${pv.id}::${m}`} value={`${pv.id}::${m}`}>
@@ -386,6 +386,7 @@ export default function AgentsPage() {
                             </option>
                           )),
                         )}
+                        <option value="self">🔑 {cliLabel(draft.cliKind)} 自身账号（需本机已登录/配置该 CLI）</option>
                       </select>
                       <p className="mt-1 text-[10px] text-slate-500">选「Agent Hub」即用设置页配置好的供应商与密钥驱动该 CLI（Codex 走 OpenAI 兼容、Claude Code 走 Anthropic 兼容端点）。</p>
                     </div>

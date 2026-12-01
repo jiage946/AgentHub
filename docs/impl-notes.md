@@ -145,3 +145,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
   - 单题：保持"点选项直接发送"的快捷路径。
   - 多题：逐题点选（再点可取消/换），按钮显示进度"已选 n/N"，选齐变「发送回答」，合成一条 `1. 问题：选项` 多行消息发送；发送后各卡片显示已回答态。
 - 浏览器实测：3 问卡片 → 逐题选择 → 发送回答 → 用户气泡为合并文本。
+
+## v0.16.2 CLI 模型默认跟随全局
+
+- 用户反馈：服务器上的 CLI 没有"自身账号"可配，默认选项名不副实。
+- 语义改为三级：`cli_model = null`（默认）→ 运行时自动取 `settings.defaultProviderId::defaultModelId`；`'self'` → 显式用 CLI 自身账号；`'pid::mid'` → 显式指定。parseCliModel 放行 'self'；resolve 在 cliRunner 现取（设置页改默认模型即时生效，无需动会话）。
+- UI：模型下拉首项「🌐 跟随全局默认（供应商/模型名）」；「🔑 自身账号」降为末项高级选项；锁徽章 tooltip 同步显示生效来源。
+- 调试设施：cliRunner 增加 AH_CLI_DEBUG=1 门控，把 spawn 参数与原始 stdout 行打到服务日志（排障用）。
+- 教训：测试脚本轮询 `!a.streaming` 判完成是错的（MessageDto 无 streaming 字段），曾把"尚未完成"误读成"空回复"；应以 message.completed 事件为准。
