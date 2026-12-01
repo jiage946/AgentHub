@@ -17,12 +17,14 @@ function timeAgo(ts?: number | null): string {
 
 const botOf = (c: ConversationDto) => c.members.find((m) => m.agentId !== USER_MEMBER)
 
-/** 会话是否属于「工作区」类：主智能体切了 CLI 模式，或对话对象是 CLI 智能体 */
-function isWorkspaceConv(c: ConversationDto, agents: AgentDto[]): boolean {
-  if (c.kind !== 'dm') return false
-  if (c.cliKind) return true
+/** 会话绑定的工作区路径（主智能体 CLI 模式取会话覆盖；CLI 智能体取其配置）；非工作区会话返回 null */
+function wsPathOf(c: ConversationDto, agents: AgentDto[]): string | null {
+  if (c.kind !== 'dm') return null
+  if (c.cliKind) return c.cliWorkspace || '（未设置工作区）'
   const bot = botOf(c)
-  return !!bot && agents.find((a) => a.id === bot.agentId)?.backend === 'cli'
+  const a = bot ? agents.find((x) => x.id === bot.agentId) : undefined
+  if (a?.backend === 'cli') return a.workspace || '（未设置工作区）'
+  return null
 }
 
 export default function Sidebar() {
@@ -37,16 +39,27 @@ export default function Sidebar() {
   const newDm = useStore((s) => s.newDm)
   const deleteConv = useStore((s) => s.deleteConv)
   const [showNewGroup, setShowNewGroup] = useState(false)
-  const [collapsed, setCollapsed] = useState<{ chat: boolean; ws: boolean }>({ chat: false, ws: false })
+  const [collapsed, setCollapsed] = useState<{ chat: boolean; ws: boolean; groups: Record<string, boolean> }>({ chat: false, ws: false, groups: {} })
 
-  const wsConvs = conversations.filter((c) => isWorkspaceConv(c, agents))
-  const chatConvs = conversations.filter((c) => !isWorkspaceConv(c, agents))
+  // 工作区会话按目录路径分组；普通聊天为其余会话
+  const wsGroups = new Map<string, ConversationDto[]>()
+  const chatConvs: ConversationDto[] = []
+  for (const c of conversations) {
+    const path = wsPathOf(c, agents)
+    if (path === null) chatConvs.push(c)
+    else {
+      const list = wsGroups.get(path) ?? []
+      list.push(c)
+      wsGroups.set(path, list)
+    }
+  }
+  const wsConvs = [...wsGroups.values()].flat()
+  const sortedGroupPaths = [...wsGroups.keys()].sort((a, b) => a.localeCompare(b, 'zh-CN'))
+  const baseName = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
 
-  const row = (c: ConversationDto) => {
+  const row = (c: ConversationDto, inGroup = false) => {
     const bot = botOf(c)
     const active = c.id === activeId && view === 'chat'
-    const ws = isWorkspaceConv(c, agents)
-    const wsName = (c.cliWorkspace ?? '').replace(/\/+$/, '').split('/').pop()
     return (
       <div
         key={c.id}
@@ -54,18 +67,17 @@ export default function Sidebar() {
           setView('chat')
           void openConv(c.id)
         }}
-        className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 ${
+        className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-lg py-2 pr-2.5 ${inGroup ? 'pl-5' : 'pl-2.5'} ${
           active ? 'bg-white/10' : 'hover:bg-white/5'
         }`}
       >
-        <span className="relative flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-white/10 text-base">
+        <span className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-white/10 text-base">
           {c.kind === 'group' ? '👥' : (bot?.avatar ?? '🤖')}
-          {ws && <span className="absolute -bottom-0.5 -right-0.5 text-[10px]">📁</span>}
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{c.title ?? '对话'}</div>
           <div className="truncate text-xs text-slate-500">
-            {ws && wsName ? `📁 ${wsName}` : (c.lastMessagePreview ?? '（无消息）')}
+            {c.lastMessagePreview ?? '（无消息）'}
             {c.lastMessageAt ? ` · ${timeAgo(c.lastMessageAt)}` : ''}
           </div>
         </div>
@@ -124,12 +136,30 @@ export default function Sidebar() {
         {wsConvs.length > 0 && (
           <div className="mb-2">
             {sectionHeader('ws', '⌨️', '工作区', wsConvs.length)}
-            {!collapsed.ws && wsConvs.map(row)}
+            {!collapsed.ws &&
+              sortedGroupPaths.map((path) => {
+                const list = wsGroups.get(path) ?? []
+                const fold = !!collapsed.groups[path]
+                return (
+                  <div key={path} className="mb-1">
+                    <button
+                      onClick={() => setCollapsed((c0) => ({ ...c0, groups: { ...c0.groups, [path]: !c0.groups[path] } }))}
+                      title={path}
+                      className="mb-0.5 flex w-full select-none items-center gap-1.5 rounded-md px-3 py-1 text-[11px] text-slate-500 hover:bg-white/5 hover:text-slate-400"
+                    >
+                      <span className={`inline-block text-[9px] transition-transform ${fold ? '-rotate-90' : ''}`}>▾</span>
+                      <span className="truncate font-mono">📁 {baseName(path)}</span>
+                      <span className="ml-auto text-slate-600">{list.length}</span>
+                    </button>
+                    {!fold && list.map((c) => row(c, true))}
+                  </div>
+                )
+              })}
           </div>
         )}
         <div>
           {conversations.length > 0 && wsConvs.length > 0 && sectionHeader('chat', '💬', '普通聊天', chatConvs.length)}
-          {!collapsed.chat && chatConvs.map(row)}
+          {!collapsed.chat && chatConvs.map((c) => row(c))}
           {conversations.length === 0 && (
             <div className="px-3 py-6 text-center text-xs text-slate-600">还没有会话，点上方「新建对话」开始</div>
           )}
