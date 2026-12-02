@@ -541,6 +541,16 @@ export function saveCliSession(conversationId: string, agentId: string, sessionI
   ).run(conversationId, agentId, sessionId, perm ?? null, now())
 }
 
+/** 丢弃记录的 CLI 会话指针（续接失败自愈用；下一条消息自然开新会话） */
+export function clearCliSession(conversationId: string, agentId: string) {
+  db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ? AND agent_id = ?').run(conversationId, agentId)
+}
+
+/** 删除单条消息（续接失败自动重试时清理空壳回复） */
+export function deleteMessageRow(id: string) {
+  db.prepare('DELETE FROM messages WHERE id = ?').run(id)
+}
+
 /** 本轮触发文本：最近一条非本智能体发出的可见消息（用户消息或接力/@ 它的智能体消息） */
 export function lastTriggerText(conversationId: string, excludeAgentId: string): string | null {
   const r = db

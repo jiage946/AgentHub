@@ -694,3 +694,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 反馈：如果技能包没写目标目录，主智能体知道吗？——此前只靠包内 README，属于"写了才知道"。
 - 实现：父提示词功能地图·技能节新增一条：技能包工具放 /opt/ah-tools/（持久挂载、bin 在 PATH）、按 README 安装、写工作区外需完全访问。prompts.ts（新装）+ 线上库 PATCH（即时）双落地。
 - 生效说明：CLI 模式角色在**新会话**首轮注入——已开的会话继续用旧角色，新开对话即知约定。
+
+## v0.40.15 CLI 会话续接失败自愈 + 会话目录持久化
+
+- 反馈：容器重建后 Codex 会话报 `thread/resume failed: no rollout found`，重试也失败。
+- 根因：Codex/Claude 的会话存档在容器内 ~/.codex / ~/.claude——此前只挂载了 DSH 的 /root/.dsh，重建容器后其存档清空，库里记录的 thread id 续接不上。
+- 实现：①compose 增挂 ./agent-hub/home/.codex:/root/.codex 与 .claude（治以后）；②cliRunner 自愈：续接场景下进程以非 0 退出且本轮零产出（无文本/思考/工具）→ 清除会话指针、删除空壳消息（广播 message.deleted）、自动开新会话重跑一次（__resumeRetried 防死循环），用户无感；③store 增 clearCliSession/deleteMessageRow。
+- 实测：向植入了死亡 thread id 的 Codex/DSH 会话发消息——Codex 与 DSH 均直接回复成功（对彻底未知 id 静默开新线程），错误不再出现；曾存在过的存档丢失场景由 ②兜底。测试 DM 已清理。

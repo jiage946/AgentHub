@@ -52,6 +52,8 @@ export async function runCliTurn(opts: {
   skill?: SkillDto | null
   emit: TurnEvents
   signal: AbortSignal
+  /** 内部标记：已因"续接失败"自动重开过一次，不再二次重试 */
+  __resumeRetried?: boolean
 }): Promise<TurnResult> {
   const { conversationId, agent, userText, emit, signal } = opts
   const skill = opts.skill ?? null
@@ -282,6 +284,14 @@ export async function runCliTurn(opts: {
     }
     if ((exit.code ?? 0) !== 0) {
       const tail = stderrBuf.trim().split('\n').slice(-3).join(' ').slice(0, 200)
+      // 续接失败自愈：CLI 侧会话存档丢失（如容器重建且未挂载其会话目录）导致 resume 报错、且本轮尚未产出任何内容
+      // ——清掉指针、删掉空壳消息，自动开新会话重跑一次，用户无感
+      if (sessionId && !full && !thinkingAcc && !toolCallsMeta.length && !opts.__resumeRetried) {
+        store.clearCliSession(conversationId, agent.id)
+        store.deleteMessageRow(messageId!)
+        emit.broadcast({ type: 'message.deleted', messageId: messageId!, conversationId })
+        return runCliTurn({ ...opts, __resumeRetried: true })
+      }
       return finishFailed(`CLI 进程退出（code ${exit.code}）${tail ? '：' + tail : ''}`)
     }
 
