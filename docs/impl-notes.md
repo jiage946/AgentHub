@@ -595,3 +595,13 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 实现：prompts.ts PARENT_SYSTEM_PROMPT 重写为四段：角色 →【功能地图】（对话与智能体/工作区与文件/技能/模型与平台，覆盖到 v0.39 全部特性：默认后端继承、侧栏常驻目录、工作群子目录、预览抽屉+复制路径、粘贴图片、9 条基本技能、run_bg 后台跟进、网页交付、主题、用量、手机可用）→【管理工具】（与 tools/ 实际注册名逐一对齐：create_agent/update_agent/archive_agent/list_agents/create_group/invite_to_group/run_bg/bg_status/ws_*）→【要求】（含"不臆造功能、先查再答、失败如实说"）。
 - 生效：新装由 seed 写入；线上库已 PATCH。API 与 CLI 两路都注入（CLI 首轮 [角色设定] 头部）。
 - 实测：新建默认后端会话问"这个软件都能做什么"→ 8 行能力速览全部准确（多智能体/管理/工作区/技能/后台/模型/网页/多端主题）✓（测试会话已删）。
+
+## v0.40.0 主智能体建群/建号后：侧栏自动刷新 + 去聊天跳转
+
+- 反馈：让主智能体创建群后侧栏不刷新，也没有入口直接进新会话。
+- 实现：
+  - 新 WS 事件 roster.changed（全局广播）：管理工具成功执行（runner）与 HTTP 变更端点（POST/DELETE conversations、POST/PATCH/DELETE agents）都会发；前端收到调 refreshRoster()（只拉会话+智能体列表，不动当前消息）。
+  - 管理工具路径：runAdminTool 加 onCreated 回调 → toolCalls 元数据带 created{kind,id,name} → ToolCallsCard 行内渲染「💬 去聊天「X」→」（群=openConv，智能体=newDm），随消息持久化。
+  - CLI 路径（技能→HTTP）：POST /api/conversations 与 /api/agents 接受 fromConv → 向发起会话推送带 meta.jump 的系统卡片「🎉 已创建…+去聊天按钮」；MessageItem 系统消息分支渲染跳转按钮。
+  - 基本技能「智能体广场」升级为建群/建号操作手册（curl 示例 + fromConv=$AH_CONV_ID + 不要说没权限），seed 与线上库均已更新。
+- 实测：WS 收到 roster.changed(create_group) ✓；发起会话出现跳转卡片 ✓；点按钮直接进入新群 ✓；（用户并行自测的 CLI 建群也已实时出现在侧栏）。

@@ -12,10 +12,13 @@ const fmtTime = (ts: number) =>
 const STATE_ICON: Record<string, string> = { running: '⏳', done: '✓', error: '✗' }
 
 function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/protocol.ts').MessageMeta>['toolCalls'] }) {
+  const openConv = useStore((s) => s.openConv)
+  const setView = useStore((s) => s.setView)
+  const newDm = useStore((s) => s.newDm)
   if (!calls?.length) return null
   const allDone = calls.every((c) => c.state !== 'running')
   return (
-    <details className={`mb-2 rounded-lg border px-3 py-2 text-xs ${allDone ? 'border-[var(--line)] bg-[var(--sunk)]' : 'border-indigo-500/30 bg-indigo-500/5'}`}>
+    <details className={`mb-2 rounded-lg border px-3 py-2 text-xs ${allDone ? 'border-[var(--line)] bg-[var(--sunk)]' : 'border-indigo-500/30 bg-indigo-500/5'}`} open={!allDone}>
       <summary className="cursor-pointer select-none text-[var(--tx-dim)]">
         🔧 任务执行 · {calls.length} 步{!allDone && '（进行中…）'}
       </summary>
@@ -25,6 +28,21 @@ function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/p
             <span className="w-4 text-center">{STATE_ICON[c.state ?? 'done'] ?? '•'}</span>
             <span className="font-mono text-[11px] text-[var(--tx)]">{c.tool}</span>
             {c.argsBrief && <span className="truncate text-[10px] text-[var(--tx-faint)]">{c.argsBrief}</span>}
+            {c.created && (
+              <button
+                onClick={() => {
+                  if (c.created!.kind === 'conversation') {
+                    setView('chat')
+                    void openConv(c.created!.id)
+                  } else {
+                    void newDm(c.created!.id)
+                  }
+                }}
+                className="shrink-0 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2 py-0.5 text-[10px] text-[var(--accent-tx)] hover:bg-indigo-500/25"
+              >
+                💬 去聊天「{c.created.name}」→
+              </button>
+            )}
             {c.ms !== undefined && <span className="ml-auto shrink-0 text-[10px] text-[var(--tx-faint)]">{c.ms}ms</span>}
           </li>
         ))}
@@ -294,11 +312,34 @@ function BgNoticeCard({ bg }: { bg: NonNullable<import('../../../shared/protocol
 
 export default function MessageItem({ m }: { m: UiMsg }) {
   const isGroup = useStore((s) => s.conversations.find((c) => c.id === s.activeId)?.kind === 'group')
+  const openConv = useStore((s) => s.openConv)
+  const setView = useStore((s) => s.setView)
+  const newDm = useStore((s) => s.newDm)
   const avatarLongPress = useLongPress(() => mentionAgent(m.agentName || '智能体'))
   if (m.senderType === 'system' || m.kind === 'system') {
     if (m.meta?.judgments) return <JudgmentLine m={m} />
     if (m.meta?.bg) return <BgNoticeCard bg={m.meta.bg} />
-    return <div className="py-1 text-center text-xs text-[var(--tx-mute)]">{m.content}</div>
+    const jump = m.meta?.jump
+    return (
+      <div className="flex flex-col items-center py-1">
+        <div className="text-center text-xs text-[var(--tx-mute)]">{m.content}</div>
+        {jump && (
+          <button
+            onClick={() => {
+              if (jump.kind === 'conversation') {
+                setView('chat')
+                void openConv(jump.id)
+              } else {
+                void newDm(jump.id)
+              }
+            }}
+            className="mt-1 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-3 py-1 text-xs text-[var(--accent-tx)] transition-colors hover:bg-indigo-500/25"
+          >
+            💬 去聊天「{jump.name}」→
+          </button>
+        )}
+      </div>
+    )
   }
 
   if (m.senderType === 'user') {

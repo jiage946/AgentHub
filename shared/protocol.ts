@@ -120,12 +120,14 @@ export interface MessageMeta {
   }
   model?: string
   provider?: string
+  /** 系统消息附带的跳转目标（如"群聊已创建"→ 去聊天按钮） */
+  jump?: { kind: 'conversation' | 'agent'; id: string; name: string }
   usage?: { promptTokens?: number; completionTokens?: number }
   error?: string
   stopped?: boolean
   /** 用户消息使用的技能名（/技能 触发） */
   skill?: string
-  toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error' }[]
+  toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error'; created?: { kind: 'conversation' | 'agent'; id: string; name: string } }[]
   /** CLI 工作区模式下模型输出的推理/思考过程（累积文本） */
   thinking?: string
   handoff?: { from: string; to: string; instruction?: string }
@@ -176,6 +178,7 @@ export type WsServerEvent =
   | { type: 'message.thinking'; messageId: string; text: string }
   | { type: 'chat.stopped'; conversationId: string }
   | { type: 'chat.idle'; conversationId: string } // 本轮不会再有回复（含无人接话/调度失败），前端据此复位
+  | { type: 'roster.changed'; what: string } // 智能体/会话清单有变化（管理工具或 API 创建、删除等），前端刷新侧栏
   | { type: 'error'; code: string; message: string }
 
 export const USER_MEMBER = '__user__'

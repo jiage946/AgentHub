@@ -9,7 +9,7 @@ import { listBgTasks, runBgTool } from './tools/runBg.ts'
 import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
-import { pushSystemMessage } from './hub.ts'
+import { pushSystemMessage, broadcastEvent } from './hub.ts'
 
 export function registerApi(app: FastifyInstance) {
   // 原始二进制请求体（文件上传，放宽到 20MB）
@@ -276,13 +276,28 @@ export function registerApi(app: FastifyInstance) {
     return { ok: true }
   })
   app.post('/api/agents', (req, reply) => {
-    const a = store.createAgent((req.body ?? {}) as any)
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const a = store.createAgent(body as any)
+    broadcastEvent({ type: 'roster.changed', what: 'create_agent' })
+    const from = String(body.fromConv ?? '').trim()
+    if (from) {
+      try {
+        pushSystemMessage(from, `🪪 智能体「${a.name}」已创建。`, { event: true, jump: { kind: 'agent', id: a.id, name: a.name } })
+      } catch {
+        /* 原会话可能已删除，忽略 */
+      }
+    }
     reply.code(201)
     return a
   })
-  app.patch('/api/agents/:id', (req) => store.updateAgent((req.params as any).id, (req.body ?? {}) as any))
+  app.patch('/api/agents/:id', (req) => {
+    const a = store.updateAgent((req.params as any).id, (req.body ?? {}) as any)
+    broadcastEvent({ type: 'roster.changed', what: 'update_agent' })
+    return a
+  })
   app.delete('/api/agents/:id', (req) => {
     store.deleteAgentHard((req.params as any).id)
+    broadcastEvent({ type: 'roster.changed', what: 'delete_agent' })
     return { ok: true }
   })
 
@@ -293,6 +308,7 @@ export function registerApi(app: FastifyInstance) {
     const kind = String(body.kind ?? 'dm')
     if (kind === 'dm') {
       const conv = store.createDmConversation((body.agentId as string) ?? null)
+      broadcastEvent({ type: 'roster.changed', what: 'create_dm' })
       reply.code(201)
       return conv
     }
@@ -317,6 +333,16 @@ export function registerApi(app: FastifyInstance) {
         { event: true },
       )
       reply.code(201)
+      broadcastEvent({ type: 'roster.changed', what: 'create_group' })
+      // CLI 经技能建群时带 fromConv：把"去聊天"跳转卡片送回发起会话
+      const from = String(body.fromConv ?? '').trim()
+      if (from && from !== conv.id) {
+        try {
+          pushSystemMessage(from, `🎉 群聊「${title}」已创建，成员已就位。`, { event: true, jump: { kind: 'conversation', id: conv.id, name: title } })
+        } catch {
+          /* 原会话可能已删除，忽略 */
+        }
+      }
       return conv
     }
     throw badRequest('kind 仅支持 dm / group')
@@ -398,6 +424,7 @@ export function registerApi(app: FastifyInstance) {
   })
   app.delete('/api/conversations/:id', (req) => {
     store.deleteConversation((req.params as any).id)
+    broadcastEvent({ type: 'roster.changed', what: 'delete_conversation' })
     return { ok: true }
   })
   app.post('/api/conversations/:id/members', (req) => {

@@ -11,6 +11,8 @@ import { pushSystemMessage } from '../hub.ts'
 export interface AdminCtx {
   conversationId: string
   callerName: string
+  /** 创建成功时回传实体（前端渲染"去聊天"按钮用） */
+  onCreated?: (c: { kind: 'conversation' | 'agent'; id: string; name: string }) => void
 }
 
 export const ADMIN_NAMES = new Set(['create_agent', 'update_agent', 'archive_agent', 'list_agents', 'create_group', 'invite_to_group'])
@@ -134,6 +136,7 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
         tools: Array.isArray(args.tools) ? args.tools : [],
         ...(args.kind === 'tool' || args.kind === 'role' ? { kind: args.kind } : {}),
       })
+      ctx.onCreated?.({ kind: 'agent', id: a.id, name: a.name })
       return `已创建${a.kind === 'tool' ? '工具型' : '角色'}智能体「${a.name}」(id=${a.id})。用户可以在界面左侧与它单聊。`
     }
     case 'update_agent': {
@@ -163,6 +166,7 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
       const ids = [...new Set(names.map((n) => findAgent(n).id))]
       const conv = store.createGroupConversation(args.title, ids)
       pushSystemMessage(conv.id, `🎉 群聊「${conv.title}」创建了，${ids.map((id) => store.getAgentRaw(id).name).join('、')} 加入了群聊。`, { event: true })
+      ctx.onCreated?.({ kind: 'conversation', id: conv.id, name: String(conv.title || args.title || '群聊') })
       return `已创建群聊「${conv.title}」(id=${conv.id})，成员：${ids.map((id) => '「' + store.getAgentRaw(id).name + '」').join('')}。用户可直接在左侧进入该群。`
     }
     case 'invite_to_group': {

@@ -57,6 +57,7 @@ interface State {
   setView: (v: 'chat' | 'settings' | 'agents') => void
   init: () => Promise<void>
   refreshStatic: () => Promise<void>
+  refreshRoster: () => Promise<void>
   openConv: (id: string) => Promise<void>
   newDm: (agentId?: string | null) => Promise<void>
   newDmInWorkspace: (path: string) => Promise<void>
@@ -158,6 +159,15 @@ export const useStore = create<State>((set, get) => ({
       set({ conversations, providers, settings, agents, tools, skills, appVersion: health.version || '', wsAliases: ws.aliases || {}, wsKnown: ws.known || [] })
     } catch (e: any) {
       get().showToast(e?.message ?? '加载失败，请确认后端已启动', 'error')
+    }
+  },
+
+  refreshRoster: async () => {
+    try {
+      const [conversations, agents] = await Promise.all([api.conversations.list(), api.agents.list()])
+      set({ conversations, agents })
+    } catch {
+      /* 静默：清单刷新失败不打扰用户 */
     }
   },
 
@@ -576,6 +586,11 @@ export const useStore = create<State>((set, get) => ({
       case 'chat.idle': {
         // 服务端本轮已结束（含无人接话/调度失败等静默路径），按钮必须复位
         set({ generating: false })
+        break
+      }
+      case 'roster.changed': {
+        // 主智能体经管理工具/技能创建或删除了群、智能体、会话：刷新侧栏清单（不动当前消息）
+        void get().refreshRoster()
         break
       }
       case 'error': {

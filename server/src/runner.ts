@@ -263,7 +263,13 @@ export async function runAgentTurn(opts: {
         const t0 = Date.now()
         try {
           const out = ADMIN_NAMES.has(fc.name)
-            ? await runAdminTool(fc.name, JSON.parse(fc.args || '{}'), { conversationId, callerName: agent.name })
+            ? await runAdminTool(fc.name, JSON.parse(fc.args || '{}'), {
+                conversationId,
+                callerName: agent.name,
+                onCreated: (c) => {
+                  entry.created = c
+                },
+              })
             : wsPath && WS_TOOL_NAMES.has(fc.name)
               ? await runWsTool(fc.name, fc.args, wsPath)
               : BG_ALL.has(fc.name)
@@ -271,6 +277,8 @@ export async function runAgentTurn(opts: {
                 : await runTool(fc.name, fc.args)
           entry.state = 'done'
           entry.ms = Date.now() - t0
+          // 管理工具会改动智能体/会话清单：通知所有客户端刷新侧栏
+          if (ADMIN_NAMES.has(fc.name)) emit.broadcast({ type: 'roster.changed', what: fc.name })
           messages.push({ role: 'tool', tool_call_id: fc.id, content: out })
           emit.broadcast({ type: 'task.progress', messageId, step: toolCallsMeta.length, tool: fc.name, state: 'done', brief: out.slice(0, 60) })
         } catch (e: any) {
