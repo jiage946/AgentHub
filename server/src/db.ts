@@ -96,6 +96,20 @@ CREATE TABLE IF NOT EXISTS known_workspaces(
   path      TEXT PRIMARY KEY,
   last_used INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS schedules(
+  id               TEXT PRIMARY KEY,
+  conversation_id  TEXT NOT NULL,
+  content          TEXT NOT NULL,
+  spec_type        TEXT NOT NULL,
+  spec             TEXT NOT NULL,
+  enabled          INTEGER NOT NULL DEFAULT 1,
+  created_by       TEXT,
+  created_at       INTEGER NOT NULL,
+  last_run         INTEGER,
+  next_run         INTEGER,
+  run_count        INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_schedules_due ON schedules(enabled, next_run);
 `
 
 /** CLI 智能体的会话映射：同一(会话,智能体)内续接同一个 CLI 进程会话 */
@@ -312,6 +326,7 @@ function seedBasicSkills() {
     ['ffmpeg-media', '媒体处理', '🎬', 'ffmpeg/ffprobe 使用规范：先探测、能拷贝不重编码、交付文件卡片', '本容器已安装 ffmpeg/ffprobe，可直接处理音视频。规范：①动手前先探测：ffprobe -v error -show_format -show_streams <文件>，确认时长/分辨率/流构成，不要凭扩展名猜格式。②不需要重编码的操作（剪切、拼接、换封装格式）优先流拷贝 -c copy，秒级完成且无损。③需要重编码时默认 Web 友好：-c:v libx264 -crf 20 -preset medium -c:a aac -movflags +faststart。④绝不覆盖原始文件：输出到新文件名或新目录。⑤结果用绝对路径 markdown 交付（如 [成品.mp4](/workspaces/…/成品.mp4)），用户可直接点开预览。⑥预计超过 1 分钟的转码走后台任务方式提交，不要阻塞当前回合。⑦抽封面：ffmpeg -ss <秒> -i <文件> -frames:v 1 out.png；提取音轨：-vn -c:a copy。'],
     ['current-time', '当前时间', '🕐', '涉及日期时间先跑 date 命令，不凭记忆回答', '你的训练数据有截止时间，不知道现在是几号。凡涉及「今天/昨天/星期几/最近/多久之前」或需要给文件、日志、报告打时间戳：先用 shell 执行 date "+%Y-%m-%d %H:%M:%S %A"（容器时区为 Asia/Shanghai，北京时间），以命令输出为准回答或落笔；不要凭记忆或猜测报日期。计算「距某日几天」也基于该输出。'],
     ['web-deliver', '网页交付', '🌐', '交互页面做成单文件 HTML 放工作区，以文件卡片交付可点开预览', '当交付物适合用网页呈现（小工具、可视化、数据看板、活动页、游戏原型）时：做成**单个自包含 HTML 文件**——CSS/JS 全部内联，图片用相对路径引用同目录文件或 data URI；不依赖构建工具；确需 CDN（如图表库）要在说明里注明需联网。保存位置：当前工作区内新建语义化子目录（如 /workspaces/<工作区>/pages/<名字>.html）。交付方式：回复里用绝对路径 markdown 链接（如 [打开页面](/workspaces/…/xxx.html)），用户点击即在右侧预览抽屉直接运行，可拖抽屉边缘放大；同时简述怎么用。迭代修改时改同一文件并再次给出链接。'],
+    ['schedule', '定时任务', '⏰', '定时提醒/周期任务走平台调度，到点自动注入本会话处理', '用户希望"某个时间提醒我 / 每天几点做某事 / 过 N 分钟后再…"时，创建平台定时任务——不要自己等待，也不要只用口头答应。到点后平台会把任务内容以用户消息（带 ⏰ 标记）注入本会话，你按那条文字指示正常处理即可。用 HTTP API 管理（环境变量 AH_API/AH_CONV_ID 已注入，任何 CLI 智能体可用）：\n- 创建周期：curl -s -X POST "$AH_API/api/schedules?conv=$AH_CONV_ID" -H "content-type: application/json" -d \'{"content":"…","cron":"0 9 * * *"}\'\n- 创建一次性：… -d \'{"content":"…","at":"2026-01-05T14:30"}\'（本地时间）\n- 查看本会话任务：curl -s "$AH_API/api/schedules?conv=$AH_CONV_ID"\n- 停用/恢复：curl -s -X PATCH "$AH_API/api/schedules/<id>" -H "content-type: application/json" -d \'{"enabled":false}\'\n- 删除：curl -s -X DELETE "$AH_API/api/schedules/<id>"\ncron 为 5 段「分 时 日 月 周」（支持 * , - /，如 "*/30 * * * *" 每半小时、"0 9 * * 1-5" 工作日 9 点），按北京时间。两点纪律：①content 要写成自含的完整指令（到点时你只会看到这句话），包含背景、要做什么、相关路径；群里希望特定成员处理就在 content 里 @成员名。②创建成功后向用户复述任务内容与触发时间；失败转述 API 返回的原因。'],
   ]
   const has = db.prepare('SELECT id FROM skills WHERE name = ?')
   const stmt = db.prepare('INSERT INTO skills (id, name, emoji, description, content, builtin, is_basic, created_at) VALUES (?, ?, ?, ?, ?, 1, 1, ?)')

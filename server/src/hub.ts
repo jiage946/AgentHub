@@ -18,6 +18,12 @@ export function followUpBackground(conversationId: string, agentId: string, labe
   hubSingleton?.startBgFollow(conversationId, agentId, label, detail)
 }
 
+/** 定时任务到点：以用户消息注入目标会话（带 ⏰ meta 标记），走正常应答管线 */
+export function injectScheduledMessage(conversationId: string, content: string, scheduled: { spec: string; by?: string }) {
+  if (!hubSingleton) return
+  hubSingleton.ingestUserMessage(conversationId, content, { scheduled })
+}
+
 /** 插入一条系统消息并实时广播（API 层可用于群事件留痕，如建群/成员进出） */
 /** 供后台任务等模块广播自定义事件 */
 export function broadcastEvent(ev: WsServerEvent) {
@@ -116,28 +122,7 @@ export class Hub implements TurnEvents {
       if (content.length > MAX_CONTENT) {
         return sendJson(ws, { type: 'error', code: 'BAD_REQUEST', message: `消息过长（上限 ${MAX_CONTENT} 字）` })
       }
-      store.getConversationRaw(conversationId) // 不存在则抛错
-
-      // 解析 /技能名（可多个）：命中则注入技能指令，模型侧正文取剥离标记后的内容
-      const parsed = store.parseSkills(content)
-      const bodyText = parsed.skills.length ? parsed.rest || '（请依据上述技能说明开始工作；若需要我提供内容，请告知。）' : content
-
-      // 用户消息立即落库并广播（输入不阻塞：不排队等待即可继续发下一条）
-      const userMsgId = store.insertMessage({
-        conversationId,
-        senderType: 'user',
-        // 存用户原文（含 /技能 标记）——句中调用时正文不应缺字；模型侧由 queue 传剥离后的触发文本
-        content,
-        meta: parsed.skills.length ? { skills: parsed.skills.map((s) => s.name), skill: parsed.skills[0].name } : null,
-      })
-      const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
-      this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
-
-      // 入队并驱动处理循环
-      const q = this.queues.get(conversationId) ?? []
-      q.push(bodyText)
-      this.queues.set(conversationId, q)
-      this.kick(conversationId)
+      this.ingestUserMessage(conversationId, content)
     } else if (ev?.type === 'chat.retry') {
       const conversationId = String(ev.conversationId ?? '')
       if (!conversationId) return
@@ -187,6 +172,38 @@ export class Hub implements TurnEvents {
   }
 
   /** 若该会话没有正在运行的处理循环，则启动一个去消费队列。 */
+  /**
+   * 以用户身份注入一条消息并驱动应答管线（WS chat.send 与定时任务共用）。
+   * extraMeta 合并进消息 meta（如 scheduled 标记）。会话不存在则抛错。
+   */
+  ingestUserMessage(conversationId: string, content: string, extraMeta?: Partial<MessageMeta>) {
+    store.getConversationRaw(conversationId) // 不存在则抛错
+
+    // 解析 /技能名（可多个）：命中则注入技能指令，模型侧正文取剥离标记后的内容
+    const parsed = store.parseSkills(content)
+    const bodyText = parsed.skills.length ? parsed.rest || '（请依据上述技能说明开始工作；若需要我提供内容，请告知。）' : content
+
+    // 用户消息立即落库并广播（输入不阻塞：不排队等待即可继续发下一条）
+    const userMsgId = store.insertMessage({
+      conversationId,
+      senderType: 'user',
+      // 存用户原文（含 /技能 标记）——句中调用时正文不应缺字；模型侧由 queue 传剥离后的触发文本
+      content,
+      meta: {
+        ...(parsed.skills.length ? { skills: parsed.skills.map((s) => s.name), skill: parsed.skills[0].name } : null),
+        ...(extraMeta ?? null),
+      },
+    })
+    const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
+    this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
+
+    // 入队并驱动处理循环
+    const q = this.queues.get(conversationId) ?? []
+    q.push(bodyText)
+    this.queues.set(conversationId, q)
+    this.kick(conversationId)
+  }
+
   private kick(conversationId: string) {
     if (this.runs.has(conversationId)) return // 已有循环在跑，会自行消费新入队的消息
     const ac = new AbortController()

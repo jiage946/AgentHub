@@ -130,6 +130,8 @@ export interface MessageMeta {
   /** 用户消息使用的技能名（/技能 触发） */
   skill?: string
   skills?: string[]
+  /** 由定时任务到点注入的用户消息（spec 为触发规则原文，by 为创建者） */
+  scheduled?: { spec: string; by?: string }
   toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error'; created?: { kind: 'conversation' | 'agent'; id: string; name: string } }[]
   /** CLI 工作区模式下模型输出的推理/思考过程（累积文本） */
   thinking?: string
@@ -259,6 +261,23 @@ export interface SkillInput {
   emoji?: string
   description?: string
   content?: string
+}
+
+/** 定时任务：到点后由平台以用户消息注入目标会话（走正常应答管线） */
+export interface ScheduleDto {
+  id: string
+  conversationId: string
+  /** 到点注入的消息正文（可含 @成员 与 /技能） */
+  content: string
+  specType: 'cron' | 'once'
+  /** cron：5 段表达式；once：ISO 本地时间 */
+  spec: string
+  enabled: boolean
+  createdBy: string | null
+  createdAt: number
+  lastRun: number | null
+  nextRun: number | null
+  runCount: number
 }
 
 export interface TestResult {

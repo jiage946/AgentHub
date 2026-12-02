@@ -777,3 +777,13 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 
 - 反馈：主智能体建团队后侧栏出现两个"游戏工坊"工作区。根因：用户两次提需求换了父工作区（/workspaces/工作区 → /workspaces/项目），第一次的群工作区路径 /workspaces/工作区/游戏工坊 已随旧群删除/不存在，但 known_workspaces 表残留该记录，侧栏按目录名渲染分组 → 同名"游戏工坊"出现两次（其一为空壳）。
 - 处置：①即时删除僵尸记录（POST /api/workspaces/known/remove）；②listKnownWorkspaces 读取时过滤磁盘不存在的目录（记录保留在库，目录恢复自动重现）——与"菜菜复活"同类的僵尸态防御。
+
+## v0.45.0 定时任务 + 基本技能「定时任务」
+- 需求：给 Agent Hub 加平台级定时任务，并做成基本技能让所有智能体会用。
+- 架构：schedules 表（db.ts SCHEMA 直接加，含 idx_schedules_due）→ store.ts CRUD（createSchedule 校验会话存在/内容≤4000字/每会话启用≤20；computeFirstRun 统一算首触发；markScheduleFired 记班次：cron 续排、once 停用）→ server/src/cron.ts 自研 5 段 cron（* , - /，周 0/7=周日，日与周双受限时按标准 OR 语义；按天跳步避免逐分钟空扫）→ server/src/scheduler.ts 每 15s tick + 启动 2s 后补扫（停机错过的 cron 补触一次再续排；once 允许过期≤2分钟补发）。
+- 注入管线：hub.ts 把 chat.send 落库+入队抽为 ingestUserMessage(conversationId, content, extraMeta)，WS 与定时任务共用——到点以**用户消息**注入（meta.scheduled={spec,by}），/技能 解析、@成员路由、群模式全部天然可用。注入失败（会话已删）自动停用该任务。
+- API：GET/POST /api/schedules（?conv= 或 body.conversationId；cron 与 at 二选一；agentName 缺省回退会话首个应答者）、PATCH /:id {enabled}（重新启用重算下次触发，once 过期则拒绝）、DELETE /:id。无鉴权，与 bg-run 同风格。
+- 基本技能：seedBasicSkills 幂等播种 schedule「定时任务」⏰——教 CLI 智能体用 $AH_API/api/schedules + $AH_CONV_ID 增删查停，强调 content 必须自含完整指令、群里 @成员、创建后向用户复述时间。
+- 前端：MessageItem 用户气泡上方渲染 ⏰ 定时任务徽标（title 显示规则与创建者），与技能徽标并列。管理入口走对话（"有哪些定时任务"→ 技能 curl 列表），未加独立面板，保持界面简洁。
+- 验证：cron 解析单测 9 例全过（含 7=周日、双受限 OR、越界/4 段拒绝）；部署后 once 任务 35s 准点注入 → 主智能体回复"定时任务链路 OK" → 任务自动停用 run_count=1；cron "0 9 * * 1-5" nextRun=今日（周四）09:00 正确；createdBy 回退解析为主智能体正确；测试数据已清理。
+- 已知边界：once 触发后保留行（enabled=0）作历史；调度精度=15s tick（对"提醒"场景足够）；provider 后端智能体无 shell 不能直接 curl（主用户场景是 CLI 后端，后续可加 run_tool 型 schedule_add）。

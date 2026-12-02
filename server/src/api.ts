@@ -348,6 +348,49 @@ export function registerApi(app: FastifyInstance) {
     return listBgTasks(String(q.conversationId ?? ''))
   })
 
+  // ---------- 定时任务 ----------
+  app.get('/api/schedules', (req) => {
+    const q = (req.query ?? {}) as Record<string, string | undefined>
+    const conv = String(q.conversationId ?? q.conv ?? '')
+    return store.listSchedules(conv || undefined)
+  })
+  app.post('/api/schedules', (req, reply) => {
+    const q = (req.query ?? {}) as Record<string, string | undefined>
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const conversationId = String(body.conversationId ?? q.conv ?? '')
+    const cron = body.cron != null ? String(body.cron).trim() : ''
+    const at = body.at != null ? String(body.at).trim() : ''
+    if (cron && at) throw badRequest('cron（周期）与 at（一次性）只能给一个')
+    if (!cron && !at) throw badRequest('需要 cron（5 段周期）或 at（一次性 ISO 本地时间）之一')
+    // 创建者归属：显式 agentName > 会话首个应答者（与 bg-run 一致的尽力解析）
+    let agentName = String(body.agentName ?? q.agent ?? '').trim() || null
+    if (!agentName) {
+      try {
+        agentName = store.responderAgentsFor(conversationId)[0]?.name ?? null
+      } catch {
+        /* 会话异常交给 createSchedule 报错 */
+      }
+    }
+    const s = store.createSchedule({
+      conversationId,
+      content: String(body.content ?? ''),
+      specType: cron ? 'cron' : 'once',
+      spec: cron || at,
+      createdBy: agentName,
+    })
+    reply.code(201)
+    return s
+  })
+  app.patch('/api/schedules/:id', (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    if (!('enabled' in body)) throw badRequest('需要 enabled 字段（true/false）')
+    return store.setScheduleEnabled((req.params as any).id, Boolean(body.enabled))
+  })
+  app.delete('/api/schedules/:id', (req) => {
+    store.deleteSchedule((req.params as any).id)
+    return { ok: true }
+  })
+
   app.get('/api/skills', () => store.listSkills())
   app.post('/api/skills', (req, reply) => {
     const s = store.createSkill((req.body ?? {}) as any)

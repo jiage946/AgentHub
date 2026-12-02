@@ -381,8 +381,13 @@ export default function MessageItem({ m }: { m: UiMsg }) {
     const skillNames: string[] = m.meta?.skills?.length ? m.meta.skills : m.meta?.skill ? [m.meta.skill] : []
     return (
       <div className="flex flex-col items-end">
-        {skillNames.length > 0 && (
+        {(skillNames.length > 0 || m.meta?.scheduled) && (
           <div className="mb-1 flex flex-wrap items-center justify-end gap-1">
+            {m.meta?.scheduled && (
+              <div className="flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-600 dark:text-sky-300" title={`定时任务规则：${m.meta.scheduled.spec}${m.meta.scheduled.by ? `\n创建者：${m.meta.scheduled.by}` : ''}`}>
+                ⏰ 定时任务{m.meta.scheduled.by ? ` · ${m.meta.scheduled.by}` : ''}
+              </div>
+            )}
             {skillNames.map((sn) => (
               <div key={sn} className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-[var(--warn-tx)]">
                 ⚡ 技能 · {sn}

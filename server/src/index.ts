@@ -9,6 +9,7 @@ import { initDb } from './db.ts'
 import * as store from './store.ts'
 import { registerApi } from './api.ts'
 import { Hub } from './hub.ts'
+import { startScheduler } from './scheduler.ts'
 
 initDb()
 fs.mkdirSync(UPLOADS_DIR, { recursive: true })
@@ -35,6 +36,9 @@ process.on('uncaughtException', (e) => {
 
 await app.listen({ host: HOST, port: PORT })
 app.log.info(`Agent Hub v${APP_VERSION} ready → http://${HOST}:${PORT} (ws: /ws)`)
+
+// 定时任务调度循环（到点以用户消息注入会话，走正常应答管线）
+startScheduler({ info: (m) => app.log.info(m), warn: (m) => app.log.warn(m) })
 
 // HTTPS（可选）：同一 Fastify 路由 + 同一 Hub 挂到第二个 TLS server（游戏音频/剪贴板等需要安全上下文）
 if (HTTPS_PORT > 0) {

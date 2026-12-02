@@ -14,6 +14,7 @@ import type {
   MessageMeta,
   ProviderDto,
   ProviderInput,
+  ScheduleDto,
   SettingsDto,
   SkillDto,
   SkillInput,
@@ -1301,4 +1302,115 @@ export function listKnownWorkspaces(): string[] {
 }
 export function removeKnownWorkspace(p: string) {
   db.prepare('DELETE FROM known_workspaces WHERE path = ?').run(String(p ?? '').trim())
+}
+
+// ---------------- 定时任务 ----------------
+import { nextCronMs, parseCron } from './cron.ts'
+
+const MAX_SCHEDULE_CONTENT = 4000
+const MAX_ACTIVE_PER_CONV = 20
+
+export function rowToScheduleDto(r: Row): ScheduleDto {
+  return {
+    id: String(r.id),
+    conversationId: String(r.conversation_id),
+    content: String(r.content ?? ''),
+    specType: String(r.spec_type) === 'once' ? 'once' : 'cron',
+    spec: String(r.spec ?? ''),
+    enabled: b(r.enabled),
+    createdBy: s(r.created_by),
+    createdAt: Number(r.created_at ?? 0),
+    lastRun: n(r.last_run),
+    nextRun: n(r.next_run),
+    runCount: Number(r.run_count ?? 0),
+  }
+}
+
+/** 校验 spec 并计算首次触发时刻（cron 取下一班；once 取该时刻本身，允许稍已过 → 立即补发） */
+export function computeFirstRun(specType: 'cron' | 'once', spec: string): number {
+  if (specType === 'cron') {
+    return nextCronMs(parseCron(spec))
+  }
+  const t = Date.parse(spec)
+  if (!Number.isFinite(t)) throw badRequest('一次性任务时间无法解析，请用 ISO 本地时间，如 2026-01-05T14:30')
+  if (t < Date.now() - 2 * 60_000) throw badRequest('一次性任务时间已经过去太久（超过 2 分钟），请给未来的时间')
+  return t
+}
+
+export function createSchedule(input: {
+  conversationId: string
+  content: string
+  specType: 'cron' | 'once'
+  spec: string
+  createdBy?: string | null
+}): ScheduleDto {
+  const conversationId = String(input.conversationId ?? '').trim()
+  const content = String(input.content ?? '').trim()
+  const spec = String(input.spec ?? '').trim()
+  if (!conversationId) throw badRequest('需要 conversationId（或 ?conv=）')
+  if (!content) throw badRequest('任务内容不能为空')
+  if (content.length > MAX_SCHEDULE_CONTENT) throw badRequest(`任务内容过长（上限 ${MAX_SCHEDULE_CONTENT} 字）`)
+  if (input.specType !== 'cron' && input.specType !== 'once') throw badRequest('specType 仅支持 cron / once')
+  getConversationRaw(conversationId) // 不存在则抛错
+  const active = (db.prepare('SELECT COUNT(*) AS c FROM schedules WHERE conversation_id = ? AND enabled = 1').get(conversationId) as Row).c
+  if (Number(active) >= MAX_ACTIVE_PER_CONV) throw badRequest(`本会话定时任务已达上限（${MAX_ACTIVE_PER_CONV} 个），请先删除不用的`)
+  const id = newId('sch-')
+  const nextRun = computeFirstRun(input.specType, spec)
+  db.prepare(
+    'INSERT INTO schedules (id, conversation_id, content, spec_type, spec, enabled, created_by, created_at, next_run) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)',
+  ).run(id, conversationId, content, input.specType, spec, input.createdBy ? String(input.createdBy).slice(0, 60) : null, now(), nextRun)
+  return rowToScheduleDto(getScheduleRaw(id))
+}
+
+export function getScheduleRaw(id: string): Row {
+  const r = db.prepare('SELECT * FROM schedules WHERE id = ?').get(String(id)) as Row | undefined
+  if (!r) throw notFound('定时任务')
+  return r
+}
+
+export function listSchedules(conversationId?: string): ScheduleDto[] {
+  const rows = (
+    conversationId
+      ? db.prepare('SELECT * FROM schedules WHERE conversation_id = ? ORDER BY enabled DESC, next_run IS NULL, next_run, created_at DESC').all(String(conversationId))
+      : db.prepare('SELECT * FROM schedules ORDER BY enabled DESC, created_at DESC').all()
+  ) as Row[]
+  return rows.map(rowToScheduleDto)
+}
+
+export function setScheduleEnabled(id: string, enabled: boolean): ScheduleDto {
+  const r = getScheduleRaw(id)
+  if (enabled && Number(r.enabled) === 0) {
+    // 重新启用：重算下次触发（once 若已过期则拒绝，避免立刻补发一条旧任务）
+    const t = computeFirstRun(String(r.spec_type) === 'once' ? 'once' : 'cron', String(r.spec))
+    db.prepare('UPDATE schedules SET enabled = 1, next_run = ? WHERE id = ?').run(t, String(r.id))
+  } else {
+    db.prepare('UPDATE schedules SET enabled = ? WHERE id = ?').run(enabled ? 1 : 0, String(r.id))
+  }
+  return rowToScheduleDto(getScheduleRaw(id))
+}
+
+export function deleteSchedule(id: string): void {
+  const r = getScheduleRaw(id)
+  db.prepare('DELETE FROM schedules WHERE id = ?').run(String(r.id))
+}
+
+/** 到点待触发的任务（调度循环用） */
+export function schedulesDue(nowMs: number): Row[] {
+  return db
+    .prepare('SELECT * FROM schedules WHERE enabled = 1 AND next_run IS NOT NULL AND next_run <= ? ORDER BY next_run LIMIT 20')
+    .all(nowMs) as Row[]
+}
+
+/** 记一次触发：cron 续排下一班；once（next=null）自动停用 */
+export function markScheduleFired(id: string, nextRun: number | null, firedAt: number): void {
+  if (nextRun == null) {
+    db.prepare('UPDATE schedules SET enabled = 0, last_run = ?, run_count = run_count + 1 WHERE id = ?').run(firedAt, String(id))
+  } else {
+    db.prepare('UPDATE schedules SET last_run = ?, next_run = ?, run_count = run_count + 1 WHERE id = ?').run(firedAt, nextRun, String(id))
+  }
+}
+
+/** 会话被删除等级联清理：直接停用（保留行做历史） */
+export function disableSchedule(id: string): void {
+  db.prepare('UPDATE schedules SET enabled = 0 WHERE id = ?').run(String(id))
 }
