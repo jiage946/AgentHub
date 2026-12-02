@@ -327,3 +327,13 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 用户与智能体的每条消息（非流式、有内容）时间旁常驻「⧉ 复制」；成功变"✓ 已复制"并 toast。
 - http 非安全上下文无 navigator.clipboard：三级兜底 = clipboard API → 隐藏 textarea + execCommand('copy') → window.prompt 展示文本手动复制。headless 测试环境三者中前两者均不可用（无剪贴板集成），真实手机浏览器 execCommand 可用。
 - 教训延续：不依赖长按选择（触屏+http 下不可靠），显式按钮常驻。
+
+## v0.28.0 富媒体消息：代码块复制 + 文件卡片 + 右侧预览抽屉
+
+- 需求：回复里的代码要能框选复制；提到的图片/视频/音频/网页/文档用卡片展示，点击右侧栏内嵌预览（图放大、音视频播放、网页文档直接展示）。
+- 代码块：ReactMarkdown `pre` 换 CodeBlock——border + 右上角 ⧉（取 innerText 去尾换行，复用 copyText 三级兜底）。
+- 文件识别：linkifyFiles() 把正文裸路径 /workspaces /uploads /app/server/data/uploads + 反引号包裹的，转成 `[路径](file:<encodeURI>)` 特殊链接；react-markdown 加 `urlTransform={(u)=>u}`（默认会清洗 file: 协议导致 href 空——这是首轮不显示的根因）。
+- SmartAnchor（a 组件）：file: → FileChip 卡片（图标按扩展名 + 文件名 + "预览›"）；普通链接新标签打开。已有 markdown 图片/链接用 `(?<!\]\()` 负向后顾避免二次包裹。
+- FileViewerPanel（挂在 ChatView）：读 store.viewer；按 kindOf 分渲染——image→ZoomImg(openLightbox)、video/audio→controls 自动加载、html/pdf→iframe(sandbox allow-scripts same-origin)、md/txt/json…→fetch 后 md 走 ReactMarkdown 其余 pre、其它→兜底外链。顶栏：名称、↗新标签、✕关闭。
+- 用户气泡：splitWithChips() 纯文本版（不渲染 markdown，保真）同样识别路径成卡片。
+- 实测：与主智能体会话里 pelican-bicycle.html → 🌐 卡片 → 点击右栏 iframe 渲染出鹈鹕动画（截图确认）。

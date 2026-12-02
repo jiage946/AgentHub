@@ -43,8 +43,11 @@ interface State {
   approvals: Record<string, { approvalId: string; conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }>
   bgTasks: Record<string, BgTaskDto>
   wsAliases: Record<string, string>
+  viewer: { url: string; name: string } | null
 
   renameWorkspace: (path: string, alias: string) => Promise<void>
+  openViewer: (url: string, name: string) => void
+  closeViewer: () => void
   refreshBgTasks: (conversationId: string) => Promise<void>
   dismissBgTask: (id: string) => void
   respondApproval: (approvalId: string, decision: 'allow' | 'always' | 'deny') => void
@@ -115,6 +118,7 @@ export const useStore = create<State>((set, get) => ({
   approvals: {},
   bgTasks: {},
   wsAliases: {},
+  viewer: null,
 
   setView: (view) => set({ view }),
 
@@ -328,6 +332,9 @@ export const useStore = create<State>((set, get) => ({
       get().showToast(e?.message ?? '操作失败', 'error')
     }
   },
+
+  openViewer: (url, name) => set({ viewer: { url, name } }),
+  closeViewer: () => set({ viewer: null }),
 
   refreshBgTasks: async (conversationId) => {
     try {

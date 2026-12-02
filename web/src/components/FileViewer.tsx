@@ -1,0 +1,182 @@
+import type React from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { useState } from 'react'
+import { useStore } from '../store.ts'
+
+/** 文件引用识别：正文里的 /workspaces/… /uploads/… 裸路径（反引号包裹的先解包） */
+const IMG_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp']
+const VIDEO_EXT = ['mp4', 'webm', 'mov', 'm4v']
+const AUDIO_EXT = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac']
+const TEXT_EXT = ['md', 'txt', 'json', 'jsonl', 'csv', 'tsv', 'log', 'yaml', 'yml', 'ini', 'conf', 'toml']
+const EMBED_EXT = ['html', 'htm', 'pdf']
+const KNOWN = new Set([...IMG_EXT, ...VIDEO_EXT, ...AUDIO_EXT, ...TEXT_EXT, ...EMBED_EXT])
+
+export type FileKind = 'image' | 'video' | 'audio' | 'web' | 'pdf' | 'doc' | 'file'
+
+export function kindOf(pathOrUrl: string): FileKind {
+  const ext = (pathOrUrl.match(/\.([\w]+)(?:[?#].*)?$/) || [, ''])[1].toLowerCase()
+  if (IMG_EXT.includes(ext)) return 'image'
+  if (VIDEO_EXT.includes(ext)) return 'video'
+  if (AUDIO_EXT.includes(ext)) return 'audio'
+  if (ext === 'html' || ext === 'htm') return 'web'
+  if (ext === 'pdf') return 'pdf'
+  if (TEXT_EXT.includes(ext)) return 'doc'
+  return 'file'
+}
+
+export const KIND_ICON: Record<FileKind, string> = { image: '🖼️', video: '🎬', audio: '🎵', web: '🌐', pdf: '📕', doc: '📄', file: '📎' }
+
+/** 把容器/工作区路径映射成可访问 URL */
+export function fileUrl(absPath: string): string {
+  if (absPath.startsWith('/app/server/data/uploads/')) return '/uploads/' + encodeURIComponent(absPath.slice('/app/server/data/uploads/'.length))
+  if (absPath.startsWith('/uploads/')) return encodeURI(absPath)
+  if (absPath.startsWith('/workspaces/')) return '/ws-view' + encodeURI(absPath)
+  return encodeURI(absPath)
+}
+
+const RAW_RE = /(?<!\]\()(?<!\]\()\/(?:workspaces|uploads)\/[^\s`'"()\[\]<>，。；：！？、（）【】{}|]+|\/app\/server\/data\/uploads\/[^\s`'"()\[\]<>，。；：！？、（）【】{}|]+/g
+
+function stripPunct(p: string): string {
+  return p.replace(/[.,;:!?*"']+$/, '')
+}
+
+/** 把正文里的裸文件路径转成 file: 协议链接，交给 ReactMarkdown 的 a 渲染器变卡片（不破坏其它 markdown 结构） */
+export function linkifyFiles(md: string): string {
+  let t = md.replace(/`((?:\/(?:workspaces|uploads)|\/app\/server\/data\/uploads)\/[^\s`]+)`/g, '$1')
+  return t.replace(RAW_RE, (m0) => {
+    const raw = stripPunct(m0)
+    const ext = (raw.match(/\.([\w]+)$/) || [, ''])[1].toLowerCase()
+    if (!KNOWN.has(ext)) return m0
+    return `[${raw}](file:${encodeURI(raw)})`
+  })
+}
+
+/** 纯文本 → 片段+卡片（用户气泡用，不做 markdown 渲染，保真） */
+export function splitWithChips(text: string): React.ReactNode[] {
+  const out: React.ReactNode[] = []
+  let last = 0
+  let k = 0
+  for (const m of text.matchAll(RAW_RE)) {
+    const raw = stripPunct(m[0])
+    const ext = (raw.match(/\.([\w]+)$/) || [, ''])[1].toLowerCase()
+    if (!KNOWN.has(ext)) continue
+    if (m.index! > last) out.push(<span key={k++}>{text.slice(last, m.index)}</span>)
+    out.push(<FileChip key={k++} absPath={raw} />)
+    last = m.index! + m[0].length
+  }
+  if (last < text.length) out.push(<span key={k++}>{text.slice(last)}</span>)
+  return out
+}
+
+/** react-markdown 的 a 组件：file: → 预览卡片；普通链接 → 新标签 */
+export function SmartAnchor({ href, children, ...rest }: any) {
+  if (typeof href === 'string' && href.startsWith('file:')) {
+    let p = href.slice(5)
+    try {
+      p = decodeURI(p)
+    } catch {
+      /* keep */
+    }
+    return <FileChip absPath={p} />
+  }
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
+      {children}
+    </a>
+  )
+}
+
+export function FileChip({ absPath }: { absPath: string }) {
+  const openViewer = useStore((s) => s.openViewer)
+  const kind = kindOf(absPath)
+  const name = absPath.split('/').pop() || absPath
+  return (
+    <button
+      onClick={() => openViewer(fileUrl(absPath), name)}
+      title={absPath + '\n点击在侧栏预览'}
+      className="mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/10 px-2 py-1 align-middle text-xs text-indigo-200 transition-colors hover:border-indigo-400/60 hover:bg-indigo-500/20"
+    >
+      <span className="shrink-0">{KIND_ICON[kind]}</span>
+      <span className="truncate font-mono">{name}</span>
+      <span className="shrink-0 text-[10px] opacity-60">预览 ›</span>
+    </button>
+  )
+}
+
+/** 右侧预览抽屉 */
+export function FileViewerPanel() {
+  const viewer = useStore((s) => s.viewer)
+  const closeViewer = useStore((s) => s.closeViewer)
+  const openLightbox = useStore((s) => s.openLightbox)
+  const [text, setText] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [prev, setPrev] = useState<string | null>(null)
+
+  const kind = viewer ? kindOf(viewer.url) : 'file'
+  if (viewer && viewer.url !== prev) {
+    setPrev(viewer.url)
+    setText(null)
+    if (kind === 'doc') {
+      setLoading(true)
+      fetch(viewer.url)
+        .then((r) => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
+        .then((t2) => setText(t2.slice(0, 400_000)))
+        .catch(() => setText('（无法读取此文件）'))
+        .finally(() => setLoading(false))
+    }
+  }
+  if (!viewer) return null
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/40" onClick={closeViewer}>
+      <div
+        className="flex h-full w-full max-w-[640px] flex-col border-l border-white/10 bg-[#10151d] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b border-white/5 px-4 py-3">
+          <span>{KIND_ICON[kind]}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium" title={viewer.url}>
+            {viewer.name}
+          </span>
+          <a href={viewer.url} target="_blank" rel="noopener" title="在新标签打开" className="rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5">
+            ↗
+          </a>
+          <button onClick={closeViewer} className="rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5">
+            ✕ 关闭
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto bg-black/20 p-3">
+          {kind === 'image' && (
+            <img src={viewer.url} alt={viewer.name} onClick={() => openLightbox(viewer.url)} className="mx-auto max-h-full cursor-zoom-in rounded-lg" title="点击放大" />
+          )}
+          {kind === 'video' && <video src={viewer.url} controls autoPlay playsInline className="mx-auto max-h-full w-full rounded-lg bg-black" />}
+          {kind === 'audio' && (
+            <div className="flex flex-col items-center gap-6 pt-16">
+              <span className="text-6xl">🎵</span>
+              <audio src={viewer.url} controls className="w-full max-w-md" />
+            </div>
+          )}
+          {(kind === 'web' || kind === 'pdf') && <iframe src={viewer.url} title={viewer.name} className="h-full w-full rounded-lg border-0 bg-white" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" />}
+          {kind === 'doc' &&
+            (loading ? (
+              <div className="py-10 text-center text-xs text-slate-500">加载中…</div>
+            ) : (
+              <div className="md prose prose-invert prose-sm max-w-none break-words rounded-lg bg-[#141a23] p-4">
+                {/\.(md|markdown)$/i.test(viewer.url) ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{text ?? ''}</ReactMarkdown> : <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">{text}</pre>}
+              </div>
+            ))}
+          {kind === 'file' && (
+            <div className="flex flex-col items-center gap-4 pt-16 text-sm text-slate-400">
+              <span className="text-5xl">📎</span>
+              此类型暂不支持内嵌预览
+              <a href={viewer.url} target="_blank" rel="noopener" className="rounded-lg border border-white/10 px-3 py-1.5 text-xs hover:bg-white/5">
+                在新标签打开 ↗
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -5,6 +5,7 @@ import type { UiMsg } from '../store.ts'
 import MessageItem from './MessageItem.tsx'
 import ApprovalCard from './ApprovalCard.tsx'
 import BgTasksPanel from './BgTasksPanel.tsx'
+import { FileViewerPanel } from './FileViewer.tsx'
 import Composer from './Composer.tsx'
 import GroupDrawer from './GroupDrawer.tsx'
 
@@ -119,6 +120,7 @@ export default function ChatView() {
         <Composer />
       </div>
       {conv && isGroup && showGroup && <GroupDrawer conv={conv} />}
+      <FileViewerPanel />
     </div>
   )
 }

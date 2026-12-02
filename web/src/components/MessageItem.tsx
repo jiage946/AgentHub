@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useStore } from '../store.ts'
 import { useLongPress, mentionAgent } from '../useLongPress.ts'
+import { linkifyFiles, splitWithChips, SmartAnchor, FileViewerPanel } from './FileViewer.tsx'
 import type { UiMsg } from '../store.ts'
 
 const fmtTime = (ts: number) =>
@@ -184,7 +185,7 @@ function UserContent({ text }: { text: string }) {
   const rest = lines.filter((l) => !IMG_LINE.test(l)).join('\n')
   return (
     <>
-      {rest && <span className="whitespace-pre-wrap">{rest}</span>}
+      {rest && <span className="whitespace-pre-wrap">{splitWithChips(rest)}</span>}
       {images.length > 0 && <div className="mt-1 flex flex-col items-end gap-1">{images}</div>}
     </>
   )
@@ -243,6 +244,34 @@ async function copyText(t: string): Promise<boolean> {
   // 最后兜底：弹窗里展示文本，用户长按/全选手动复制
   window.prompt('自动复制不可用——长按选择后复制：', t)
   return true
+}
+
+/** 代码块：带边框 + 右上角复制按钮 */
+function CodeBlock(props: any) {
+  const ref = useRef<HTMLPreElement>(null)
+  const showToast = useStore((st) => st.showToast)
+  const [done, setDone] = useState(false)
+  return (
+    <span className="relative my-2 block">
+      <pre {...props} ref={ref} className="overflow-x-auto rounded-lg border border-white/10 bg-black/40 p-3 pr-14 text-xs leading-relaxed" />
+      <button
+        onClick={() => {
+          const t = (ref.current?.innerText ?? '').replace(/\n+$/, '')
+          void copyText(t).then((ok) => {
+            showToast(ok ? '代码已复制' : '复制失败', ok ? 'info' : 'error')
+            if (ok) {
+              setDone(true)
+              setTimeout(() => setDone(false), 1200)
+            }
+          })
+        }}
+        title="复制代码"
+        className="absolute right-1.5 top-1.5 rounded border border-white/15 bg-black/60 px-1.5 py-0.5 text-[10px] text-slate-300 hover:bg-black/80"
+      >
+        {done ? '✓' : '⧉'}
+      </button>
+    </span>
+  )
 }
 
 function CopyBtn({ text }: { text: string }) {
@@ -327,8 +356,8 @@ export default function MessageItem({ m }: { m: UiMsg }) {
                 let askPlaced = false
                 return segs.map((sg, i) =>
                   sg.t === 'ask' ? (askPlaced ? null : ((askPlaced = true), <AskGroup key={`a${i}`} blocks={askBlocks} disabled={m.streaming} />)) : sg.v.trim() ? (
-                  <ReactMarkdown key={`t${i}`} remarkPlugins={[remarkGfm]} components={{ img: ZoomImg as any }}>
-                    {sg.v}
+                  <ReactMarkdown key={`t${i}`} remarkPlugins={[remarkGfm]} urlTransform={(u) => u} components={{ img: ZoomImg as any, a: SmartAnchor as any, pre: CodeBlock as any }}>
+                    {linkifyFiles(sg.v)}
                   </ReactMarkdown>
                 ) : null,
                 )
