@@ -745,3 +745,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 配置：AH_HTTPS_PORT（compose=8789）+ 证书 /etc/agent-hub/tls/{cert,key}.pem（缺文件自动跳过并告警，不影响 http）。宿主机自签证书 SAN=IP:192.168.3.3,DNS:localhost，十年期，./agent-hub/secrets/tls:ro 挂载；ufw 放行 8789。
 - 前端零改动：ws.ts 早已按 location.protocol 自动选 ws/wss；游戏卡片相对路径自动跟随协议。
 - 实测：https /api/health 200；wss 连接建立 ✓；https 下游戏页正常、音频 shim 不生效（isSecureContext 为真走原逻辑）✓。浏览器首次访问需信任自签证书一次。
+
+## v0.43.1 播放页「🔊 用 HTTPS 打开」桥接
+
+- 反馈：加了 https 后游戏仍无声——用户聊天页还开在 8787 http，卡片相对链接继承页面协议 → 游戏还是 http 打开（必静音）。游戏本身有音效（coin/hit/over），智能体已重导出。
+- 实现：/api/health 增 httpsPort；GamePlayer 在 http 页且平台开了 https 时，顶栏显示「🔊 用 HTTPS 打开（有声）」按钮（同路径换协议+端口新标签打开），底栏提示同步说明原因。

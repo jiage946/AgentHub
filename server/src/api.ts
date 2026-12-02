@@ -7,7 +7,7 @@ import { mapLlmError, testChat } from './llm.ts'
 import { toolInfoList } from './tools/registry.ts'
 import { listBgTasks, runBgTool } from './tools/runBg.ts'
 import { listCliBackends } from './cliAgents/index.ts'
-import { APP_VERSION, UPLOADS_DIR } from './config.ts'
+import { APP_VERSION, HTTPS_PORT, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
 import { pushSystemMessage, broadcastEvent, abortConversationRuns } from './hub.ts'
 
@@ -25,7 +25,7 @@ export function registerApi(app: FastifyInstance) {
     reply.status(status).send({ error: { code: isApp ? err.code : 'INTERNAL', message: err?.message ?? '内部错误' } })
   })
 
-  app.get('/api/health', () => ({ ok: true, name: 'agent-hub', version: APP_VERSION }))
+  app.get('/api/health', () => ({ ok: true, name: 'agent-hub', version: APP_VERSION, httpsPort: HTTPS_PORT }))
 
   // ---------- 设置 ----------
   app.get('/api/settings', () => store.getSettings())

@@ -7,6 +7,15 @@ export function GamePlayer() {
   const closeGame = useStore((s) => s.closeGame)
   const [nonce, setNonce] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [httpsPort, setHttpsPort] = useState(0)
+  useEffect(() => {
+    if (location.protocol === 'http:') {
+      fetch('/api/health')
+        .then((r) => r.json())
+        .then((h) => { if (h?.httpsPort > 0) setHttpsPort(h.httpsPort) })
+        .catch(() => {})
+    }
+  }, [])
   useEffect(() => {
     if (game) {
       setNonce(Date.now())
@@ -39,6 +48,15 @@ export function GamePlayer() {
         >
           ↗
         </button>
+        {httpsPort > 0 && (
+          <button
+            onClick={() => window.open(`https://${location.hostname}:${httpsPort}${src}`, '_blank', 'noopener')}
+            title={`https 安全上下文可解锁游戏音频（自签证书首次需选择继续前往）`}
+            className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] text-[var(--ok-tx)] hover:bg-emerald-500/20"
+          >
+            🔊 用 HTTPS 打开（有声）
+          </button>
+        )}
         <button onClick={closeGame} className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]">
           ✕ 关闭
         </button>
@@ -59,7 +77,9 @@ export function GamePlayer() {
         )}
       </div>
       <div className="border-t border-[var(--line-soft)] bg-[var(--bg-card)] px-3 py-1.5 text-center text-[10px] text-[var(--tx-mute)]">
-        画面没有响应？点一下画面获得焦点，再用键盘操作（方向键/空格等由游戏定义）
+        {httpsPort > 0
+          ? '🔇 当前经 HTTP 打开，浏览器禁用音频（平台强制静音运行）——点上方「🔊 用 HTTPS 打开」即可有声游玩'
+          : '画面没有响应？点一下画面获得焦点，再用键盘操作（方向键/空格等由游戏定义）'}
       </div>
     </div>
   )
