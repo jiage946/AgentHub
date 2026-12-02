@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store.ts'
+import WorkspacePicker from './WorkspacePicker.tsx'
 import { api } from '../api.ts'
 import type { AgentDto, CliBackendInfo, CliBackendKind, CliPermission } from '../../../shared/protocol.ts'
 import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
@@ -382,6 +383,7 @@ export default function AgentsPage() {
                       onChange={(e) => set({ workspace: e.target.value })}
                       placeholder="/"
                     />
+                    <WorkspacePicker value={draft.workspace} onPick={(w) => set({ workspace: w })} />
                   </div>
                   <div className="mt-3">
                     <label className={labelCls}>工作区权限</label>

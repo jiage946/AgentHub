@@ -372,3 +372,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 模型成员：本就有 run_bg 工具（审批+通知齐全），无需改动。
 - CLI 成员：子进程 env 增 AH_AGENT_NAME；POST /api/bg-run 的 agentName 取请求体/?agent（不再写死"主智能体（CLI）"）。"后台任务"技能（种子+线上）补充：-d JSON 附带 agentName=$AH_AGENT_NAME，通知显示真实提交人。
 - 实测：bg-run 带 agentName=测试代理X → 系统通知"提交人：测试代理X" ✓。
+
+## v0.30.2 新建/编辑智能体可选工作区（WorkspacePicker）
+
+- 新组件 WorkspacePicker.tsx：手输路径下方「📂 浏览选择目录…」→ 最近使用 chips（会话∪CLI智能体的既有工作区，去重≤8）+ 服务器目录浏览（上层/进入/✓选这个，走 GET /api/cli/workspaces）。
+- 接入 AgentsPage CLI 表单的工作区输入框。运行模式面板/新建群里的旧选择器不动（已工作）。
+- 实测：新建智能体→CLI→浏览：最近 2 项、目录 5 个、进入/上层/选这个均正常，选中回填输入框。
