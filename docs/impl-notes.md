@@ -649,3 +649,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 修复：回填改为 settings 标记 knownBackfillDone（跑过一次永不重跑）；回填源加 `archived = 0`（归档智能体是僵尸引用，不算数）。
 - 实测：部署 v0.40.7 → 再 docker restart → known 始终 =[/workspaces/工作区]，菜菜不再复活 ✓。
 - 备注：归档的测试智能体（菜菜/小码/×勿动/测试A-C 等十余个）仍占档案，用户可在智能体页删除；删除与否已不影响目录。
+
+## v0.40.8 生成可停止：Composer 停止按钮 + 删除会话即中止
+
+- 反馈：发出消息后界面没有任何停止入口；删除正在生成的会话（点 ✕）也不中止生成。
+- 根因：服务端停止链路本就完整（chat.stop → abort → CLI SIGKILL），但前端从未渲染停止按钮；删除会话 API 不碰运行中的生成。
+- 实现：① Composer：generating 时发送键左侧出现红色 ⏹（停止生成），点击调既有 stop()（清空排队+中止）；② hub 抽出 abortConversation()，DELETE /api/conversations/:id 先中止该会话生成（含 CLI 子进程）再删；③ 停止/删除都会广播 chat.stopped，各端同步复位。
+- 实测：WS 发送长任务→chat.stop→stopped:true+idle ✓；UI 生成中停止按钮出现 ✓（用户同期手动点击成功，消息标"已停止"）；生成中删除会话→触发 chat.stopped+删除 200 ✓（测试会话已清理）。

@@ -25,6 +25,8 @@ export default function Composer() {
   const providers = useStore((s) => s.providers)
   const skills = useStore((s) => s.skills)
   const showToast = useStore((s) => s.showToast)
+  const generating = useStore((s) => s.generating)
+  const stop = useStore((s) => s.stop)
 
   const conv = conversations.find((c) => c.id === activeId)
   const isGroup = conv?.kind === 'group'
@@ -386,6 +388,17 @@ export default function Composer() {
             </button>
             <span className="ml-1 hidden select-none text-[10px] text-[var(--tx-faint)] md:block">Enter 发送 · Shift+Enter 换行 · / 技能</span>
             <div className="flex-1" />
+            {generating && (
+              <button
+                onClick={stop}
+                title="停止生成"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white transition hover:bg-rose-500"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                  <rect x="6" y="6" width="12" height="12" rx="2" />
+                </svg>
+              </button>
+            )}
             <button
               onClick={doSend}
               disabled={!canSend || (!value.trim() && attachments.length === 0)}

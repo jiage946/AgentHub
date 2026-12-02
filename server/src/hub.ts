@@ -24,6 +24,11 @@ export function broadcastEvent(ev: WsServerEvent) {
   hubSingleton?.broadcast(ev)
 }
 
+/** 供 API 层在删除会话等场景中止该会话的进行中生成 */
+export function abortConversationRuns(conversationId: string) {
+  hubSingleton?.abortConversation(conversationId)
+}
+
 export function pushSystemMessage(conversationId: string, content: string, meta?: MessageMeta) {
   const id = store.insertMessage({ conversationId, senderType: 'system', kind: 'system', content, meta: meta ?? null })
   const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as Row
@@ -159,13 +164,17 @@ export class Hub implements TurnEvents {
         this.broadcast({ type: 'chat.idle', conversationId })
       }
     } else if (ev?.type === 'chat.stop') {
-      const conversationId = String(ev.conversationId ?? '')
-      const ac = this.runs.get(conversationId)
-      if (ac) {
-        this.queues.set(conversationId, []) // 停止 = 清空未处理的排队
-        ac.abort()
-        this.broadcast({ type: 'chat.stopped', conversationId })
-      }
+      this.abortConversation(String(ev.conversationId ?? ''))
+    }
+  }
+
+  /** 中止某会话的进行中生成并清空排队（chat.stop 与删除会话共用） */
+  abortConversation(conversationId: string) {
+    const ac = this.runs.get(conversationId)
+    if (ac) {
+      this.queues.set(conversationId, []) // 停止 = 清空未处理的排队
+      ac.abort()
+      this.broadcast({ type: 'chat.stopped', conversationId })
     }
   }
 

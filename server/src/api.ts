@@ -9,7 +9,7 @@ import { listBgTasks, runBgTool } from './tools/runBg.ts'
 import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
-import { pushSystemMessage, broadcastEvent } from './hub.ts'
+import { pushSystemMessage, broadcastEvent, abortConversationRuns } from './hub.ts'
 
 export function registerApi(app: FastifyInstance) {
   // 原始二进制请求体（文件上传，放宽到 20MB）
@@ -430,6 +430,7 @@ export function registerApi(app: FastifyInstance) {
     return result
   })
   app.delete('/api/conversations/:id', (req) => {
+    abortConversationRuns((req.params as any).id) // 先停掉进行中的生成（含 CLI 子进程），再删
     store.deleteConversation((req.params as any).id)
     broadcastEvent({ type: 'roster.changed', what: 'delete_conversation' })
     return { ok: true }
