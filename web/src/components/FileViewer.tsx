@@ -1,7 +1,7 @@
 import type React from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
 
 /** 文件引用识别：正文里的 /workspaces/… /uploads/… 裸路径（反引号包裹的先解包） */
@@ -104,7 +104,10 @@ export function FileChip({ absPath }: { absPath: string }) {
   )
 }
 
-/** 右侧预览抽屉 */
+const WKEY = 'ah.viewerW'
+const clampW = (w: number) => Math.min(Math.max(w, 300), Math.max(320, window.innerWidth - 60))
+
+/** 右侧预览抽屉（左边缘可拖拽调宽，宽度记住） */
 export function FileViewerPanel() {
   const viewer = useStore((s) => s.viewer)
   const closeViewer = useStore((s) => s.closeViewer)
@@ -112,6 +115,32 @@ export function FileViewerPanel() {
   const [text, setText] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [prev, setPrev] = useState<string | null>(null)
+  const [width, setWidth] = useState(() => {
+    const saved = Number(localStorage.getItem(WKEY))
+    return Number.isFinite(saved) && saved >= 300 ? clampW(saved) : Math.min(640, Math.round(window.innerWidth * 0.92))
+  })
+  const dragging = useRef(false)
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      if (!dragging.current) return
+      e.preventDefault()
+      setWidth(clampW(window.innerWidth - e.clientX))
+    }
+    const up = () => {
+      if (!dragging.current) return
+      dragging.current = false
+      document.body.style.cursor = ''
+      localStorage.setItem(WKEY, String(widthRef.current))
+    }
+    window.addEventListener('pointermove', move, { passive: false })
+    window.addEventListener('pointerup', up)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+  }, [])
+  const widthRef = useRef(width)
+  widthRef.current = width
 
   const kind = viewer ? kindOf(viewer.url) : 'file'
   if (viewer && viewer.url !== prev) {
@@ -131,9 +160,20 @@ export function FileViewerPanel() {
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/40" onClick={closeViewer}>
       <div
-        className="flex h-full w-full max-w-[640px] flex-col border-l border-white/10 bg-[#10151d] shadow-2xl"
+        className="relative flex h-full flex-col border-l border-white/10 bg-[#10151d] shadow-2xl"
+        style={{ width: Math.min(width, Math.round(window.innerWidth * 0.96)) }}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* 左边缘拖拽手柄 */}
+        <div
+          onPointerDown={(e) => {
+            e.preventDefault()
+            dragging.current = true
+            document.body.style.cursor = 'col-resize'
+          }}
+          className="absolute -left-1 top-0 z-10 h-full w-2.5 cursor-col-resize touch-none hover:bg-indigo-400/30 active:bg-indigo-400/50"
+          title="拖动调整宽度"
+        />
         <div className="flex items-center gap-2 border-b border-white/5 px-4 py-3">
           <span>{KIND_ICON[kind]}</span>
           <span className="min-w-0 flex-1 truncate text-sm font-medium" title={viewer.url}>

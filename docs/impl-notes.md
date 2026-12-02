@@ -342,3 +342,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 
 - 侧栏底部移除「🌐 网页」入口与版本行（WebPagesModal 组件保留但不再挂载；网页预览走消息卡片/ws-view）。
 - 设置下方新增「☕ 打赏」→ TipModal：双码并排（/tips/alipay.webp、/tips/wechat.webp，web/public/tips/ 静态资源），文案"您的打赏就是持续更新的动力 ❤️"，点二维码 openLightbox 放大。
+
+## v0.28.2 预览抽屉可拖拽调宽
+
+- FileViewerPanel 左边缘 2.5px 手柄（cursor-col-resize、touch-none 兼容触屏）；pointerdown 后跟踪 window pointermove：width=innerWidth-clientX，clamp [300, innerWidth-60]，上限 96vw。
+- 松手存 localStorage(ah.viewerW)，下次打开恢复；默认 min(640, 92vw)。
+- 实测：拖拽 640→888px 即时生效并持久化。
