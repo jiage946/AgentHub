@@ -12,6 +12,7 @@ export default function Composer() {
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null)
   const [idx, setIdx] = useState(0)
   const [uploading, setUploading] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
   const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([])
   const ta = useRef<HTMLTextAreaElement>(null)
   const slashMenu = useRef<HTMLDivElement>(null)
@@ -196,6 +197,28 @@ export default function Composer() {
     }
   }
 
+  /** 拖文件进输入框：与 📎 同管线（图片成附件、其余插入引用文本） */
+  const onDropFiles = (e: React.DragEvent) => {
+    e.preventDefault()
+    setDragOver(false)
+    const files = [...(e.dataTransfer?.files ?? [])]
+    if (!files.length) return
+    files.forEach((f) => void onPickFile(f))
+  }
+
+  /** 拖到输入框之外时阻止浏览器直接打开文件（否则整页会跳走） */
+  useEffect(() => {
+    const guard = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('Files')) e.preventDefault()
+    }
+    window.addEventListener('dragover', guard)
+    window.addEventListener('drop', guard)
+    return () => {
+      window.removeEventListener('dragover', guard)
+      window.removeEventListener('drop', guard)
+    }
+  }, [])
+
   /** 粘贴图片（截图/他处复制）：与 📎 上传同管线 */
   const onPasteImages = (e: React.ClipboardEvent) => {
     const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'))
@@ -227,7 +250,24 @@ export default function Composer() {
             <RunModeChip conv={conv} />
           </div>
         )}
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-panel)] transition-colors focus-within:border-indigo-400/40">
+        <div
+          onDragOver={(e) => {
+            if (e.dataTransfer?.types?.includes('Files')) {
+              e.preventDefault()
+              setDragOver(true)
+            }
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false)
+          }}
+          onDrop={onDropFiles}
+          className={`relative rounded-2xl border bg-[var(--bg-panel)] transition-colors focus-within:border-indigo-400/40 ${dragOver ? 'border-indigo-400 ring-2 ring-indigo-400/40' : 'border-[var(--line)]'}`}
+        >
+          {dragOver && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-indigo-500/10 text-sm font-medium text-[var(--accent-tx)]">
+              📎 松手即可添加文件 / 图片
+            </div>
+          )}
           {attachments.length > 0 && (
             <div className="flex flex-wrap gap-2 px-3 pt-3">
               {attachments.map((a, i) => (
@@ -381,7 +421,7 @@ export default function Composer() {
             <button
               onClick={() => fileInput.current?.click()}
               disabled={uploading}
-              title={uploading ? '上传中…' : '发送文件 / 图片（也可直接粘贴图片）'}
+              title={uploading ? '上传中…' : '发送文件 / 图片（也可把文件拖进输入框，或直接粘贴图片）'}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-base text-[var(--tx-dim)] hover:bg-[var(--hover)] disabled:opacity-40"
             >
               {uploading ? '⏳' : '📎'}

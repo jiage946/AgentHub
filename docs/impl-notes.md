@@ -656,3 +656,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 根因：服务端停止链路本就完整（chat.stop → abort → CLI SIGKILL），但前端从未渲染停止按钮；删除会话 API 不碰运行中的生成。
 - 实现：① Composer：generating 时发送键左侧出现红色 ⏹（停止生成），点击调既有 stop()（清空排队+中止）；② hub 抽出 abortConversation()，DELETE /api/conversations/:id 先中止该会话生成（含 CLI 子进程）再删；③ 停止/删除都会广播 chat.stopped，各端同步复位。
 - 实测：WS 发送长任务→chat.stop→stopped:true+idle ✓；UI 生成中停止按钮出现 ✓（用户同期手动点击成功，消息标"已停止"）；生成中删除会话→触发 chat.stopped+删除 200 ✓（测试会话已清理）。
+
+## v0.40.9 文件直接拖进输入框
+
+- 反馈：希望文件可以拖拽发送。
+- 实现：Composer 卡片接 drop——文本类（<512KB）读内容内联为代码块、图片成附件缩略图、其余上传后插入引用链接，全部复用 📎 既有管线；拖入时高亮描边+"松手即可添加文件"提示；window 级 dragover/drop 兜底 preventDefault，拖到框外不会再跳走页面。
+- 实测：合成 DataTransfer 拖 .txt → 内容内联 ✓；拖 .png → 附件卡片 ✓；测试残留已刷新清理。
