@@ -378,3 +378,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 新组件 WorkspacePicker.tsx：手输路径下方「📂 浏览选择目录…」→ 最近使用 chips（会话∪CLI智能体的既有工作区，去重≤8）+ 服务器目录浏览（上层/进入/✓选这个，走 GET /api/cli/workspaces）。
 - 接入 AgentsPage CLI 表单的工作区输入框。运行模式面板/新建群里的旧选择器不动（已工作）。
 - 实测：新建智能体→CLI→浏览：最近 2 项、目录 5 个、进入/上层/选这个均正常，选中回填输入框。
+
+## v0.30.3 工作区路径提示纠偏
+
+- 用户问"要不要加 /home/dsh/ 前缀"——不需要：智能体在 agent-hub 容器内运行，表单/选择器面对的都是容器路径（/workspaces ↔ 宿主机 /data/docker/pro/agent-hub/workspaces）；/home/dsh 是 deepseek-harness 容器的路径体系，那里根本没有。
+- 表单 label 改为明确说明容器路径与宿主对应关系。

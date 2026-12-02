@@ -376,7 +376,7 @@ export default function AgentsPage() {
                     {cliBackends?.find((b) => b.kind === draft.cliKind)?.hint ?? '工作区是一个本机目录：CLI 在其中读写文件、执行命令；每个会话自动续接同一个 CLI 任务。'}
                   </p>
                   <div className="mt-2">
-                    <label className={labelCls}>工作区绝对路径 *（如 /home/dsh/workspace/xxx）</label>
+                    <label className={labelCls}>工作区路径 *（容器内路径，如 /workspaces/项目；对应宿主机 /data/docker/pro/agent-hub/workspaces/）</label>
                     <input
                       className={`${inputCls} font-mono text-xs`}
                       value={draft.workspace}
