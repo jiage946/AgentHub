@@ -41,8 +41,6 @@ export default function Sidebar() {
   const deleteConv = useStore((s) => s.deleteConv)
   const wsAliases = useStore((s) => s.wsAliases)
   const wsKnown = useStore((s) => s.wsKnown)
-  const themePref = useStore((s) => s.themePref)
-  const setThemePref = useStore((s) => s.setThemePref)
   const newDmInWorkspace = useStore((s) => s.newDmInWorkspace)
   const removeKnownWorkspace = useStore((s) => s.removeKnownWorkspace)
   const renameWorkspace = useStore((s) => s.renameWorkspace)
@@ -240,23 +238,6 @@ export default function Sidebar() {
       </div>
 
       <div className="border-t border-[var(--line-soft)] p-2">
-        <div className="mb-1 flex items-center gap-1 rounded-lg bg-[var(--hover)] p-1" title="界面主题">
-          {(
-            [
-              ['auto', '🌗 跟随'],
-              ['light', '☀️ 白天'],
-              ['dark', '🌙 黑夜'],
-            ] as const
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setThemePref(k)}
-              className={`flex-1 rounded-md px-1 py-1 text-[11px] transition ${themePref === k ? 'bg-[var(--bg-pop)] font-medium text-[var(--tx)] shadow-sm' : 'text-[var(--tx-mute)] hover:text-[var(--tx-dim)]'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         <button
           onClick={() => setView('agents')}
           className={`mb-1 w-full rounded-lg px-3 py-2 text-left ${

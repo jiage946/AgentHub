@@ -36,7 +36,7 @@ export default function SettingsPage() {
   const [fetching, setFetching] = useState(false)
   const [testResults, setTestResults] = useState<Record<string, TestResult | 'loading'>>({})
   const [defaultDraft, setDefaultDraft] = useState({ providerId: '', model: '' })
-  const [tab, setTab] = useState<'models' | 'cli' | 'skills' | 'usage'>('models')
+  const [tab, setTab] = useState<'models' | 'cli' | 'skills' | 'usage' | 'appearance'>('models')
 
   useEffect(() => {
     setDefaultDraft({ providerId: settings.defaultProviderId ?? '', model: settings.defaultModelId ?? '' })
@@ -178,7 +178,7 @@ export default function SettingsPage() {
       </header>
 
       <div className="flex gap-1 border-b border-[var(--line-soft)] bg-[var(--bg-side)] px-3">
-        {([['models', '🧠 模型'], ['cli', '⚙️ 工作区'], ['skills', '⚡ 技能'], ['usage', '📊 用量']] as const).map(([k, label]) => (
+        {([['models', '🧠 模型'], ['cli', '⚙️ 工作区'], ['skills', '⚡ 技能'], ['usage', '📊 用量'], ['appearance', '🎨 外观']] as const).map(([k, label]) => (
           <button
             key={k}
             onClick={() => setTab(k)}
@@ -492,6 +492,8 @@ export default function SettingsPage() {
 
 
 {tab === 'usage' && <UsageCard />}
+
+{tab === 'appearance' && <AppearanceSection />}
         </div>
       </div>
     </div>
@@ -501,6 +503,39 @@ export default function SettingsPage() {
 function fmtNum(n: number): string {
   if (n >= 10000) return (n / 1000).toFixed(1) + 'k'
   return String(n)
+}
+
+function AppearanceSection() {
+  const themePref = useStore((s) => s.themePref)
+  const setThemePref = useStore((s) => s.setThemePref)
+  const options = [
+    { k: 'auto' as const, icon: '🌗', title: '跟随系统', desc: '自动匹配设备的浅色/深色外观，随时切换' },
+    { k: 'light' as const, icon: '☀️', title: '白天', desc: '浅色界面，适合明亮环境' },
+    { k: 'dark' as const, icon: '🌙', title: '黑夜', desc: '深色界面，适合暗光环境、更护眼' },
+  ]
+  return (
+    <section className={cardCls}>
+      <h2 className="mb-1 font-semibold">主题</h2>
+      <p className="mb-4 text-xs text-[var(--tx-mute)]">界面配色方案，立即生效并保存在本机（各设备可分别设置）。</p>
+      <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))]">
+        {options.map((o) => (
+          <button
+            key={o.k}
+            type="button"
+            onClick={() => setThemePref(o.k)}
+            className={`rounded-lg border p-3 text-left transition ${themePref === o.k ? 'border-indigo-500 bg-indigo-500/10' : 'border-[var(--line)] hover:bg-[var(--hover)]'}`}
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-lg">{o.icon}</span>
+              <span className="font-medium text-[var(--tx)]">{o.title}</span>
+              {themePref === o.k && <span className="ml-auto text-xs text-[var(--accent-tx)]">✓ 当前</span>}
+            </div>
+            <div className="mt-1 text-[10px] leading-relaxed text-[var(--tx-mute)]">{o.desc}</div>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
 }
 
 function UsageCard() {
