@@ -634,6 +634,7 @@ function UsageCard() {
 
 function SkillsSection() {
   const skills = useStore((s) => s.skills)
+  const settings = useStore((s) => s.settings)
   const refresh = useStore((s) => s.refreshStatic)
   const showToast = useStore((s) => s.showToast)
   const toggleSkillFavorite = useStore((s) => s.toggleSkillFavorite)
@@ -684,6 +685,36 @@ function SkillsSection() {
         在聊天输入框输入 <code className="rounded bg-[var(--hover2)] px-1">/</code> 唤起技能；也可在群设置勾选为群技能，群成员免 / 直接生效。另有 5 条
         <b className="text-[var(--tx-dim)]">基本技能</b>（后台任务、计划、澄清、诚实、交付规范）在所有会话自动生效，不在此列出。
       </p>
+
+      {!editing && otherSkills.length > 0 && (
+        <div className="mb-3 rounded-lg border border-[var(--line-soft)] bg-[var(--hover)] p-3">
+          <div className="mb-1 text-xs font-medium text-[var(--tx-dim)]">📌 默认群技能</div>
+          <div className="mb-2 text-[10px] leading-relaxed text-[var(--tx-mute)]">勾选后，新建群（包括主智能体建的群）会自动带上这些技能；单个群仍可在群设置里增减。</div>
+          <div className="flex flex-wrap gap-1.5">
+            {otherSkills.map((sk) => {
+              const on = (settings.defaultGroupSkillIds ?? []).includes(sk.id)
+              return (
+                <button
+                  key={sk.id}
+                  onClick={async () => {
+                    const cur = settings.defaultGroupSkillIds ?? []
+                    const next = on ? cur.filter((x) => x !== sk.id) : [...cur, sk.id]
+                    try {
+                      await api.settings.set({ defaultGroupSkillIds: next })
+                      await refresh()
+                    } catch (e: any) {
+                      showToast(e?.message ?? '设置失败', 'error')
+                    }
+                  }}
+                  className={`rounded-full border px-2.5 py-1 text-xs transition ${on ? 'border-indigo-500 bg-indigo-500/15 text-[var(--accent-tx)]' : 'border-[var(--line)] text-[var(--tx-mute)] hover:bg-[var(--hover)]'}`}
+                >
+                  {on ? '✓ ' : ''}{sk.emoji} /{sk.name}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {!editing && (
         <div className="flex flex-col gap-2">

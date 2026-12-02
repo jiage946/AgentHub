@@ -605,3 +605,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
   - CLI 路径（技能→HTTP）：POST /api/conversations 与 /api/agents 接受 fromConv → 向发起会话推送带 meta.jump 的系统卡片「🎉 已创建…+去聊天按钮」；MessageItem 系统消息分支渲染跳转按钮。
   - 基本技能「智能体广场」升级为建群/建号操作手册（curl 示例 + fromConv=$AH_CONV_ID + 不要说没权限），seed 与线上库均已更新。
 - 实测：WS 收到 roster.changed(create_group) ✓；发起会话出现跳转卡片 ✓；点按钮直接进入新群 ✓；（用户并行自测的 CLI 建群也已实时出现在侧栏）。
+
+## v0.40.1 默认群技能（新建群自动带上）
+
+- 反馈：主智能体新建的群里"群技能丢了"——群技能本来就是每群在群设置里单独勾选、新群默认空，用户预期是延续配置。
+- 实现：SettingsDto 新增 defaultGroupSkillIds（settings 表 JSON）。设置→技能页顶部加「📌 默认群技能」多选区（胶囊勾选，即时保存）。store.createGroupConversation 支持可选 skillIds，未显式指定时套用默认（过滤已删除/基本技能后写入 group_settings）——手动建群、管理工具、HTTP/技能建群全部生效。
+- 顺带修：PUT /api/settings 白名单此前漏转发 requireToolApproval 与 defaultGroupSkillIds（工具审批开关改了不持久，一并修复）。
+- 实测：设默认=头脑风暴会→持久化✓→API 新建群自动带 skillIds✓（测试群已删）；设置页胶囊正确显示勾选态 ✓。当前默认已设为「头脑风暴会」（与用户点子王群一致），可在设置里自行调整。

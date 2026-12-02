@@ -31,10 +31,12 @@ export function registerApi(app: FastifyInstance) {
   app.get('/api/settings', () => store.getSettings())
   app.put('/api/settings', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>
-    const patch: { defaultProviderId?: string | null; defaultModelId?: string | null; defaultCliPermission?: import('../../shared/protocol.ts').CliPermission } = {}
+    const patch: { defaultProviderId?: string | null; defaultModelId?: string | null; defaultCliPermission?: import('../../shared/protocol.ts').CliPermission; requireToolApproval?: boolean; defaultGroupSkillIds?: string[] } = {}
     if ('defaultProviderId' in body) patch.defaultProviderId = (body.defaultProviderId as string) || null
     if ('defaultModelId' in body) patch.defaultModelId = (body.defaultModelId as string) || null
     if ('defaultCliPermission' in body) patch.defaultCliPermission = body.defaultCliPermission as import('../../shared/protocol.ts').CliPermission
+    if ('requireToolApproval' in body) patch.requireToolApproval = Boolean(body.requireToolApproval)
+    if ('defaultGroupSkillIds' in body) patch.defaultGroupSkillIds = Array.isArray(body.defaultGroupSkillIds) ? body.defaultGroupSkillIds.map(String) : []
     if (patch.defaultProviderId && patch.defaultModelId) {
       const models = store.getProviderRaw(patch.defaultProviderId).models
       if (models.length && !models.includes(patch.defaultModelId)) {

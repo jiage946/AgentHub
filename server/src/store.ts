@@ -183,12 +183,20 @@ function setSetting(key: string, value: string | null) {
 
 export function getSettings(): SettingsDto {
   const perm = getSetting('cliPermDefault')
+  let defaultGroupSkillIds: string[] = []
+  try {
+    const parsed = JSON.parse(getSetting('defaultGroupSkillIds') ?? '[]')
+    if (Array.isArray(parsed)) defaultGroupSkillIds = parsed.map(String)
+  } catch {
+    /* 忽略坏值 */
+  }
   return {
     defaultProviderId: getSetting('defaultProviderId'),
     defaultModelId: getSetting('defaultModelId'),
     defaultCliPermission:
       perm === 'read-only' || perm === 'workspace-write' || perm === 'full-access' ? perm : 'full-access',
     requireToolApproval: getSetting('requireToolApproval') !== '0',
+    defaultGroupSkillIds,
   }
 }
 
@@ -203,6 +211,9 @@ export function setSettings(patch: Partial<SettingsDto>): SettingsDto {
     const p = patch.defaultCliPermission
     if (p !== 'read-only' && p !== 'workspace-write' && p !== 'full-access') throw badRequest('未知的工作区权限')
     setSetting('cliPermDefault', p)
+  }
+  if (patch.defaultGroupSkillIds !== undefined) {
+    setSetting('defaultGroupSkillIds', JSON.stringify(patch.defaultGroupSkillIds.map(String)))
   }
   return getSettings()
 }
@@ -748,7 +759,7 @@ export function createDmConversation(agentId?: string | null): ConversationDto {
   return conversationToDto(getConversationRaw(id))
 }
 
-export function createGroupConversation(title: string | null | undefined, agentIds: string[]): ConversationDto {
+export function createGroupConversation(title: string | null | undefined, agentIds: string[], skillIds?: string[]): ConversationDto {
   const seen = new Set(agentIds ?? [])
   const members: AgentRaw[] = []
   for (const id of seen) {
@@ -770,6 +781,16 @@ export function createGroupConversation(title: string | null | undefined, agentI
     2,
     1,
   )
+  // 群技能：未显式指定时套用全局"默认群技能"（设置→技能），新建群不再两手空空
+  let effectiveSkills = Array.isArray(skillIds) ? skillIds.map(String) : null
+  if (!effectiveSkills?.length) {
+    const defs = getSettings().defaultGroupSkillIds ?? []
+    const valid = new Set(listSkills().filter((s) => !s.isBasic).map((s) => s.id))
+    effectiveSkills = defs.filter((d) => valid.has(d))
+  }
+  if (effectiveSkills.length) {
+    db.prepare('UPDATE group_settings SET skill_ids = ? WHERE conversation_id = ?').run(JSON.stringify(effectiveSkills), id)
+  }
   return conversationToDto(getConversationRaw(id))
 }
 

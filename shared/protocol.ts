@@ -22,6 +22,8 @@ export interface SettingsDto {
   defaultCliPermission?: CliPermission
   /** 工具调用前需要用户审批（联网/工作区/管理类），默认开启 */
   requireToolApproval?: boolean
+  /** 默认群技能：新建群（含主智能体经工具/接口建的群）自动带上这些技能 */
+  defaultGroupSkillIds?: string[]
 }
 
 /** CLI 编程智能体后端类型 */
