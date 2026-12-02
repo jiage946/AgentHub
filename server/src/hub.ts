@@ -118,9 +118,9 @@ export class Hub implements TurnEvents {
       }
       store.getConversationRaw(conversationId) // 不存在则抛错
 
-      // 解析 /技能名：命中则注入技能指令，消息正文取其后内容
-      const parsed = store.parseSkill(content)
-      const bodyText = parsed.skill ? parsed.rest || '（请依据该技能的说明开始工作；若需要我提供内容，请告知。）' : content
+      // 解析 /技能名（可多个）：命中则注入技能指令，模型侧正文取剥离标记后的内容
+      const parsed = store.parseSkills(content)
+      const bodyText = parsed.skills.length ? parsed.rest || '（请依据上述技能说明开始工作；若需要我提供内容，请告知。）' : content
 
       // 用户消息立即落库并广播（输入不阻塞：不排队等待即可继续发下一条）
       const userMsgId = store.insertMessage({
@@ -128,7 +128,7 @@ export class Hub implements TurnEvents {
         senderType: 'user',
         // 存用户原文（含 /技能 标记）——句中调用时正文不应缺字；模型侧由 queue 传剥离后的触发文本
         content,
-        meta: parsed.skill ? { skill: parsed.skill.name } : null,
+        meta: parsed.skills.length ? { skills: parsed.skills.map((s) => s.name), skill: parsed.skills[0].name } : null,
       })
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
       this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })

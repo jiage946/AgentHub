@@ -116,19 +116,19 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string, withI
     if (!content.trim()) continue
     const senderType = String(r.sender_type)
     if (senderType === 'user') {
-      // 技能：把技能指令作为 system 注记紧跟该用户消息（历史每轮都带上，保证延续）
-      if (meta?.skill) {
-        const skill = getSkillByName(meta.skill)
-        if (skill) {
-          history.unshift({ role: 'user', content: toMultimodal(content, withImages) })
-          history.unshift({
-            role: 'system',
-            content: `【技能：${skill.emoji} ${skill.name}】请严格按以下技能说明处理紧随其后的这条用户消息：\n${skill.content}`,
-          })
-          total += content.length
-          if (total > charBudget) break
-          continue
-        }
+      // 技能：把技能指令作为 system 注记紧跟该用户消息（历史每轮都带上，保证延续；支持多个）
+      const metaSkills = jsonParse<{ skill?: string; skills?: string[] } | null>(r.meta, null)
+      const skillNames = Array.isArray(metaSkills?.skills) && metaSkills!.skills.length ? metaSkills!.skills : metaSkills?.skill ? [metaSkills.skill] : []
+      const skillDtos = skillNames.map((n) => getSkillByName(n)).filter((s): s is NonNullable<typeof s> => !!s)
+      if (skillDtos.length) {
+        history.unshift({ role: 'user', content: toMultimodal(content, withImages) })
+        history.unshift({
+          role: 'system',
+          content: skillDtos.map((skill) => `【技能：${skill.emoji} ${skill.name}】请严格按以下技能说明处理紧随其后的这条用户消息：\n${skill.content}`).join('\n\n'),
+        })
+        total += content.length
+        if (total > charBudget) break
+        continue
       }
       const text = isGroup ? `（用户·真人）：${content}` : content
       history.unshift({ role: 'user', content: toMultimodal(text, withImages) })

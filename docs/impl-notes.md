@@ -761,3 +761,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 诊断链：v0.43.2 后站内仍无声，但独立 https 标签页有声且带喇叭图标 → 根因不是安全上下文/自动播放点击，而是 **http:8787 顶层页 + https:8789 iframe 属跨站嵌入**，Chrome 对跨站 iframe 音频拦截更严（allow=autoplay+点击都不解锁）。
 - 实现：①播放页顶栏「🌐 整站切换到 HTTPS（推荐）」（置 ah.preferHttps=1 并跳转）+「🔊 独立窗口打开」兜底；底栏说明真实原因。②App 启动：http 页且已置 preferHttps → 查 health.httpsPort 自动 location.replace 到 https 版——点过一次，永久迁移。
 - 结论口径：站内玩游戏的正确入口 = 整个应用开在 https://<host>:8789（同源 iframe，音频策略与独立标签页一致）。8787 保留作内部调用/兼容。
+
+## v0.44.0 一条消息多个技能
+
+- 反馈：消息里同时写 /comfyui-pro /godot /game-dev，只生效/只显示第一个——parseSkill 用 .exec 单匹配，meta.skill/注入/徽标全链路单值设计。
+- 实现：store.parseSkills（matchAll，命中标记全部剥离，未命中的 /词 原样保留）；meta.skills=[names]（meta.skill=首个，兼容旧消息与旧读取方）；lastTriggerWithSkill 返回 skills[]；cliRunner buildPrompt 依次注入多技能；context.ts 历史注入同样支持多（兼容读旧 meta.skill）；用户气泡渲染全部技能徽标。
+- 实测：三技能消息 → meta.skills=['comfyui-pro','godot','game-dev']，前端三个 ⚡ 徽标全部显示；旧单技能消息显示不受影响。

@@ -31,10 +31,10 @@ import type { TurnEvents, TurnResult } from './runner.ts'
 const LANG_NOTE = `[输出约定] 请始终使用中文进行思考与回答——包括内部推理/思考过程，不要用英文。\n\n${ASK_PROTOCOL_NOTE}`
 
 /** 首轮把角色设定注入任务文本（CLI 没有系统提示参数；续接轮次靠其自身会话记忆） */
-function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skill: SkillDto | null, injectedSkills = ''): string {
+function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skills: SkillDto[], injectedSkills = ''): string {
   let text = userText
-  if (skill) {
-    text = `【技能：${skill.emoji} ${skill.name}】请严格按以下技能说明处理：\n${skill.content}\n\n${text}`
+  if (skills.length) {
+    text = skills.map((sk) => `【技能：${sk.emoji} ${sk.name}】请严格按以下技能说明处理：\n${sk.content}`).join('\n\n') + `\n\n${text}`
   }
   if (!sessionId) {
     const role = agent.systemPrompt.trim()
@@ -49,14 +49,14 @@ export async function runCliTurn(opts: {
   conversationId: string
   agent: store.AgentRaw
   userText: string
-  skill?: SkillDto | null
+  skills?: SkillDto[]
   emit: TurnEvents
   signal: AbortSignal
   /** 内部标记：已因"续接失败"自动重开过一次，不再二次重试 */
   __resumeRetried?: boolean
 }): Promise<TurnResult> {
   const { conversationId, agent, userText, emit, signal } = opts
-  const skill = opts.skill ?? null
+  const skills = opts.skills ?? []
   const backend = getBackend(agent.cliKind)
   if (!backend) {
     emit.broadcast({ type: 'error', code: 'CLI_BACKEND_MISSING', message: '该智能体的 CLI 后端无效，请到智能体设置重新选择' })
@@ -66,7 +66,7 @@ export async function runCliTurn(opts: {
   // 权限：智能体自身设置 > 会话覆盖（runner 已合并进 agent.cliPermission）> 设置页默认
   const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'full-access'
   const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}`, cliPermission: permission }
-  if (skill) metaSeed.skill = skill.name
+  if (skills.length) metaSeed.skills = skills.map((s) => s.name)
 
   let messageId: string | null = null
   let full = ''
@@ -118,7 +118,7 @@ export async function runCliTurn(opts: {
     // Codex 的 resume 会沿用会话创建时的沙箱策略：权限档位变化必须重开线程（dsh 的 resume 支持改档，不受限）
     const permKey = backend.kind === 'codex' ? permission : null
     const sessionId = store.getCliSession(conversationId, agent.id, permKey)
-    let prompt = buildPrompt(agent, sessionId, userText, skill, store.injectedSkillText(conversationId))
+    let prompt = buildPrompt(agent, sessionId, userText, skills, store.injectedSkillText(conversationId))
     if (permission !== 'full-access') {
       prompt += `\n\n【沙箱提醒】本会话运行在「${permission === 'read-only' ? '只读' : '工作区可写'}」受限模式：超出范围的读写与需要授权的操作会被**自动拒绝**——无头模式没有人工审批通道，不会弹出确认。需要更大权限时，请明确告诉用户：点击输入框左侧的运行模式徽标切换到「完全访问」后再继续；不要反复重试已被拒绝的操作来浪费回合。`
     }

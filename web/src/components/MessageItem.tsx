@@ -374,12 +374,16 @@ export default function MessageItem({ m }: { m: UiMsg }) {
   }
 
   if (m.senderType === 'user') {
-    const skillName = m.meta?.skill as string | undefined
+    const skillNames: string[] = m.meta?.skills?.length ? m.meta.skills : m.meta?.skill ? [m.meta.skill] : []
     return (
       <div className="flex flex-col items-end">
-        {skillName && (
-          <div className="mb-1 flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-[var(--warn-tx)]">
-            ⚡ 技能 · {skillName}
+        {skillNames.length > 0 && (
+          <div className="mb-1 flex flex-wrap items-center justify-end gap-1">
+            {skillNames.map((sn) => (
+              <div key={sn} className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-[var(--warn-tx)]">
+                ⚡ 技能 · {sn}
+              </div>
+            ))}
           </div>
         )}
         <div className="max-w-[80%] break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-white">

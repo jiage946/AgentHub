@@ -109,17 +109,17 @@ export async function runAgentTurn(opts: {
             : null,
         cliModel: convRow.cli_model == null ? null : String(convRow.cli_model),
       }
-      const trig = opts.inputOverride ? { text: opts.inputOverride, skill: null as never, attachments: [] as never[] } : store.lastTriggerWithSkill(conversationId, agent.id)
+      const trig = opts.inputOverride ? { text: opts.inputOverride, skills: [] as never, attachments: [] as never[] } : store.lastTriggerWithSkill(conversationId, agent.id)
       const { runCliTurn } = await import('./cliRunner.ts')
-      return runCliTurn({ conversationId, agent: asCli, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skill: trig.skill, emit, signal })
+      return runCliTurn({ conversationId, agent: asCli, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skills: trig.skills, emit, signal })
     }
   }
 
   // CLI 后端：不走模型 API，转交 cliRunner（工作区 + 会话续接）。主智能体不走这里（见上）。
   if (agent.backend === 'cli' && !agent.isParent) {
-    const trig = opts.inputOverride ? { text: opts.inputOverride, skill: null as never, attachments: [] as never[] } : store.lastTriggerWithSkill(conversationId, agent.id)
+    const trig = opts.inputOverride ? { text: opts.inputOverride, skills: [] as never, attachments: [] as never[] } : store.lastTriggerWithSkill(conversationId, agent.id)
     const { runCliTurn } = await import('./cliRunner.ts')
-    return runCliTurn({ conversationId, agent, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skill: trig.skill, emit, signal })
+    return runCliTurn({ conversationId, agent, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skills: trig.skills, emit, signal })
   }
 
   let messageId: string | null = null

@@ -129,6 +129,7 @@ export interface MessageMeta {
   stopped?: boolean
   /** 用户消息使用的技能名（/技能 触发） */
   skill?: string
+  skills?: string[]
   toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error'; created?: { kind: 'conversation' | 'agent'; id: string; name: string } }[]
   /** CLI 工作区模式下模型输出的推理/思考过程（累积文本） */
   thinking?: string

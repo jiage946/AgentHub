@@ -604,7 +604,7 @@ export function groupBriefingForCli(conversationId: string, agentId: string, max
 }
 
 /** 同 lastTriggerText，但附带该消息的技能（供 CLI 路径注入） */
-export function lastTriggerWithSkill(conversationId: string, excludeAgentId: string): { text: string; skill: SkillDto | null; attachments: Array<{ name: string; url: string; mime: string }> } {
+export function lastTriggerWithSkill(conversationId: string, excludeAgentId: string): { text: string; skills: SkillDto[]; attachments: Array<{ name: string; url: string; mime: string }> } {
   const r = db
     .prepare(
       `SELECT content, meta FROM messages
@@ -613,10 +613,11 @@ export function lastTriggerWithSkill(conversationId: string, excludeAgentId: str
        ORDER BY created_at DESC, id DESC LIMIT 1`,
     )
     .get(conversationId, excludeAgentId) as Row | undefined
-  if (!r) return { text: '', skill: null, attachments: [] }
-  const meta = jsonParse<{ skill?: string; attachments?: Array<{ name: string; url: string; mime: string }> } | null>(r.meta, null)
-  const skill = meta?.skill ? getSkillByName(meta.skill) : null
-  return { text: String(r.content ?? ''), skill, attachments: Array.isArray(meta?.attachments) ? meta!.attachments! : [] }
+  if (!r) return { text: '', skills: [], attachments: [] }
+  const meta = jsonParse<{ skill?: string; skills?: string[]; attachments?: Array<{ name: string; url: string; mime: string }> } | null>(r.meta, null)
+  const names = Array.isArray(meta?.skills) && meta!.skills.length ? meta!.skills : meta?.skill ? [meta.skill] : []
+  const skills = names.map((n) => getSkillByName(n)).filter((s): s is SkillDto => !!s)
+  return { text: String(r.content ?? ''), skills, attachments: Array.isArray(meta?.attachments) ? meta!.attachments! : [] }
 }
 
 // ---------------- 模型解析 ----------------
@@ -1234,15 +1235,21 @@ export function deleteSkill(id: string) {
   db.prepare('DELETE FROM skills WHERE id = ?').run(id)
 }
 
-/** 解析消息开头的 /技能名：命中则返回 { skill, rest }，否则 { skill: null, rest: 原文 } */
-/** 解析 /技能名 调用——允许出现在消息任意位置（前须为空白或行首），命中的标记从正文中移除 */
-export function parseSkill(text: string): { skill: SkillDto | null; rest: string } {
-  const m = /(?:^|\s)\/([^\s/]+)(?=\s|$)/.exec(text)
-  if (!m) return { skill: null, rest: text }
-  const skill = getSkillByName(m[1])
-  if (!skill) return { skill: null, rest: text }
-  const rest = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).trim()
-  return { skill, rest }
+/** 解析 /技能名 调用——支持一条消息多个（每个前须为空白或行首），命中的标记从正文中移除 */
+export function parseSkills(text: string): { skills: SkillDto[]; rest: string } {
+  const skills: SkillDto[] = []
+  const kept: string[] = []
+  let last = 0
+  for (const m of text.matchAll(/(?:^|\s)\/([^\s/]+)(?=\s|$)/g)) {
+    const sk = getSkillByName(m[1])
+    if (!sk) continue
+    skills.push(sk)
+    kept.push(text.slice(last, m.index!))
+    last = m.index! + m[0].length
+  }
+  if (!skills.length) return { skills: [], rest: text }
+  const rest = (kept.join('') + ' ' + text.slice(last)).trim()
+  return { skills, rest }
 }
 
 // ---------------- 工作区元数据（别名） ----------------
