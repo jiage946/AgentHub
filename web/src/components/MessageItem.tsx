@@ -216,6 +216,57 @@ function JudgmentLine({ m }: { m: UiMsg }) {
   )
 }
 
+/** 复制到剪贴板（http 非安全上下文 navigator.clipboard 不可用，退回 execCommand） */
+async function copyText(t: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(t)
+      return true
+    }
+  } catch {
+    /* fallthrough */
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = t
+    ta.setAttribute('readonly', '')
+    ta.style.cssText = 'position:fixed;top:0;left:0;border:0;padding:8px;background:#fff;color:#000;'
+    document.body.appendChild(ta)
+    ta.focus()
+    ta.setSelectionRange(0, t.length)
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    if (ok) return true
+  } catch {
+    /* fallthrough */
+  }
+  // 最后兜底：弹窗里展示文本，用户长按/全选手动复制
+  window.prompt('自动复制不可用——长按选择后复制：', t)
+  return true
+}
+
+function CopyBtn({ text }: { text: string }) {
+  const showToast = useStore((st) => st.showToast)
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      onClick={() => {
+        void copyText(text).then((ok) => {
+          showToast(ok ? '已复制' : '复制失败', ok ? 'info' : 'error')
+          if (ok) {
+            setDone(true)
+            setTimeout(() => setDone(false), 1200)
+          }
+        })
+      }}
+      title="复制这条消息"
+      className="rounded px-1 py-0.5 text-[10px] text-slate-600 hover:bg-white/5 hover:text-slate-300"
+    >
+      {done ? '✓ 已复制' : '⧉ 复制'}
+    </button>
+  )
+}
+
 export default function MessageItem({ m }: { m: UiMsg }) {
   const isGroup = useStore((s) => s.conversations.find((c) => c.id === s.activeId)?.kind === 'group')
   const avatarLongPress = useLongPress(() => mentionAgent(m.agentName || '智能体'))
@@ -236,7 +287,10 @@ export default function MessageItem({ m }: { m: UiMsg }) {
         <div className="max-w-[80%] break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-white">
           <UserContent text={m.content} />
         </div>
-        <div className="mt-1 text-[10px] text-slate-600">{fmtTime(m.createdAt)}</div>
+        <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-600">
+          <span>{fmtTime(m.createdAt)}</span>
+          <CopyBtn text={m.content} />
+        </div>
       </div>
     )
   }
@@ -254,6 +308,7 @@ export default function MessageItem({ m }: { m: UiMsg }) {
         <div className="mb-0.5 flex items-baseline gap-2">
           <span className="text-xs font-medium text-slate-400">{m.agentName ?? '智能体'}</span>
           <span className="text-[10px] text-slate-600">{fmtTime(m.createdAt)}</span>
+          {!m.streaming && m.content ? <CopyBtn text={m.content} /> : null}
         </div>
         <div className="rounded-2xl rounded-tl-sm bg-[#161b24] px-4 py-2.5">
           {m.meta?.thinking && <ThinkingCard text={m.meta.thinking} streaming={m.streaming && !m.content} />}

@@ -321,3 +321,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 服务端：GET /api/ws-html 递归扫 /workspaces 的 .html/.htm（深度≤4、跳过隐藏/node_modules 等、4000 条目预算、mtime 倒序取前 100）；GET /ws-view/* 内嵌文件服务——路径 normalize 后必须落在 /workspaces 内（越狱 404），MIME 白名单（html/图片/音视频/字体/wasm/gltf 等，页面相对资源同前缀可解析），≤50MB。
 - 前端：侧栏底部「🌐 网页」→ WebPagesModal（列表：名称/目录/相对时间/大小 + 关键词过滤 + ↻ 重扫），点击 window.open('/ws-view'+encodeURI(path))。
 - 实测：面板列出 pelican-bicycle.html 与 godot 的 index.html；鹈鹕页在新标签完整渲染（含滑杆交互）；/../etc/passwd 越狱返回 404。
+
+## v0.27.1 消息复制按钮
+
+- 用户与智能体的每条消息（非流式、有内容）时间旁常驻「⧉ 复制」；成功变"✓ 已复制"并 toast。
+- http 非安全上下文无 navigator.clipboard：三级兜底 = clipboard API → 隐藏 textarea + execCommand('copy') → window.prompt 展示文本手动复制。headless 测试环境三者中前两者均不可用（无剪贴板集成），真实手机浏览器 execCommand 可用。
+- 教训延续：不依赖长按选择（触屏+http 下不可靠），显式按钮常驻。
