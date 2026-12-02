@@ -115,23 +115,20 @@ export function initDb() {
   seed()
 }
 
-/** 首次启动时把历史数据里用过的目录登记进常驻清单；之后不再回填（用户手动移除的目录不会"复活"，再次被使用时自然回归） */
+/** 一次性回填（仅全新安装）：跑过即写标记，之后用户移除的目录永不复活；归档智能体不参与（它们是僵尸引用） */
 function backfillKnownWorkspaces() {
   try {
-    const cnt = db.prepare('SELECT COUNT(*) AS c FROM known_workspaces').get() as Row | undefined
-    if (Number(cnt?.c ?? 0) > 0) return
-  } catch {
-    return
-  }
-  const now = Date.now()
-  const sql = `INSERT OR IGNORE INTO known_workspaces(path, last_used)
-    SELECT t.p, ? FROM (
-      SELECT cli_workspace AS p FROM conversations WHERE cli_workspace IS NOT NULL AND cli_workspace != ''
-      UNION SELECT workspace FROM agents WHERE workspace IS NOT NULL AND workspace != ''
-      UNION SELECT path FROM workspace_meta WHERE path != ''
-    ) t`
-  try {
+    const done = db.prepare("SELECT value FROM settings WHERE key = 'knownBackfillDone'").get() as Row | undefined
+    if (done) return
+    const now = Date.now()
+    const sql = `INSERT OR IGNORE INTO known_workspaces(path, last_used)
+      SELECT t.p, ? FROM (
+        SELECT cli_workspace AS p FROM conversations WHERE cli_workspace IS NOT NULL AND cli_workspace != ''
+        UNION SELECT workspace FROM agents WHERE workspace IS NOT NULL AND workspace != '' AND archived = 0
+        UNION SELECT path FROM workspace_meta WHERE path != ''
+      ) t`
     db.prepare(sql).run(now)
+    db.prepare("INSERT OR REPLACE INTO settings(key, value) VALUES('knownBackfillDone', '1')").run()
   } catch {
     /* 表异常不阻塞启动 */
   }

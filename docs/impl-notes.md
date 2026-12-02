@@ -641,3 +641,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 根因：`npm i -g`（Codex/Claude/DSH 三个大 CLI）原写在"拷贝源码"之后——任何代码改动都击穿缓存，每次部署重装数百 MB。apt 层本身有缓存，不是瓶颈。
 - 实现：Dockerfile 层序重排为 稳定→易变（基础 apt → npm ci → 全局 CLI → 源码 → 构建）；基础层加装 git/python3/openssh-client（智能体通用工具箱，别人也用得上）；个人 godot 工具移到服务器仓库外覆盖层 agent-hub-local/（compose：agent-hub-base 仅 profiles:["build"] 构建，agent-hub 运行 agent-hub-local 镜像）。
 - 实测：重排后首次构建 3m24s（一次性重装）；此后**改代码部署全程 6.2s**（容器内文件核对为新码）；godot/dsh/codex/claude/git/python3 全部在位 ✓。
+
+## v0.40.7 菜菜复活的真因：僵尸引用 + "清空≠全新安装"
+
+- 反馈：v0.40.3 后菜菜目录又回来了。
+- 真因（两条叠加）：①回填数据源含 agents 表全部行——存在**已归档**测试智能体（菜菜、demo、save-test 等，多为历次测试遗留），workspace 字段就是那些目录；②v0.40.3 的守卫用"表为空"判断全新安装——用户把目录全删光后，下次部署恰好触发回填，把归档智能体牵着的目录全部复活。
+- 修复：回填改为 settings 标记 knownBackfillDone（跑过一次永不重跑）；回填源加 `archived = 0`（归档智能体是僵尸引用，不算数）。
+- 实测：部署 v0.40.7 → 再 docker restart → known 始终 =[/workspaces/工作区]，菜菜不再复活 ✓。
+- 备注：归档的测试智能体（菜菜/小码/×勿动/测试A-C 等十余个）仍占档案，用户可在智能体页删除；删除与否已不影响目录。
