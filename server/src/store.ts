@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { db, type Row } from './db.ts'
 import { encryptSecret, decryptSecret } from './secrets.ts'
 import { PARENT_AGENT_ID } from './prompts.ts'
@@ -1287,7 +1288,16 @@ export function registerKnownWorkspace(p: string) {
   ).run(path, Date.now())
 }
 export function listKnownWorkspaces(): string[] {
-  return (db.prepare('SELECT path FROM known_workspaces ORDER BY last_used DESC, path').all() as Row[]).map((r) => String(r.path))
+  // 过滤磁盘上已不存在的目录：避免删除/迁移后侧栏出现僵尸分组（记录仍在库，目录回来自动重现）
+  return (db.prepare('SELECT path FROM known_workspaces ORDER BY last_used DESC, path').all() as Row[])
+    .map((r) => String(r.path))
+    .filter((p) => {
+      try {
+        return fs.statSync(p).isDirectory()
+      } catch {
+        return false
+      }
+    })
 }
 export function removeKnownWorkspace(p: string) {
   db.prepare('DELETE FROM known_workspaces WHERE path = ?').run(String(p ?? '').trim())
