@@ -136,7 +136,7 @@ export function SmartAnchor({ href, children, ...rest }: any) {
   )
 }
 
-export function FileChip({ absPath, name: nameProp }: { absPath: string; name?: string }) {
+export function FileChip({ absPath, name: nameProp, onBubble }: { absPath: string; name?: string; onBubble?: boolean }) {
   const openViewer = useStore((s) => s.openViewer)
   const kind = kindOf(absPath)
   const name = nameProp || absPath.split('/').pop() || absPath
@@ -148,7 +148,7 @@ export function FileChip({ absPath, name: nameProp }: { absPath: string; name?: 
       openViewer(u, name, absPath)
     }}
       title={absPath + '\n点击在侧栏预览'}
-      className="mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/10 px-2 py-1 align-middle text-xs text-[var(--accent-tx)] transition-colors hover:border-indigo-400/60 hover:bg-indigo-500/20"
+      className={`mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 align-middle text-xs transition-colors ${onBubble ? 'border-white/40 bg-white/20 text-white hover:bg-white/30' : 'border-indigo-500/25 bg-indigo-500/10 text-[var(--accent-tx)] hover:border-indigo-400/60 hover:bg-indigo-500/20'}`}
     >
       <span className="shrink-0">{KIND_ICON[kind]}</span>
       <span className="truncate font-mono">{name}</span>

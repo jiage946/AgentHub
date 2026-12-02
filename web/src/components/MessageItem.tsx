@@ -214,7 +214,7 @@ function UserContent({ text }: { text: string }) {
       } catch {
         /* keep */
       }
-      out.push(<FileChip key={`fl${k++}`} absPath={m[2]} name={label} />)
+      out.push(<FileChip key={`fl${k++}`} absPath={m[2]} name={label} onBubble />)
       last = m.index! + m[0].length
     }
     if (last < t.length) out.push(...splitWithChips(t.slice(last)))

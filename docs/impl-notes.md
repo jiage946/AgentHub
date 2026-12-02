@@ -675,3 +675,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 根因：UserContent 只把图片语法转缩略图、裸路径走 splitWithChips，markdown 文件链接没有处理（agent 气泡经 ReactMarkdown+SmartAnchor 早已是卡片）。
 - 实现：UserContent 新增 renderRest——`[名](/uploads/…)` 渲染为 FileChip（FileChip 加可选 name 参数，显示干净文件名而非上传存储名）；其余文本仍走原逻辑。历史消息同样生效。
 - 实测：用户 22:15 那条真实消息刷新后裸文本消失、显示 📦 skill-connect-my-pc.zip「预览 ›」卡片 ✓。
+
+## v0.40.12 紫色气泡内的文件卡片改反色配色
+
+- 反馈：自己消息里的文件卡片"看不清"——indigo 低透明底+主题色文字叠在 indigo-600 气泡上对比度不足。
+- 实现：FileChip 加 onBubble 变体（白/20 底、白字、白/40 边），仅 UserContent 的气泡内链接使用；对方消息保持原配色。
+- 实测：气泡内卡片计算样式 color=rgb(255,255,255)、bg=white/20 ✓。
