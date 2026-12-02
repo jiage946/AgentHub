@@ -2,7 +2,7 @@
 // 完成后以系统消息通知本会话——对应 DSH 的后台任务体验。任务表在内存（服务重启即失，
 // 运行中的子进程随容器一起终止）。
 import { spawn } from 'node:child_process'
-import { broadcastEvent, pushSystemMessage } from '../hub.ts'
+import { broadcastEvent, followUpBackground, pushSystemMessage } from '../hub.ts'
 import type { BgTaskDto } from '../../../shared/protocol.ts'
 
 function snapshot(t: BgTask): BgTaskDto {
@@ -83,7 +83,7 @@ function fmt(t: BgTask): string {
   return `${t.id} [${state}] 「${t.label}」 已运行 ${secs}s\n命令：${t.command.slice(0, 200)}\n目录：${t.cwd}${t.tail ? `\n输出尾部：\n${t.tail.slice(-1200)}` : ''}`
 }
 
-export async function runBgTool(name: string, argsRaw: string, ctx: { conversationId: string; agentName: string; cwd: string }): Promise<string> {
+export async function runBgTool(name: string, argsRaw: string, ctx: { conversationId: string; agentName: string; agentId?: string | null; cwd: string }): Promise<string> {
   let args: Record<string, any> = {}
   try {
     args = JSON.parse(argsRaw || '{}')
@@ -145,7 +145,12 @@ export async function runBgTool(name: string, argsRaw: string, ctx: { conversati
         ? `✅ 后台任务「${label}」完成（${secs}s）。提交人：${ctx.agentName}${tail}`
         : `❌ 后台任务「${label}」失败（exit ${code}，${secs}s）。提交人：${ctx.agentName}${tail}`
     try {
-      pushSystemMessage(ctx.conversationId, head)
+      pushSystemMessage(ctx.conversationId, head, {
+        event: true,
+        bg: { id, st: t.killed ? 'timeout' : code === 0 ? 'done' : 'fail', label, secs, exit: code, by: ctx.agentName, tail: t.tail.slice(-4000) },
+      })
+      // 谁提交、谁处理：自动唤起提交者阅读结果并向用户汇报（会话忙则跳过，通知已入历史）
+      if (ctx.agentId) followUpBackground(ctx.conversationId, ctx.agentId, label, head)
     } catch {
       /* 会话可能已删除 */
     }

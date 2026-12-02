@@ -13,7 +13,17 @@ const MAX_HANDOFF_HOPS = 2
 
 let hubSingleton: Hub | null = null
 
+/** 后台任务完成后自动唤起提交者处理（谁提交、谁跟进；忙则放弃，通知仍在历史里） */
+export function followUpBackground(conversationId: string, agentId: string, label: string, detail: string) {
+  hubSingleton?.startBgFollow(conversationId, agentId, label, detail)
+}
+
 /** 插入一条系统消息并实时广播（API 层可用于群事件留痕，如建群/成员进出） */
+/** 供后台任务等模块广播自定义事件 */
+export function broadcastEvent(ev: WsServerEvent) {
+  hubSingleton?.broadcast(ev)
+}
+
 export function pushSystemMessage(conversationId: string, content: string, meta?: MessageMeta) {
   const id = store.insertMessage({ conversationId, senderType: 'system', kind: 'system', content, meta: meta ?? null })
   const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as Row
@@ -174,6 +184,39 @@ export class Hub implements TurnEvents {
           return
         }
         this.queues.delete(conversationId)
+        this.broadcast({ type: 'chat.idle', conversationId })
+      }
+    })()
+  }
+
+  /** 后台任务完成 → 提交者自动跟进一轮（不经由用户消息） */
+  startBgFollow(conversationId: string, agentId: string, label: string, detail: string) {
+    if (this.runs.has(conversationId)) return
+    let agent: AgentRaw
+    try {
+      agent = store.getAgentRaw(agentId)
+    } catch {
+      return
+    }
+    if (agent.archived) return
+    const ac = new AbortController()
+    this.runs.set(conversationId, ac)
+    ;(async () => {
+      try {
+        await runAgentTurn({
+          conversationId,
+          agent,
+          emit: this,
+          signal: ac.signal,
+          admin: agent.isParent,
+          inputOverride: `【系统·后台任务完成】你提交的后台任务已结束，通知原文如下：\n\n${detail}\n\n请核对输出，把关键结果以用户视角汇报（图片/文件用 markdown 链接展示），并执行必要的后续动作。若结果异常请如实说明并给出建议。`,
+        })
+      } finally {
+        this.runs.delete(conversationId)
+        if (!ac.signal.aborted && (this.queues.get(conversationId) ?? []).length > 0) {
+          this.kick(conversationId)
+          return
+        }
         this.broadcast({ type: 'chat.idle', conversationId })
       }
     })()

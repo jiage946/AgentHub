@@ -108,6 +108,16 @@ export interface ChatAttachment {
 }
 
 export interface MessageMeta {
+  /** 后台任务完成卡片（系统消息）：客户端渲染为可展开详情的卡片 */
+  bg?: {
+    id: string
+    st: 'done' | 'fail' | 'timeout'
+    label: string
+    secs: number
+    exit: number | null
+    by: string
+    tail: string
+  }
   model?: string
   provider?: string
   usage?: { promptTokens?: number; completionTokens?: number }

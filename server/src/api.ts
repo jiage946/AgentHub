@@ -212,8 +212,18 @@ export function registerApi(app: FastifyInstance) {
     const convRow = store.getConversationRaw(conversationId)
     const cwd = String((convRow as Record<string, unknown>).cli_workspace ?? '') || '/workspaces'
     const label = String(body.label ?? '').trim() || undefined
-    const agentName = String(body.agentName ?? q.agent ?? '').trim() || 'CLI 智能体'
-    return runBgTool('run_bg', JSON.stringify({ command, label }), { conversationId, agentName, cwd })
+    let agentName = String(body.agentName ?? q.agent ?? '').trim() || 'CLI 智能体'
+    // 尽力解析提交者身份：显式 agentId > 会话当前应答者（自动跟进据此唤起）
+    let agentId: string | null = typeof body.agentId === 'string' ? body.agentId : null
+    if (!agentId) {
+      try {
+        agentId = store.responderAgentsFor(conversationId)[0]?.id ?? null
+        if (agentId && !body.agentName) agentName = store.getAgentRaw(agentId).name
+      } catch {
+        agentId = null
+      }
+    }
+    return runBgTool('run_bg', JSON.stringify({ command, label }), { conversationId, agentName, agentId, cwd })
   })
 
   app.post('/api/agents/:id/fav', (req) => {

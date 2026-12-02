@@ -296,11 +296,37 @@ function CopyBtn({ text }: { text: string }) {
   )
 }
 
+function BgNoticeCard({ bg }: { bg: NonNullable<import('../../../shared/protocol.ts').MessageMeta>['bg'] & object }) {
+  const [open, setOpen] = useState(false)
+  const icon = bg.st === 'done' ? '✅' : bg.st === 'timeout' ? '⏰' : '❌'
+  const stateText = bg.st === 'done' ? '完成' : bg.st === 'timeout' ? '超时终止' : `失败 (exit ${bg.exit ?? '?'})`
+  const border = bg.st === 'done' ? 'border-emerald-500/25' : bg.st === 'timeout' ? 'border-amber-500/25' : 'border-red-500/25'
+  const iconColor = bg.st === 'done' ? 'text-emerald-400' : bg.st === 'timeout' ? 'text-amber-400' : 'text-red-400'
+  return (
+    <div className={`mx-auto my-1.5 w-full max-w-lg rounded-xl border ${border} bg-white/[0.03] px-3 py-2.5`}>
+      <button onClick={() => bg.tail && setOpen((v) => !v)} className="flex w-full items-center gap-2 text-left">
+        <span className={`shrink-0 text-sm ${iconColor}`}>{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-xs font-medium text-slate-200">{bg.label}</span>
+          <span className="block text-[10px] text-slate-500">
+            后台任务{stateText} · {bg.secs}s · 提交人 {bg.by}
+          </span>
+        </span>
+        {bg.tail ? <span className="shrink-0 text-[10px] text-slate-500">{open ? '收起 ▲' : '详情 ▼'}</span> : null}
+      </button>
+      {open && bg.tail ? (
+        <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-2 font-mono text-[10px] leading-relaxed text-slate-400">{bg.tail}</pre>
+      ) : null}
+    </div>
+  )
+}
+
 export default function MessageItem({ m }: { m: UiMsg }) {
   const isGroup = useStore((s) => s.conversations.find((c) => c.id === s.activeId)?.kind === 'group')
   const avatarLongPress = useLongPress(() => mentionAgent(m.agentName || '智能体'))
   if (m.senderType === 'system' || m.kind === 'system') {
     if (m.meta?.judgments) return <JudgmentLine m={m} />
+    if (m.meta?.bg) return <BgNoticeCard bg={m.meta.bg} />
     return <div className="py-1 text-center text-xs text-slate-500">{m.content}</div>
   }
 

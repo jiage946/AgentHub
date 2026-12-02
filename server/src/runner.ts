@@ -86,6 +86,8 @@ export async function runAgentTurn(opts: {
   handoffMembers?: string[]
   /** 父智能体：注入管理类工具（对话式创建智能体/拉群） */
   admin?: boolean
+  /** 非用户消息驱动的回合（如后台任务完成）：以此文本作为本轮输入 */
+  inputOverride?: string
 }): Promise<TurnResult> {
   const { conversationId, agent, emit, signal } = opts
 
@@ -105,7 +107,7 @@ export async function runAgentTurn(opts: {
             : null,
         cliModel: convRow.cli_model == null ? null : String(convRow.cli_model),
       }
-      const trig = store.lastTriggerWithSkill(conversationId, agent.id)
+      const trig = opts.inputOverride ? { text: opts.inputOverride, skill: null as never, attachments: [] as never[] } : store.lastTriggerWithSkill(conversationId, agent.id)
       const { runCliTurn } = await import('./cliRunner.ts')
       return runCliTurn({ conversationId, agent: asCli, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skill: trig.skill, emit, signal })
     }
@@ -113,7 +115,7 @@ export async function runAgentTurn(opts: {
 
   // CLI 后端：不走模型 API，转交 cliRunner（工作区 + 会话续接）
   if (agent.backend === 'cli') {
-    const trig = store.lastTriggerWithSkill(conversationId, agent.id)
+    const trig = opts.inputOverride ? { text: opts.inputOverride, skill: null as never, attachments: [] as never[] } : store.lastTriggerWithSkill(conversationId, agent.id)
     const { runCliTurn } = await import('./cliRunner.ts')
     return runCliTurn({ conversationId, agent, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skill: trig.skill, emit, signal })
   }
@@ -263,7 +265,7 @@ export async function runAgentTurn(opts: {
             : wsPath && WS_TOOL_NAMES.has(fc.name)
               ? await runWsTool(fc.name, fc.args, wsPath)
               : BG_ALL.has(fc.name)
-                ? await runBgTool(fc.name, fc.args, { conversationId, agentName: agent.name, cwd: wsPath || '/workspaces' })
+                ? await runBgTool(fc.name, fc.args, { conversationId, agentName: agent.name, agentId: agent.id, cwd: wsPath || '/workspaces' })
                 : await runTool(fc.name, fc.args)
           entry.state = 'done'
           entry.ms = Date.now() - t0

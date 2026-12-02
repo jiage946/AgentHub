@@ -409,3 +409,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - SettingsPage 顶部加四个 tab（models/cli/skills/usage），六个区块按主题归组条件渲染：模型=全局默认模型+提供商；工作区=CLI默认权限+工具审批；技能=SkillsSection；用量=UsageCard。删除"M1–M5"脚注。
 - 遗留修复：智能体表单的模型下拉此前条件 `cliKind !== 'dsh'`（DSH 不支持网关时代的限制），v0.19 起 dsh 也能走 Agent Hub 供应商——条件放开为所有 CLI 后端统一显示（跟随全局/指定供应商/self）。
 - 实测：四个 tab 各自只显示归组区块；新建 CLI 智能体（含 DSH）能看到模型下拉。
+
+## v0.32.0 后台任务：通知卡片化 + 谁提交谁自动跟进
+
+- 通知消息：pushSystemMessage 带 meta={event:true, bg:{id,st,label,secs,exit,by,tail}}；文本正文保持人读格式（群上下文/旧客户端兼容）。MessageItem 检测 meta.bg 渲染 BgNoticeCard：状态图标+标签+耗时+提交人一行，"详情▼"展开输出尾部（pre，max-h-56）。
+- 自动跟进：runBg 完成处调 hub.followUpBackground(convId, agentId, label, head)；Hub.startBgFollow 若会话空闲→直接 runAgentTurn 提交者（inputOverride=通知原文+处理指令；忙则跳过，通知已入历史 event:true 会进模型上下文）。
+- runAgentTurn 新增 inputOverride（非用户消息驱动的回合）；runBgTool ctx 增 agentId：runner 传真实 agent.id，api bg-run 解析 body.agentId>会话应答者。
+- 关键坑：CLI（dsh headless）会话历史里**没有** Agent Hub 的系统通知——inputOverride 必须携带通知全文（含输出尾部），否则智能体"看不到结果"只会说"通知未附带输出"。第一版漏了，已修。
+- 实测（DSH 全链路）：提交→即时回执→卡片(done)→主智能体自动核对并汇报"输出：标记ABC123，与预期一致"；浏览器验证卡片渲染/展开尾部 ✓。
