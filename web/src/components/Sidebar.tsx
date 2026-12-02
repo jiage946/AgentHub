@@ -178,6 +178,15 @@ export default function Sidebar() {
                         <button
                           onClick={() => {
                             setWsMenu(null)
+                            void newDmInWorkspace(path)
+                          }}
+                          className="block w-full px-3 py-1.5 text-left text-[var(--accent-tx)] hover:bg-[var(--hover)]"
+                        >
+                          ＋ 在此工作区新建对话
+                        </button>
+                        <button
+                          onClick={() => {
+                            setWsMenu(null)
                             const v = window.prompt(`为 ${path} 设置显示名（留空恢复目录名）：`, wsAliases[path] || '')
                             if (v !== null) void renameWorkspace(path, v.trim())
                           }}
@@ -214,13 +223,7 @@ export default function Sidebar() {
                       (list.length > 0 ? (
                         list.map((c) => row(c, true))
                       ) : (
-                        <button
-                          onClick={() => void newDmInWorkspace(path)}
-                          title={`在 ${path} 新建一个与主智能体的工作对话`}
-                          className="mb-0.5 flex w-full items-center gap-1.5 rounded-lg py-1.5 pl-6 pr-2 text-left text-xs text-[var(--tx-mute)] hover:bg-[var(--hover)] hover:text-[var(--accent-tx)]"
-                        >
-                          <span className="text-[var(--undefined)]">＋</span> 在此工作区新建对话
-                        </button>
+                        <div className="py-1 pl-6 pr-2 text-[11px] text-[var(--tx-faint)]">无会话 · 点 ⋯ 可在此新建</div>
                       ))}
                   </div>
                 )
