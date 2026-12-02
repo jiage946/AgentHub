@@ -103,9 +103,13 @@ function parseAsk(block: string): ParsedAsk {
   return { question: question.join(' '), options }
 }
 
-/** 单题：点选项直接发送；多题：逐题点选（可改），选齐后合成一条发送 */
-function AskGroup({ blocks, disabled }: { blocks: string[]; disabled?: boolean }) {
+/** 单题：点选项直接发送；多题：逐题点选（可改），选齐后合成一条发送。群聊里自动 @提问者（否则 @ 触发模式的群不会回应） */
+function AskGroup({ blocks, disabled, asker }: { blocks: string[]; disabled?: boolean; asker?: string }) {
   const send = useStore((s) => s.send)
+  const conversations = useStore((s) => s.conversations)
+  const activeId = useStore((s) => s.activeId)
+  const isGroup = conversations.find((c) => c.id === activeId)?.kind === 'group'
+  const sendAnswer = (text: string) => send(isGroup && asker ? `@${asker} ${text}` : text)
   const parsed = useMemo(() => blocks.map(parseAsk), [blocks])
   const single = parsed.length === 1
   const [picks, setPicks] = useState<(string | null)[]>(() => parsed.map(() => null))
@@ -117,7 +121,7 @@ function AskGroup({ blocks, disabled }: { blocks: string[]; disabled?: boolean }
     if (single) {
       setPicks([opt])
       setSent(true)
-      send(opt)
+      sendAnswer(opt)
       return
     }
     setPicks((prev) => {
@@ -131,7 +135,7 @@ function AskGroup({ blocks, disabled }: { blocks: string[]; disabled?: boolean }
     if (!allPicked || disabled) return
     const combined = parsed.map((q, i) => `${i + 1}. ${q.question}：${picks[i]}`).join('\n')
     setSent(true)
-    send(combined)
+    sendAnswer(combined)
   }
 
   return (
@@ -428,7 +432,7 @@ export default function MessageItem({ m }: { m: UiMsg }) {
                 const askBlocks = segs.filter((x) => x.t === 'ask').map((x) => x.v)
                 let askPlaced = false
                 return segs.map((sg, i) =>
-                  sg.t === 'ask' ? (askPlaced ? null : ((askPlaced = true), <AskGroup key={`a${i}`} blocks={askBlocks} disabled={m.streaming} />)) : sg.v.trim() ? (
+                  sg.t === 'ask' ? (askPlaced ? null : ((askPlaced = true), <AskGroup key={`a${i}`} blocks={askBlocks} disabled={m.streaming} asker={m.agentName ?? undefined} />)) : sg.v.trim() ? (
                   <ReactMarkdown key={`t${i}`} remarkPlugins={[remarkGfm]} urlTransform={(u) => u} components={{ img: ZoomImg as any, a: SmartAnchor as any, pre: CodeBlock as any }}>
                     {linkifyFiles(sg.v)}
                   </ReactMarkdown>

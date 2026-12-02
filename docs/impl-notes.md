@@ -767,3 +767,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 反馈：消息里同时写 /comfyui-pro /godot /game-dev，只生效/只显示第一个——parseSkill 用 .exec 单匹配，meta.skill/注入/徽标全链路单值设计。
 - 实现：store.parseSkills（matchAll，命中标记全部剥离，未命中的 /词 原样保留）；meta.skills=[names]（meta.skill=首个，兼容旧消息与旧读取方）；lastTriggerWithSkill 返回 skills[]；cliRunner buildPrompt 依次注入多技能；context.ts 历史注入同样支持多（兼容读旧 meta.skill）；用户气泡渲染全部技能徽标。
 - 实测：三技能消息 → meta.skills=['comfyui-pro','godot','game-dev']，前端三个 ⚡ 徽标全部显示；旧单技能消息显示不受影响。
+
+## v0.44.1 群内答题卡片自动 @提问者
+
+- 反馈：群里智能体出题（❓+选项卡片），用户点选项回复后**智能体不接话**——群是 @ 触发模式，点卡片发出的纯选项文本没有 @ 提问者。
+- 实现：AskGroup 传入 asker（消息的 agentName）；当前会话为群时，点选项/合成多题的答案自动前缀 `@提问者 `，单聊不变。
