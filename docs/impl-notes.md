@@ -532,3 +532,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 令牌：index.css 定义 :root/[data-theme=dark]（原配色，默认）与 [data-theme=light]（浅灰面+白卡+深色文本+加深强调字色）；color-scheme 同步（原生控件/滚动条/键盘）；prose-invert 在浅色下整体翻回深色系。实色按钮（indigo-600 等）两主题通用保留。
 - 切换：src/theme.ts（auto/dark/light，localStorage ah.theme，auto 监听 prefers-color-scheme）；index.html 首帧前内联脚本落 data-theme（防闪屏）+ meta theme-color 跟随（手机状态栏变色）；侧栏底部三档分段控件（🌗跟随/☀️白天/🌙黑夜）。
 - 实测：跟随系统自动进入浅色（截图核对）；切黑夜+刷新持久化 ✓；设置页/侧栏/输入器浅色渲染正常 ✓。
+
+## v0.38.1 主智能体进入智能体列表
+
+- 需求：主智能体在智能体页显示出来，可编辑、不可删除。
+- 实现：AgentsPage 去掉 `!a.isParent` 两处过滤（列表+计数），服务端本就 is_parent 置顶排序；主卡片加「主」徽标（说明：跟随全局默认、不可删除），隐藏收藏星（恒置顶无意义）；删除按钮/服务端 deleteAgentHard 守卫沿用。编辑弹窗早已有 isParentEdit 形态（模型区锁定+提示，名称/头像/简介/系统设定可改），本次直接复用。
+- 顺带：主题重映射漏网的 `bg-white/[0.03]` 括号小数形式补映射为 var(--hover)（5 处）。
+- 实测：主卡片置顶展示（聊天/编辑两键）；编辑弹窗标题"编辑「主智能体」"、模型区锁定提示、保存成功；DELETE /api/agents/agent-parent → "主智能体不能删除" ✓。

@@ -193,7 +193,7 @@ function UserContent({ text }: { text: string }) {
 
 const VBADGE: Record<string, string> = {
   yes: 'text-[var(--ok-tx)] border-emerald-500/30 bg-emerald-500/10',
-  ignore: 'text-[var(--tx-mute)] border-[var(--line)] bg-white/[0.03]',
+  ignore: 'text-[var(--tx-mute)] border-[var(--line)] bg-[var(--hover)]',
   error: 'text-[var(--danger-tx)] border-red-500/30 bg-red-500/10',
 }
 
@@ -274,7 +274,7 @@ function BgNoticeCard({ bg }: { bg: NonNullable<import('../../../shared/protocol
   const border = bg.st === 'done' ? 'border-emerald-500/25' : bg.st === 'timeout' ? 'border-amber-500/25' : 'border-red-500/25'
   const iconColor = bg.st === 'done' ? 'text-[var(--ok-tx)]' : bg.st === 'timeout' ? 'text-[var(--warn-tx)]' : 'text-[var(--danger-tx)]'
   return (
-    <div className={`mx-auto my-1.5 w-full max-w-lg rounded-xl border ${border} bg-white/[0.03] px-3 py-2.5`}>
+    <div className={`mx-auto my-1.5 w-full max-w-lg rounded-xl border ${border} bg-[var(--hover)] px-3 py-2.5`}>
       <button onClick={() => bg.tail && setOpen((v) => !v)} className="flex w-full items-center gap-2 text-left">
         <span className={`shrink-0 text-sm ${iconColor}`}>{icon}</span>
         <span className="min-w-0 flex-1">

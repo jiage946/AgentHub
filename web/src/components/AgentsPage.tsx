@@ -170,7 +170,7 @@ export default function AgentsPage() {
         <div className="mx-auto max-w-[1440px]">
           {/* 分类 tab */}
           {(() => {
-            const visible = agents.filter((a) => !a.isParent)
+            const visible = agents
             const counts = {
               all: visible.length,
               role: visible.filter((a) => !a.archived && a.kind !== 'tool').length,
@@ -198,14 +198,13 @@ export default function AgentsPage() {
           {/* 列表 */}
           <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(290px,1fr))]">
             {agents
-              .filter((a) => !a.isParent)
               .filter((a) =>
                 tab === 'all' ? true : !a.archived && (tab === 'tool' ? a.kind === 'tool' : a.kind !== 'tool'),
               )
               .map((a) => (
               <div
                 key={a.id}
-                className="group rounded-xl border border-[var(--line)] bg-white/[0.03] p-4 transition-colors hover:border-[var(--line)]"
+                className="group rounded-xl border border-[var(--line)] bg-[var(--hover)] p-4 transition-colors hover:border-[var(--line)]"
               >
                 <div className="flex items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 select-none items-center justify-center rounded-full bg-[var(--hover2)] text-xl">
@@ -214,6 +213,11 @@ export default function AgentsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">{a.name}</span>
+                      {a.isParent && (
+                        <span className="shrink-0 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] text-[var(--accent-tx)]" title="会话中默认应答的主智能体：模型跟随全局默认，可编辑、不可删除">
+                          主
+                        </span>
+                      )}
                       {a.kind === 'tool' && !a.isParent && (
                         <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-[var(--warn-tx)]" title="只在被 @ 时回应，不主动参与自动接话">
                           🛠 工具
@@ -224,17 +228,19 @@ export default function AgentsPage() {
                           ⌨ {cliLabel(a.cliKind)}
                         </span>
                       )}
-                      <button
-                        type="button"
-                        title={a.favorite ? '取消收藏' : '收藏（列表置顶）'}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          void toggleAgentFavorite(a)
-                        }}
-                        className={`ml-auto shrink-0 px-1 text-lg leading-none transition-colors ${a.favorite ? 'text-[var(--warn-tx)]' : 'text-[var(--tx-faint)] hover:text-[var(--warn-tx)]'}`}
-                      >
-                        {a.favorite ? '★' : '☆'}
-                      </button>
+                      {!a.isParent && (
+                        <button
+                          type="button"
+                          title={a.favorite ? '取消收藏' : '收藏（列表置顶）'}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void toggleAgentFavorite(a)
+                          }}
+                          className={`ml-auto shrink-0 px-1 text-lg leading-none transition-colors ${a.favorite ? 'text-[var(--warn-tx)]' : 'text-[var(--tx-faint)] hover:text-[var(--warn-tx)]'}`}
+                        >
+                          {a.favorite ? '★' : '☆'}
+                        </button>
+                      )}
                     </div>
                     <div className="mt-0.5 line-clamp-2 text-xs text-[var(--tx-mute)]">{a.tagline || '（无简介）'}</div>
                     <div className="mt-1.5 text-[10px] text-[var(--tx-faint)]">
