@@ -212,7 +212,7 @@ export function registerApi(app: FastifyInstance) {
     const convRow = store.getConversationRaw(conversationId)
     const cwd = String((convRow as Record<string, unknown>).cli_workspace ?? '') || '/workspaces'
     const label = String(body.label ?? '').trim() || undefined
-    const agentName = String(body.agentName ?? '').trim() || '主智能体（CLI）'
+    const agentName = String(body.agentName ?? q.agent ?? '').trim() || 'CLI 智能体'
     return runBgTool('run_bg', JSON.stringify({ command, label }), { conversationId, agentName, cwd })
   })
 

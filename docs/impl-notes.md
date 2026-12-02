@@ -366,3 +366,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 方案：POST /api/bg-run?conv=<id> {command,label} —— hub 侧复用 runBgTool（同引擎：30min 超时/输出尾/系统通知），cwd 取会话工作区；agentName 默认"主智能体（CLI）"。
 - 注入：cliRunner spawn 时给子进程 env 加 AH_API=http://127.0.0.1:8787、AH_CONV_ID=会话id；「后台任务」基本技能（种子+线上）改写：CLI 模式禁用自身进程后台任务，改用 curl -X POST "$AH_API/api/bg-run?conv=$AH_CONV_ID"。
 - 实测：DSH 会话"把 sleep 6 && echo 后台通道OK 放后台"→ 立即回执 bg-mx5s1o5n-3mi3 → 6 秒后系统通知 ✅ 含输出尾部。
+
+## v0.30.1 后台任务通道推广到所有智能体
+
+- 模型成员：本就有 run_bg 工具（审批+通知齐全），无需改动。
+- CLI 成员：子进程 env 增 AH_AGENT_NAME；POST /api/bg-run 的 agentName 取请求体/?agent（不再写死"主智能体（CLI）"）。"后台任务"技能（种子+线上）补充：-d JSON 附带 agentName=$AH_AGENT_NAME，通知显示真实提交人。
+- 实测：bg-run 带 agentName=测试代理X → 系统通知"提交人：测试代理X" ✓。

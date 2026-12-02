@@ -149,7 +149,7 @@ export async function runCliTurn(opts: {
     const child = spawn(inv.cmd, inv.args, {
       cwd: workspace,
       // AH_CONV_ID/AH_API：让 CLI 智能体能调用 Agent Hub 自身的 HTTP 能力（如提交后台任务）
-      env: { ...process.env, AH_CONV_ID: conversationId, AH_API: 'http://127.0.0.1:8787', ...(inv.env ?? {}) },
+      env: { ...process.env, AH_CONV_ID: conversationId, AH_AGENT_NAME: agent.name, AH_API: 'http://127.0.0.1:8787', ...(inv.env ?? {}) },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
 
