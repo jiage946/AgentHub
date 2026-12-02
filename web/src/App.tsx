@@ -13,6 +13,17 @@ export default function App() {
 
   useEffect(() => {
     void useStore.getState().init()
+    // 用户选择过「整站 HTTPS」后，http 入口自动迁移（游戏音频等同源能力才完整）
+    if (location.protocol === 'http:') {
+      try {
+        if (localStorage.getItem('ah.preferHttps') === '1') {
+          void fetch('/api/health')
+            .then((r) => r.json())
+            .then((h) => { if (h?.httpsPort > 0) location.replace(`https://${location.hostname}:${h.httpsPort}/`) })
+            .catch(() => {})
+        }
+      } catch {}
+    }
   }, [])
 
   return (

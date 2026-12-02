@@ -756,3 +756,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 反馈：新标签有声音了，但 Agent Hub 里面能不能也有声？——能：iframe 的安全上下文由自身 URL 决定，与父页面无关；http 页面引 https 资源不违反混合内容规则。
 - 实现：GamePlayer 在 http 页且 httpsPort 已知时，iframe src 直接拼 `https://<host>:<port>/games/…`。前提：浏览器已信任自签证书（点过一次即可，异常时顶栏按钮即逃生通道，底栏有指引）。
 - 实测：http 聊天页点卡片 → iframe src = https://192.168.3.3:8789/games/…（本测试浏览器未信任证书会空白属预期，用户浏览器已信任）。
+
+## v0.43.3-4 站内有声的最终答案：整站 HTTPS 迁移
+- 诊断链：v0.43.2 后站内仍无声，但独立 https 标签页有声且带喇叭图标 → 根因不是安全上下文/自动播放点击，而是 **http:8787 顶层页 + https:8789 iframe 属跨站嵌入**，Chrome 对跨站 iframe 音频拦截更严（allow=autoplay+点击都不解锁）。
+- 实现：①播放页顶栏「🌐 整站切换到 HTTPS（推荐）」（置 ah.preferHttps=1 并跳转）+「🔊 独立窗口打开」兜底；底栏说明真实原因。②App 启动：http 页且已置 preferHttps → 查 health.httpsPort 自动 location.replace 到 https 版——点过一次，永久迁移。
+- 结论口径：站内玩游戏的正确入口 = 整个应用开在 https://<host>:8789（同源 iframe，音频策略与独立标签页一致）。8787 保留作内部调用/兼容。

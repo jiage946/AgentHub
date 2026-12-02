@@ -51,13 +51,22 @@ export function GamePlayer() {
         >
           ↗
         </button>
+        {httpsPort > 0 && location.protocol === 'http:' && (
+          <button
+            onClick={() => { try { localStorage.setItem('ah.preferHttps', '1') } catch {} location.href = `https://${location.hostname}:${httpsPort}/` }}
+            title="把整个 Agent Hub 切到 HTTPS 使用：游戏站内直接有声（跨站 iframe 会被浏览器拦音频）"
+            className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] text-[var(--ok-tx)] hover:bg-emerald-500/20"
+          >
+            🌐 整站切换到 HTTPS（推荐）
+          </button>
+        )}
         {httpsPort > 0 && (
           <button
             onClick={() => window.open(`https://${location.hostname}:${httpsPort}${src}`, '_blank', 'noopener')}
-            title={`https 安全上下文可解锁游戏音频（自签证书首次需选择继续前往）`}
-            className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] text-[var(--ok-tx)] hover:bg-emerald-500/20"
+            title="在新标签页打开（顶层打开音频策略最宽松）"
+            className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]"
           >
-            🔊 用 HTTPS 打开（有声）
+            🔊 独立窗口打开
           </button>
         )}
         <button onClick={closeGame} className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]">
@@ -81,7 +90,7 @@ export function GamePlayer() {
       </div>
       <div className="border-t border-[var(--line-soft)] bg-[var(--bg-card)] px-3 py-1.5 text-center text-[10px] text-[var(--tx-mute)]">
         {httpsPort > 0 && location.protocol === 'http:'
-          ? '游戏正通过 HTTPS 内嵌运行（音频正常）；若画面空白，先点上方「🔊 用 HTTPS 打开」信任一次证书，再返回点 ↻。画面无响应时点一下画面再用键盘操作'
+          ? '浏览器会拦截跨站内嵌的音频（这就是没声音的原因）——点上方「🌐 整站切换到 HTTPS」，之后站内游玩直接有声'
           : '画面没有响应？点一下画面获得焦点，再用键盘操作（方向键/空格等由游戏定义）'}
       </div>
     </div>
