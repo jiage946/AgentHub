@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar.tsx'
 import ChatView from './components/ChatView.tsx'
 import SettingsPage from './components/SettingsPage.tsx'
 import AgentsPage from './components/AgentsPage.tsx'
+import SchedulesPage from './components/SchedulesPage.tsx'
 import Lightbox from './components/Lightbox.tsx'
 import { GamePlayer } from './components/GamePlayer.tsx'
 
@@ -30,7 +31,7 @@ export default function App() {
     <div className="flex h-screen overflow-hidden bg-[var(--bg-app)] text-sm text-[var(--tx)]">
       <Sidebar />
       <main className="relative flex min-w-0 flex-1 flex-col">
-        {view === 'settings' ? <SettingsPage /> : view === 'agents' ? <AgentsPage /> : <ChatView />}
+        {view === 'settings' ? <SettingsPage /> : view === 'agents' ? <AgentsPage /> : view === 'schedules' ? <SchedulesPage /> : <ChatView />}
       </main>
       {toast && (
         <div

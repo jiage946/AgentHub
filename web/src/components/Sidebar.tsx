@@ -239,6 +239,14 @@ export default function Sidebar() {
 
       <div className="border-t border-[var(--line-soft)] p-2">
         <button
+          onClick={() => setView('schedules')}
+          className={`mb-1 w-full rounded-lg px-3 py-2 text-left ${
+            view === 'schedules' ? 'bg-[var(--hover2)]' : 'hover:bg-[var(--hover)]'
+          }`}
+        >
+          ⏰ 定时任务
+        </button>
+        <button
           onClick={() => setView('agents')}
           className={`mb-1 w-full rounded-lg px-3 py-2 text-left ${
             view === 'agents' ? 'bg-[var(--hover2)]' : 'hover:bg-[var(--hover)]'

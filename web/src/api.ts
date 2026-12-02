@@ -69,6 +69,13 @@ export const api = {
     list: () => http<ToolInfoDto[]>('/api/tools'),
   },
 
+  schedules: {
+    list: () => http<import('../../shared/protocol.ts').ScheduleDto[]>('/api/schedules'),
+    setEnabled: (id: string, enabled: boolean) =>
+      http<import('../../shared/protocol.ts').ScheduleDto>(`/api/schedules/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }),
+    del: (id: string) => http<{ ok: boolean }>(`/api/schedules/${id}`, { method: 'DELETE' }),
+  },
+
   skills: {
     list: () => http<import('../../shared/protocol.ts').SkillDto[]>('/api/skills'),
     create: (input: import('../../shared/protocol.ts').SkillInput) =>

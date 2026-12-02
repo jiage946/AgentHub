@@ -27,7 +27,7 @@ interface Toast {
 }
 
 interface State {
-  view: 'chat' | 'settings' | 'agents'
+  view: 'chat' | 'settings' | 'agents' | 'schedules'
   conversations: ConversationDto[]
   activeId: string | null
   messages: Record<string, UiMsg[]>
@@ -57,7 +57,7 @@ interface State {
   refreshBgTasks: (conversationId: string) => Promise<void>
   dismissBgTask: (id: string) => void
   respondApproval: (approvalId: string, decision: 'allow' | 'always' | 'deny') => void
-  setView: (v: 'chat' | 'settings' | 'agents') => void
+  setView: (v: 'chat' | 'settings' | 'agents' | 'schedules') => void
   init: () => Promise<void>
   refreshStatic: () => Promise<void>
   refreshRoster: () => Promise<void>
