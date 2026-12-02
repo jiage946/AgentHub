@@ -735,6 +735,16 @@ export function createDmConversation(agentId?: string | null): ConversationDto {
   const stmt = db.prepare('INSERT INTO group_members (conversation_id, agent_id, position) VALUES (?, ?, ?)')
   stmt.run(id, USER_MEMBER, 0)
   stmt.run(id, agent.id, 1)
+  // 主智能体配置了默认 CLI 后端时，新单聊直接继承（会话内仍可再改；不配置则维持模型 API）
+  if (agent.isParent && agent.backend === 'cli' && (agent.cliKind === 'dsh' || agent.cliKind === 'codex' || agent.cliKind === 'claude') && String(agent.workspace ?? '').startsWith('/')) {
+    db.prepare('UPDATE conversations SET cli_kind = ?, cli_workspace = ?, cli_permission = ?, cli_model = ? WHERE id = ?').run(
+      agent.cliKind,
+      String(agent.workspace),
+      agent.cliPermission,
+      agent.cliModel,
+      id,
+    )
+  }
   return conversationToDto(getConversationRaw(id))
 }
 

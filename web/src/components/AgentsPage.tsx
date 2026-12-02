@@ -108,22 +108,20 @@ export default function AgentsPage() {
         systemPrompt: draft.systemPrompt,
       }
       const target = draft.id ? agents.find((a) => a.id === draft.id) : null
-      if (!target?.isParent) {
-        payload.kind = draft.kind
-        payload.backend = draft.backend
-        if (draft.backend === 'cli') {
-          payload.cliKind = draft.cliKind || null
-          payload.workspace = draft.workspace.trim() || null
-          payload.cliPermission = draft.cliPermission || null
-          payload.cliModel = draft.cliModel || null
-        } else {
+      if (!target?.isParent) payload.kind = draft.kind
+      payload.backend = draft.backend
+      if (draft.backend === 'cli') {
+        payload.cliKind = draft.cliKind || null
+        payload.workspace = draft.workspace.trim() || null
+        payload.cliPermission = draft.cliPermission || null
+        payload.cliModel = draft.cliModel || null
+      } else if (!target?.isParent) {
           payload.modelMode = draft.modelMode
           if (draft.modelMode === 'custom') {
             payload.providerId = draft.providerId
             payload.modelId = draft.modelId
           }
         }
-      }
       const t = Number(draft.temperature)
       if (draft.temperature !== '' && Number.isFinite(t)) payload.params = { temperature: t }
 
@@ -147,7 +145,7 @@ export default function AgentsPage() {
   }
 
   const modelLabel = (a: AgentDto) => {
-    if (a.isParent) return '全局默认模型'
+    if (a.isParent) return a.backend === 'cli' ? `新单聊默认：${cliLabel(a.cliKind)} · ${a.workspace ?? '（工作区未设置）'}` : '全局默认模型'
     if (a.backend === 'cli') return `${cliLabel(a.cliKind)} · ${a.workspace ?? '（工作区未设置）'}${a.cliModel && a.cliModel !== 'self' ? ` · 🧩 ${a.cliModel.split('::')[1]}` : ''}`
     if (a.modelMode === 'inherit') return '继承主智能体'
     const p = providers.find((x) => x.id === a.providerId)
@@ -342,7 +340,7 @@ export default function AgentsPage() {
                 </div>
               </div>
 
-              {!isParentEdit && (
+              {(
                 <div>
                   <label className={labelCls}>后端</label>
                   <div className="grid grid-cols-2 gap-2">
@@ -366,7 +364,7 @@ export default function AgentsPage() {
                 </div>
               )}
 
-              {!isParentEdit && draft.backend === 'cli' && (
+              {draft.backend === 'cli' && (
                 <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
                   <label className={labelCls}>CLI 后端 *</label>
                   <div className="grid grid-cols-3 gap-2">
@@ -449,7 +447,7 @@ export default function AgentsPage() {
               )}
 
               <div>
-                <label className={labelCls}>系统设定 {!isParentEdit && draft.backend === 'cli' ? '（可选，注入首轮）' : '*'}</label>
+                <label className={labelCls}>系统设定 {draft.backend === 'cli' ? '（可选，注入首轮）' : '*'}</label>
                 <textarea
                   className={`${inputCls} min-h-44 font-mono text-xs leading-relaxed`}
                   value={draft.systemPrompt}
@@ -508,7 +506,7 @@ export default function AgentsPage() {
                 </div>
               )}
               {isParentEdit && (
-                <p className="text-[10px] text-[var(--tx-mute)]">主智能体使用「设置 → 全局默认模型」，此处不可改。</p>
+                <p className="text-[10px] leading-relaxed text-[var(--tx-mute)]">主智能体：模型 API 模式使用「设置 → 全局默认模型」；选择 ⌨ CLI 后端将作为<b className="text-[var(--tx-dim)]">与主智能体新建单聊</b>的默认运行方式（每个会话内仍可更改运行模式，已有会话不受影响）。</p>
               )}
 
               <details className="text-xs text-[var(--tx-dim)]">

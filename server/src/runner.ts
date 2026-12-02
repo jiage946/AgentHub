@@ -91,8 +91,10 @@ export async function runAgentTurn(opts: {
 }): Promise<TurnResult> {
   const { conversationId, agent, emit, signal } = opts
 
-  // 主智能体：本会话若选择了 CLI 运行模式（CLI + 工作区），本轮转 CLI 执行
-  if (agent.isParent && agent.backend !== 'cli') {
+  // 主智能体：本会话若选择了 CLI 运行模式（CLI + 工作区），本轮转 CLI 执行。
+  // 注意：主智能体在智能体配置里的 CLI 后端是「新建单聊的默认值」（建会话时已物化到会话行），
+  // 这里只认会话级设置；群聊与普通模式仍走模型 API。
+  if (agent.isParent) {
     const convRow = store.getConversationRaw(conversationId)
     const kind = convRow.cli_kind
     if (kind === 'dsh' || kind === 'codex' || kind === 'claude') {
@@ -113,8 +115,8 @@ export async function runAgentTurn(opts: {
     }
   }
 
-  // CLI 后端：不走模型 API，转交 cliRunner（工作区 + 会话续接）
-  if (agent.backend === 'cli') {
+  // CLI 后端：不走模型 API，转交 cliRunner（工作区 + 会话续接）。主智能体不走这里（见上）。
+  if (agent.backend === 'cli' && !agent.isParent) {
     const trig = opts.inputOverride ? { text: opts.inputOverride, skill: null as never, attachments: [] as never[] } : store.lastTriggerWithSkill(conversationId, agent.id)
     const { runCliTurn } = await import('./cliRunner.ts')
     return runCliTurn({ conversationId, agent, userText: withGroupBriefing(conversationId, agent.id, trig.text) + cliImageNote(trig.text), skill: trig.skill, emit, signal })
