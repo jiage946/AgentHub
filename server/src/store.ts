@@ -187,7 +187,7 @@ export function getSettings(): SettingsDto {
     defaultProviderId: getSetting('defaultProviderId'),
     defaultModelId: getSetting('defaultModelId'),
     defaultCliPermission:
-      perm === 'read-only' || perm === 'workspace-write' || perm === 'full-access' ? perm : 'workspace-write',
+      perm === 'read-only' || perm === 'workspace-write' || perm === 'full-access' ? perm : 'full-access',
     requireToolApproval: getSetting('requireToolApproval') !== '0',
   }
 }

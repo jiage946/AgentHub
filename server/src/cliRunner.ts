@@ -62,7 +62,7 @@ export async function runCliTurn(opts: {
   }
   const workspace = agent.workspace ?? ''
   // 权限：智能体自身设置 > 会话覆盖（runner 已合并进 agent.cliPermission）> 设置页默认
-  const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'workspace-write'
+  const permission = agent.cliPermission ?? store.getSettings().defaultCliPermission ?? 'full-access'
   const metaSeed: MessageMeta = { model: backend.label, provider: `cli:${backend.kind}`, cliPermission: permission }
   if (skill) metaSeed.skill = skill.name
 
@@ -114,7 +114,10 @@ export async function runCliTurn(opts: {
       throw Object.assign(new Error(`工作区不是目录：${workspace}`), { code: 'CLI_WORKSPACE' })
     }
     const sessionId = store.getCliSession(conversationId, agent.id)
-    const prompt = buildPrompt(agent, sessionId, userText, skill, store.injectedSkillText(conversationId))
+    let prompt = buildPrompt(agent, sessionId, userText, skill, store.injectedSkillText(conversationId))
+    if (permission !== 'full-access') {
+      prompt += `\n\n【沙箱提醒】本会话运行在「${permission === 'read-only' ? '只读' : '工作区可写'}」受限模式：超出范围的读写与需要授权的操作会被**自动拒绝**——无头模式没有人工审批通道，不会弹出确认。需要更大权限时，请明确告诉用户：点击输入框左侧的运行模式徽标切换到「完全访问」后再继续；不要反复重试已被拒绝的操作来浪费回合。`
+    }
     // 显式引用 > 跟随全局默认模型（'self' 例外 = 用 CLI 自身账号；本机 CLI 通常没登录，故默认走网关）
     let modelRef = agent.cliModel ?? null
     if (!modelRef) {

@@ -250,7 +250,7 @@ export default function SettingsPage() {
             </p>
             <div className="grid grid-cols-3 gap-2">
               {CLI_PERMISSION_OPTIONS.map((o) => {
-                const on = (settings.defaultCliPermission ?? 'workspace-write') === o.v
+                const on = (settings.defaultCliPermission ?? 'full-access') === o.v
                 return (
                   <button
                     key={o.v}
@@ -268,7 +268,7 @@ export default function SettingsPage() {
             </div>
             <p className="mt-3 text-[10px] leading-relaxed text-slate-600">
               说明：不同 CLI 的隔离强度不同——DeepSeek Harness 与 Codex 由自身沙箱强制（越界写/危险命令会被拒绝）；Claude Code
-              的「工作区可写」通过权限模式与工具白名单实现，约束相对宽松。
+              的「工作区可写」通过权限模式与工具白名单实现。注意：受限模式是**自动拒绝**而非弹窗询问（CLI 无头通道没有人工审批）——主智能体容器本身就是隔离环境，日常建议用「完全访问」；受限档位适合你有意收紧时使用。
             </p>
           </section>
 

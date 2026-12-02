@@ -22,7 +22,7 @@ function PermChip({ conv }: { conv: ConversationDto }) {
   const ref = useRef<HTMLDivElement>(null)
 
   const current = conv.cliPermission ?? null
-  const effective = current ?? settings.defaultCliPermission ?? 'workspace-write'
+  const effective = current ?? settings.defaultCliPermission ?? 'full-access'
 
   useEffect(() => {
     if (!open) return
