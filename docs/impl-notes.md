@@ -337,3 +337,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - FileViewerPanel（挂在 ChatView）：读 store.viewer；按 kindOf 分渲染——image→ZoomImg(openLightbox)、video/audio→controls 自动加载、html/pdf→iframe(sandbox allow-scripts same-origin)、md/txt/json…→fetch 后 md 走 ReactMarkdown 其余 pre、其它→兜底外链。顶栏：名称、↗新标签、✕关闭。
 - 用户气泡：splitWithChips() 纯文本版（不渲染 markdown，保真）同样识别路径成卡片。
 - 实测：与主智能体会话里 pelican-bicycle.html → 🌐 卡片 → 点击右栏 iframe 渲染出鹈鹕动画（截图确认）。
+
+## v0.28.1 侧栏精简 + 打赏
+
+- 侧栏底部移除「🌐 网页」入口与版本行（WebPagesModal 组件保留但不再挂载；网页预览走消息卡片/ws-view）。
+- 设置下方新增「☕ 打赏」→ TipModal：双码并排（/tips/alipay.webp、/tips/wechat.webp，web/public/tips/ 静态资源），文案"您的打赏就是持续更新的动力 ❤️"，点二维码 openLightbox 放大。
