@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useStore } from '../store.ts'
 import { useLongPress, mentionAgent } from '../useLongPress.ts'
-import { linkifyFiles, splitWithChips, SmartAnchor, FileViewerPanel, copyText } from './FileViewer.tsx'
+import { linkifyFiles, splitWithChips, SmartAnchor, FileViewerPanel, FileChip, copyText } from './FileViewer.tsx'
 import type { UiMsg } from '../store.ts'
 
 const fmtTime = (ts: number) =>
@@ -201,9 +201,28 @@ function UserContent({ text }: { text: string }) {
       return <ZoomImg key={i} src={m[2]} alt={m[1]} className="my-1 max-h-72 rounded-lg" />
     })
   const rest = lines.filter((l) => !IMG_LINE.test(l)).join('\n')
+  // 文件 markdown 链接（[名](/uploads/…)）渲染为可点的文件卡片，而不是裸文本
+  const renderRest = (t: string): ReactNode[] => {
+    const out: React.ReactNode[] = []
+    let last = 0
+    let k = 0
+    for (const m of t.matchAll(/\[([^\]\n]+)\]\((\/uploads\/[^)\s]+)\)/g)) {
+      if (m.index! > last) out.push(...splitWithChips(t.slice(last, m.index)))
+      let label = m[1]
+      try {
+        label = decodeURIComponent(label)
+      } catch {
+        /* keep */
+      }
+      out.push(<FileChip key={`fl${k++}`} absPath={m[2]} name={label} />)
+      last = m.index! + m[0].length
+    }
+    if (last < t.length) out.push(...splitWithChips(t.slice(last)))
+    return out
+  }
   return (
     <>
-      {rest && <span className="whitespace-pre-wrap">{splitWithChips(rest)}</span>}
+      {rest && <span className="whitespace-pre-wrap">{renderRest(rest)}</span>}
       {images.length > 0 && <div className="mt-1 flex flex-col items-end gap-1">{images}</div>}
     </>
   )

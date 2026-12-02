@@ -136,10 +136,10 @@ export function SmartAnchor({ href, children, ...rest }: any) {
   )
 }
 
-export function FileChip({ absPath }: { absPath: string }) {
+export function FileChip({ absPath, name: nameProp }: { absPath: string; name?: string }) {
   const openViewer = useStore((s) => s.openViewer)
   const kind = kindOf(absPath)
-  const name = absPath.split('/').pop() || absPath
+  const name = nameProp || absPath.split('/').pop() || absPath
   return (
     <button
       onClick={() => {

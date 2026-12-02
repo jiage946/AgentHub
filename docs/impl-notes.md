@@ -668,3 +668,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 反馈：拖入 zip 后输入框出现 `📎 附件：[name](/uploads/…)` 裸文本，丑且污染编辑。
 - 实现：attachments 状态带 isImage 标记；非图片文件与图片同样进附件条——📄 图标 + 文件名的卡片（可移除），输入框保持干净；发送时图片走 `![]()`、文件走 `[]()`，消息端 SmartAnchor 本就渲染为可点击文件卡片（点开出抽屉）。文本类文件仍保持"读内容内联"（对模型最有用）。
 - 实测：拖 .zip → 输入框无裸文本、📄 卡片出现 ✓；发送 → 消息内文件卡片可点 ✓；测试消息已从会话清除。
+
+## v0.40.11 用户气泡里的文件链接渲染为文件卡片
+
+- 反馈：发送带附件的消息后，自己的紫色气泡里显示裸 `[name](/uploads/…)` 文本。
+- 根因：UserContent 只把图片语法转缩略图、裸路径走 splitWithChips，markdown 文件链接没有处理（agent 气泡经 ReactMarkdown+SmartAnchor 早已是卡片）。
+- 实现：UserContent 新增 renderRest——`[名](/uploads/…)` 渲染为 FileChip（FileChip 加可选 name 参数，显示干净文件名而非上传存储名）；其余文本仍走原逻辑。历史消息同样生效。
+- 实测：用户 22:15 那条真实消息刷新后裸文本消失、显示 📦 skill-connect-my-pc.zip「预览 ›」卡片 ✓。
