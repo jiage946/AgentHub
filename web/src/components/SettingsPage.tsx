@@ -191,7 +191,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <div className={`mx-auto flex flex-col gap-6 ${tab === 'skills' ? 'max-w-6xl' : 'max-w-3xl'}`}>
           {/* 全局默认模型 */}
 {tab === 'models' && (<>
           <section className={cardCls}>
@@ -661,30 +661,36 @@ function SkillsSection() {
             )}
           </div>
           {otherSkills.length === 0 && <div className="text-xs text-[var(--tx-mute)]">还没有其他技能。</div>}
-          {otherSkills.map((sk) => (
-            <div key={sk.id} className="flex items-start gap-3 rounded-lg border border-[var(--line)] bg-[var(--sunk)] p-3">
-              <span className="select-none text-lg">{sk.emoji}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-medium">/{sk.name}</span>
-                  {sk.builtin && <span className="rounded bg-[var(--hover2)] px-1.5 py-0.5 text-[10px] text-[var(--tx-dim)]">内置</span>}
+          {otherSkills.length > 0 && (
+            <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
+              {otherSkills.map((sk) => (
+                <div key={sk.id} className="flex flex-col rounded-lg border border-[var(--line)] bg-[var(--sunk)] p-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="select-none text-lg">{sk.emoji}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-mono text-sm font-medium">/{sk.name}</span>
+                        {sk.builtin && <span className="shrink-0 rounded bg-[var(--hover2)] px-1.5 py-0.5 text-[10px] text-[var(--tx-dim)]">内置</span>}
+                        <button
+                          onClick={() => void toggleSkillFavorite(sk)}
+                          title={sk.favorite ? '取消收藏' : '收藏（/ 菜单与列表置顶）'}
+                          className={`ml-auto shrink-0 px-1 text-lg leading-none transition-colors ${sk.favorite ? 'text-[var(--warn-tx)]' : 'text-[var(--tx-faint)] hover:text-[var(--warn-tx)]'}`}
+                        >
+                          {sk.favorite ? '★' : '☆'}
+                        </button>
+                      </div>
+                      <div className="mt-0.5 line-clamp-2 text-xs text-[var(--tx-mute)]">{sk.description || '（无简介）'}</div>
+                    </div>
+                  </div>
+                  <div className="mt-1.5 line-clamp-2 min-h-7 whitespace-pre-wrap text-[10px] text-[var(--tx-faint)]">{sk.content}</div>
+                  <div className="mt-2 flex justify-end gap-1 border-t border-[var(--line-soft)] pt-2">
+                    <button onClick={() => openEdit(sk)} className={`${btnGhost} text-xs`}>编辑</button>
+                    <button onClick={() => void del(sk.id, sk.name)} className={`${btnGhost} text-xs text-[var(--danger-tx)]`}>删除</button>
+                  </div>
                 </div>
-                <div className="mt-0.5 text-xs text-[var(--tx-mute)]">{sk.description || '（无简介）'}</div>
-                <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-[10px] text-[var(--tx-faint)]">{sk.content}</div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  onClick={() => void toggleSkillFavorite(sk)}
-                  title={sk.favorite ? '取消收藏' : '收藏（/ 菜单与列表置顶）'}
-                  className={`px-1 text-lg leading-none transition-colors ${sk.favorite ? 'text-[var(--warn-tx)]' : 'text-[var(--tx-faint)] hover:text-[var(--warn-tx)]'}`}
-                >
-                  {sk.favorite ? '★' : '☆'}
-                </button>
-                <button onClick={() => openEdit(sk)} className={`${btnGhost} text-xs`}>编辑</button>
-                <button onClick={() => void del(sk.id, sk.name)} className={`${btnGhost} text-xs text-[var(--danger-tx)]`}>删除</button>
-              </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       )}
 
