@@ -688,3 +688,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 实现：compose 把 ./agent-hub/opt-tools 挂到 /opt/ah-tools（卷，跨重建持久）；Dockerfile ENV PATH 前置 /opt/ah-tools/bin 作为通用扩展点（放进去的可执行文件直接可用）。README 更新"个人环境"一节；五个技能包 README 重写工具安装指引（godot→/opt/ah-tools/bin，comfyui-pro→/opt/ah-tools/comfyui-pro，注明持久与所需"完全访问"模式）。
 - 用户侧变更：个人覆盖层镜像已下线（备份在 mypc:/root/agent-hub-local.bak），compose 直接跑仓库镜像 pro-agent-hub。
 - 实测：写入 /opt/ah-tools 标记 → 重建镜像+重建容器 → 标记仍在 ✓；/opt/ah-tools/bin/demo-tool 直接按名调用 ✓（测试文件已清）。
+
+## v0.40.14 主智能体内置"技能工具约定"
+
+- 反馈：如果技能包没写目标目录，主智能体知道吗？——此前只靠包内 README，属于"写了才知道"。
+- 实现：父提示词功能地图·技能节新增一条：技能包工具放 /opt/ah-tools/（持久挂载、bin 在 PATH）、按 README 安装、写工作区外需完全访问。prompts.ts（新装）+ 线上库 PATCH（即时）双落地。
+- 生效说明：CLI 模式角色在**新会话**首轮注入——已开的会话继续用旧角色，新开对话即知约定。
