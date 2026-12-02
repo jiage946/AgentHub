@@ -318,30 +318,31 @@ export default function AgentsPage() {
                 <input className={inputCls} value={draft.tagline} onChange={(e) => set({ tagline: e.target.value })} placeholder="例如：专注读取网页并总结要点" />
               </div>
 
-              <div>
-                <label className={labelCls}>类型</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => set({ kind: 'role' })}
-                    className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.kind === 'role' ? 'border-indigo-500 bg-indigo-500/10' : 'border-[var(--line)] hover:bg-[var(--hover)]'}`}
-                  >
-                    <div className="font-medium text-[var(--tx)]">👤 角色</div>
-                    <div className="mt-0.5 text-[10px] leading-relaxed text-[var(--tx-mute)]">群自动接话时能自由搭话</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => set({ kind: 'tool' })}
-                    className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.kind === 'tool' ? 'border-amber-500 bg-amber-500/10' : 'border-[var(--line)] hover:bg-[var(--hover)]'}`}
-                  >
-                    <div className="font-medium text-[var(--tx)]">🛠 工具</div>
-                    <div className="mt-0.5 text-[10px] leading-relaxed text-[var(--tx-mute)]">只在被 @ 时回应，不主动接话</div>
-                  </button>
-                </div>
-              </div>
-
-              {(
+              {!isParentEdit && (
                 <div>
+                  <label className={labelCls}>类型</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => set({ kind: 'role' })}
+                      className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.kind === 'role' ? 'border-indigo-500 bg-indigo-500/10' : 'border-[var(--line)] hover:bg-[var(--hover)]'}`}
+                    >
+                      <div className="font-medium text-[var(--tx)]">👤 角色</div>
+                      <div className="mt-0.5 text-[10px] leading-relaxed text-[var(--tx-mute)]">群自动接话时能自由搭话</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => set({ kind: 'tool' })}
+                      className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.kind === 'tool' ? 'border-amber-500 bg-amber-500/10' : 'border-[var(--line)] hover:bg-[var(--hover)]'}`}
+                    >
+                      <div className="font-medium text-[var(--tx)]">🛠 工具</div>
+                      <div className="mt-0.5 text-[10px] leading-relaxed text-[var(--tx-mute)]">只在被 @ 时回应，不主动接话</div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div>
                   <label className={labelCls}>后端</label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -362,7 +363,6 @@ export default function AgentsPage() {
                     </button>
                   </div>
                 </div>
-              )}
 
               {draft.backend === 'cli' && (
                 <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
