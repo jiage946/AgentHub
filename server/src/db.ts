@@ -115,8 +115,14 @@ export function initDb() {
   seed()
 }
 
-/** 把历史数据里用过的所有工作区目录登记进常驻清单（幂等；已有条目只保留、不刷新时间） */
+/** 首次启动时把历史数据里用过的目录登记进常驻清单；之后不再回填（用户手动移除的目录不会"复活"，再次被使用时自然回归） */
 function backfillKnownWorkspaces() {
+  try {
+    const cnt = db.prepare('SELECT COUNT(*) AS c FROM known_workspaces').get() as Row | undefined
+    if (Number(cnt?.c ?? 0) > 0) return
+  } catch {
+    return
+  }
   const now = Date.now()
   const sql = `INSERT OR IGNORE INTO known_workspaces(path, last_used)
     SELECT t.p, ? FROM (

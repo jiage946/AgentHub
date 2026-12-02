@@ -618,3 +618,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 反馈：主智能体经工具/接口建的群它自己不在群里——群工作区依赖主智能体（工作群机制），于是群没有工作区，带落盘的技能（如头脑风暴写 idea-pool.md）无处可写。
 - 实现：store.joinParentAndSetupWorkspace(convId)：主智能体不在群则入群；若其配置了默认 CLI 后端，则按 v0.36.2 规则给群配工作区（默认工作区/群名子目录，权限继承）。调用点：管理工具 create_group、HTTP POST /api/conversations（带 fromConv 即视为智能体代建）。HTTP 返回改为入群配置后的最新 DTO。create_group 工具返回文案同步说明"我也已入群，群工作区在…"；智能体广场技能文档更新。
 - 实测：建群后成员=我,算盘,主智能体 ✓；群 cli=dsh ws=/workspaces/工作区/×× ✓；发起会话跳转卡片 ✓；HTTP 响应含最新成员与工作区 ✓（测试群已清理）。
+
+## v0.40.3 已移除的工作区目录不再"复活"
+
+- 反馈：菜菜工作区删除后，每次部署又出现在侧栏。
+- 根因：v0.37.0 的回填在**每次服务启动**都执行，把 agents/conversations/workspace_meta 里仍被引用的目录重新写回 known_workspaces——部署=重启=复活。
+- 修复：回填仅在全新安装（known_workspaces 为空表）时执行一次；此后目录的增减只由"使用即登记 / 手动移除"驱动，移除后不会复活（再次被智能体/会话使用时自然回归）。
+- 实测：移除菜菜与两个测试目录 → docker restart → known 不再包含 ✓。
