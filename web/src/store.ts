@@ -43,6 +43,7 @@ interface State {
   approvals: Record<string, { approvalId: string; conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }>
   bgTasks: Record<string, BgTaskDto>
   wsAliases: Record<string, string>
+  wsKnown: string[]
   viewer: { url: string; name: string; path?: string } | null
 
   renameWorkspace: (path: string, alias: string) => Promise<void>
@@ -56,6 +57,8 @@ interface State {
   refreshStatic: () => Promise<void>
   openConv: (id: string) => Promise<void>
   newDm: (agentId?: string | null) => Promise<void>
+  newDmInWorkspace: (path: string) => Promise<void>
+  removeKnownWorkspace: (path: string) => Promise<void>
   deleteConv: (id: string) => Promise<void>
   createAgent: (input: AgentInput) => Promise<AgentDto | null>
   toggleAgentFavorite: (a: AgentDto) => Promise<void>
@@ -120,6 +123,7 @@ export const useStore = create<State>((set, get) => ({
   approvals: {},
   bgTasks: {},
   wsAliases: {},
+  wsKnown: [],
   viewer: null,
 
   setView: (view) => set({ view }),
@@ -145,9 +149,9 @@ export const useStore = create<State>((set, get) => ({
         api.tools.list().catch(() => [] as ToolInfoDto[]),
         api.skills.list().catch(() => [] as SkillDto[]),
         api.health().catch(() => ({ version: '' } as Awaited<ReturnType<typeof api.health>>)),
-        api.workspaceMeta().catch(() => ({ aliases: {} })),
+        api.workspaceMeta().catch(() => ({ aliases: {}, known: [] as string[] })),
       ])
-      set({ conversations, providers, settings, agents, tools, skills, appVersion: health.version || '', wsAliases: ws.aliases || {} })
+      set({ conversations, providers, settings, agents, tools, skills, appVersion: health.version || '', wsAliases: ws.aliases || {}, wsKnown: ws.known || [] })
     } catch (e: any) {
       get().showToast(e?.message ?? '加载失败，请确认后端已启动', 'error')
     }
@@ -173,6 +177,33 @@ export const useStore = create<State>((set, get) => ({
       set({ view: 'chat' })
     } catch (e: any) {
       get().showToast(e?.message ?? '新建对话失败', 'error')
+    }
+  },
+
+  /** 在指定工作区直接开一个与主智能体的 CLI 对话（用于侧栏常驻目录的"再开新会话"） */
+  newDmInWorkspace: async (path) => {
+    try {
+      const parent = get().agents.find((a) => a.isParent)
+      const conv = await api.conversations.createDm(parent?.id ?? null)
+      try {
+        await api.conversations.setCliMode(conv.id, 'dsh', path, null)
+      } catch {
+        /* 失败也保留普通对话 */
+      }
+      await get().refreshStatic()
+      await get().openConv(conv.id)
+      set({ view: 'chat' })
+    } catch (e: any) {
+      get().showToast(e?.message ?? '新建对话失败', 'error')
+    }
+  },
+
+  removeKnownWorkspace: async (path) => {
+    try {
+      await api.removeKnownWorkspace(path)
+      set((st) => ({ wsKnown: st.wsKnown.filter((p) => p !== path) }))
+    } catch (e: any) {
+      get().showToast(e?.message ?? '移除失败', 'error')
     }
   },
 

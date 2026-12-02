@@ -9,9 +9,11 @@ export default function WorkspacePicker({ value, onPick }: { value: string; onPi
   const [err, setErr] = useState('')
   const conversations = useStore((s) => s.conversations)
   const agents = useStore((s) => s.agents)
+  const wsKnown = useStore((s) => s.wsKnown)
 
   const recent = useMemo(() => {
     const set = new Set<string>()
+    for (const p of wsKnown) set.add(p)
     for (const c of conversations) if (c.cliWorkspace) set.add(c.cliWorkspace)
     for (const a of agents) if (a.backend === 'cli' && a.workspace) set.add(a.workspace)
     set.delete(value.trim())

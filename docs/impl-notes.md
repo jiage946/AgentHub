@@ -518,3 +518,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 需求：建工作群聊时，实际工作区 = 所选路径 + "/" + 群名称（如选 /workspaces/工作区、群名"点子群"→ /workspaces/工作区/点子群），各群文件互不干扰。
 - 实现：NewGroupDialog 计算 finalWs（群名中的 / 与非法字符替换为 -；路径已以群名结尾则不重复拼接），setCliMode 用 finalWs；表单实时预览"保存后实际使用的工作区"。目录无需预建（cliRunner 启动时 mkdirSync recursive）。
 - 实测：对话框建"点子群"→预览与落库均为 /workspaces/工作区/点子群 ✓（测试群已删）。
+
+## v0.37.0 工作区目录常驻侧栏
+
+- 需求：删掉聊天记录后，工作区目录应从侧栏消失但用户希望**保留**——方便在该目录再开新会话继续干活。
+- 实现：新表 known_workspaces(path,last_used)。注册点：setConversationCli（会话设工作区）、createAgent/updateAgent（CLI 智能体配工作区）；启动时从 conversations/agents/workspace_meta 回填历史目录（INSERT OR IGNORE）。GET /api/workspaces/meta 附带 known；POST /api/workspaces/known/remove 移除记录（磁盘不动）。
+- 侧栏：会话分组 ∪ known 目录；空分组渲染「＋ 在此工作区新建对话」（store.newDmInWorkspace：建主智能体 DM + cli-mode dsh + 该路径）；空分组 ⋯ 菜单为「➖ 从侧栏移除」，非空仍是「删除该工作区的会话」。新建群/智能体表单的"已有"芯片也纳入 known。
+- 实测：启动回填 6 个历史目录 ✓；点新建→DM 落库 ws=/workspaces/save-test2 ✓；删会话目录仍在 ✓；空目录菜单➖移除后 API 与侧栏同步消失 ✓。

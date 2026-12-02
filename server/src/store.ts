@@ -413,6 +413,7 @@ export function createAgent(input: AgentInput): AgentDto {
     cliModel,
     now(),
   )
+  if (workspace) registerKnownWorkspace(workspace)
   return agentToDto(getAgentRaw(id))
 }
 
@@ -483,6 +484,7 @@ export function updateAgent(id: string, patch: AgentInput): AgentDto {
   db.prepare(
     'UPDATE agents SET name = ?, avatar = ?, tagline = ?, system_prompt = ?, model_mode = ?, provider_id = ?, model_id = ?, params = ?, tools = ?, kind = ?, backend = ?, cli_kind = ?, workspace = ?, cli_permission = ?, cli_model = ? WHERE id = ?',
   ).run(name, avatar, tagline, systemPrompt, modelMode, providerId, modelId, paramsJson, toolsJson, a.isParent ? 'role' : kind, backend, cliKind, workspace, cliPermission, cliModel, id)
+  if (workspace) registerKnownWorkspace(workspace)
   return agentToDto(getAgentRaw(id))
 }
 
@@ -712,6 +714,7 @@ export function setConversationCli(
   if (!ws.startsWith('/')) throw badRequest('工作区必须是绝对路径')
   db.prepare('UPDATE conversations SET cli_kind = ?, cli_workspace = ?, cli_permission = ?, cli_model = ? WHERE id = ?').run(cliKind, ws, perm, modelRef, id)
   if (curWs !== ws) db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(id)
+  registerKnownWorkspace(ws)
 }
 
 /** 写入/更新会话滚动摘要（memory 模块使用） */
@@ -1198,4 +1201,19 @@ export function setWorkspaceAlias(path: string, alias: string): WorkspaceMetaDto
        ON CONFLICT(path) DO UPDATE SET alias = excluded.alias, updated_at = excluded.updated_at`,
     ).run(p, a, now())
   return { path: p, alias: a }
+}
+
+/** 常驻工作区目录：会话删除后目录仍留在侧栏，方便在该目录再开新会话。仅存路径，不存文件。 */
+export function registerKnownWorkspace(p: string) {
+  const path = String(p ?? '').trim()
+  if (!path.startsWith('/')) return
+  db.prepare(
+    'INSERT INTO known_workspaces(path, last_used) VALUES (?, ?) ON CONFLICT(path) DO UPDATE SET last_used = excluded.last_used',
+  ).run(path, Date.now())
+}
+export function listKnownWorkspaces(): string[] {
+  return (db.prepare('SELECT path FROM known_workspaces ORDER BY last_used DESC, path').all() as Row[]).map((r) => String(r.path))
+}
+export function removeKnownWorkspace(p: string) {
+  db.prepare('DELETE FROM known_workspaces WHERE path = ?').run(String(p ?? '').trim())
 }

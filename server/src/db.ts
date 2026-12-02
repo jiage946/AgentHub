@@ -92,6 +92,10 @@ CREATE TABLE IF NOT EXISTS workspace_meta(
   alias      TEXT NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS known_workspaces(
+  path      TEXT PRIMARY KEY,
+  last_used INTEGER NOT NULL
+);
 `
 
 /** CLI 智能体的会话映射：同一(会话,智能体)内续接同一个 CLI 进程会话 */
@@ -107,7 +111,24 @@ export function initDb() {
   db.exec('PRAGMA journal_mode = WAL;')
   db.exec(SCHEMA)
   migrate()
+  backfillKnownWorkspaces()
   seed()
+}
+
+/** 把历史数据里用过的所有工作区目录登记进常驻清单（幂等；已有条目只保留、不刷新时间） */
+function backfillKnownWorkspaces() {
+  const now = Date.now()
+  const sql = `INSERT OR IGNORE INTO known_workspaces(path, last_used)
+    SELECT t.p, ? FROM (
+      SELECT cli_workspace AS p FROM conversations WHERE cli_workspace IS NOT NULL AND cli_workspace != ''
+      UNION SELECT workspace FROM agents WHERE workspace IS NOT NULL AND workspace != ''
+      UNION SELECT path FROM workspace_meta WHERE path != ''
+    ) t`
+  try {
+    db.prepare(sql).run(now)
+  } catch {
+    /* 表异常不阻塞启动 */
+  }
 }
 
 /** 增量列迁移：重复执行安全（duplicate column 直接忽略） */

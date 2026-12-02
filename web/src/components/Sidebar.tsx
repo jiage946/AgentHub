@@ -40,6 +40,9 @@ export default function Sidebar() {
   const newDm = useStore((s) => s.newDm)
   const deleteConv = useStore((s) => s.deleteConv)
   const wsAliases = useStore((s) => s.wsAliases)
+  const wsKnown = useStore((s) => s.wsKnown)
+  const newDmInWorkspace = useStore((s) => s.newDmInWorkspace)
+  const removeKnownWorkspace = useStore((s) => s.removeKnownWorkspace)
   const renameWorkspace = useStore((s) => s.renameWorkspace)
   const [wsMenu, setWsMenu] = useState<string | null>(null)
   const [showNewGroup, setShowNewGroup] = useState(false)
@@ -58,6 +61,8 @@ export default function Sidebar() {
       wsGroups.set(path, list)
     }
   }
+  // 常驻目录：会话删完后仍保留（空分组），可在该目录再开新会话
+  for (const p of wsKnown) if (!wsGroups.has(p)) wsGroups.set(p, [])
   const wsConvs = [...wsGroups.values()].flat()
   const sortedGroupPaths = [...wsGroups.keys()].sort((a, b) => a.localeCompare(b, 'zh-CN'))
   const baseName = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p
@@ -138,7 +143,7 @@ export default function Sidebar() {
       </div>
 
       <div className="mt-1 flex-1 overflow-y-auto px-2 pb-2">
-        {wsConvs.length > 0 && (
+        {wsGroups.size > 0 && (
           <div className="mb-2">
             {sectionHeader('ws', '⌨️', '工作区', wsConvs.length)}
             {!collapsed.ws &&
@@ -178,27 +183,50 @@ export default function Sidebar() {
                         >
                           ✏️ 重命名工作区
                         </button>
-                        <button
-                          onClick={() => {
-                            setWsMenu(null)
-                            if (window.confirm(`删除「${wsAliases[path] || baseName(path)}」分组下的 ${list.length} 个会话？\n（仅删除会话记录，磁盘上的文件不会被删除）`)) {
-                              for (const c of list) void deleteConv(c.id)
-                            }
-                          }}
-                          className="block w-full px-3 py-1.5 text-left text-red-400 hover:bg-white/5"
-                        >
-                          🗑 删除该工作区的会话
-                        </button>
+                        {list.length > 0 ? (
+                          <button
+                            onClick={() => {
+                              setWsMenu(null)
+                              if (window.confirm(`删除「${wsAliases[path] || baseName(path)}」分组下的 ${list.length} 个会话？\n（仅删除会话记录，磁盘上的文件不会被删除）`)) {
+                                for (const c of list) void deleteConv(c.id)
+                              }
+                            }}
+                            className="block w-full px-3 py-1.5 text-left text-red-400 hover:bg-white/5"
+                          >
+                            🗑 删除该工作区的会话
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setWsMenu(null)
+                              if (window.confirm(`从侧栏移除「${wsAliases[path] || baseName(path)}」？\n（只移除目录记录，磁盘文件不动；之后有会话使用它会重新出现）`)) void removeKnownWorkspace(path)
+                            }}
+                            className="block w-full px-3 py-1.5 text-left text-red-400 hover:bg-white/5"
+                          >
+                            ➖ 从侧栏移除
+                          </button>
+                        )}
                       </div>
                     )}
-                    {!fold && list.map((c) => row(c, true))}
+                    {!fold &&
+                      (list.length > 0 ? (
+                        list.map((c) => row(c, true))
+                      ) : (
+                        <button
+                          onClick={() => void newDmInWorkspace(path)}
+                          title={`在 ${path} 新建一个与主智能体的工作对话`}
+                          className="mb-0.5 flex w-full items-center gap-1.5 rounded-lg py-1.5 pl-6 pr-2 text-left text-xs text-slate-500 hover:bg-white/5 hover:text-indigo-300"
+                        >
+                          <span className="text-indigo-400">＋</span> 在此工作区新建对话
+                        </button>
+                      ))}
                   </div>
                 )
               })}
           </div>
         )}
         <div>
-          {conversations.length > 0 && wsConvs.length > 0 && sectionHeader('chat', '💬', '普通聊天', chatConvs.length)}
+          {conversations.length > 0 && wsGroups.size > 0 && sectionHeader('chat', '💬', '普通聊天', chatConvs.length)}
           {!collapsed.chat && chatConvs.map((c) => row(c))}
           {conversations.length === 0 && (
             <div className="px-3 py-6 text-center text-xs text-slate-600">还没有会话，点上方「新建对话」开始</div>

@@ -14,6 +14,7 @@ const CLI_LABEL: Record<CliBackendKind, string> = { dsh: 'DeepSeek Harness', cod
 export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   const agents = useStore((s) => s.agents)
   const conversations = useStore((s) => s.conversations)
+  const wsKnown = useStore((s) => s.wsKnown)
   const createGroup = useStore((s) => s.createGroup)
   const setCliMode = useStore((s) => s.setCliMode)
   const [title, setTitle] = useState('')
@@ -24,9 +25,10 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   const [permission, setPermission] = useState<CliPermission | ''>('')
   const [browse, setBrowse] = useState<{ path: string; parent: string | null; dirs: { name: string; path: string }[] } | null>(null)
 
-  // 已有工作区：其他会话/CLI 智能体用过的目录，一键复用
+  // 已有工作区：其他会话/CLI 智能体用过的目录 + 常驻目录清单，一键复用
   const recentWorkspaces = useMemo(() => {
     const set = new Set<string>()
+    for (const p of wsKnown) set.add(p)
     for (const c of conversations) if (c.cliWorkspace) set.add(c.cliWorkspace)
     for (const a of agents) if (a.backend === 'cli' && a.workspace) set.add(a.workspace)
     set.delete(workspace.trim())

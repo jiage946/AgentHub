@@ -214,10 +214,16 @@ export function registerApi(app: FastifyInstance) {
     return reply.send(fs.createReadStream(norm))
   })
 
-  app.get('/api/workspaces/meta', () => ({ aliases: store.listWorkspaceMeta() }))
+  app.get('/api/workspaces/meta', () => ({ aliases: store.listWorkspaceMeta(), known: store.listKnownWorkspaces() }))
   app.patch('/api/workspaces/meta', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     return store.setWorkspaceAlias(String(body.path ?? ''), String(body.alias ?? ''))
+  })
+  // 从侧栏移除常驻工作区目录（只移除记录，磁盘文件不动）
+  app.post('/api/workspaces/known/remove', (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    store.removeKnownWorkspace(String(body.path ?? ''))
+    return { ok: true }
   })
 
   // CLI 模式提交后台任务：无头进程自己挂的后台任务会随回合退出而死掉，改走这里由 hub 托管
