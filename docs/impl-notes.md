@@ -396,3 +396,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 端点：POST /api/agents/:id/fav、/api/skills/:id/fav {on}（store.setAgentFavorite/setSkillFavorite）。
 - UI：智能体卡片名字行右侧 ☆/★（ml-auto）；技能条目按钮组前置 ☆/★；/ 菜单收藏项名字带 ★ 前缀（顺序由服务端保证）。前端 toggleAgentFavorite/toggleSkillFavorite → API → refreshStatic。
 - 实测：收藏末位智能体→置顶带实心星→还原；收藏 /翻译 → 技能区第一位 → 还原。
+
+## v0.31.1 归档 → 彻底删除
+
+- 用户反馈归档功能没用还有"已归档"tab 碍事——去掉 tab，卡片按钮改红色「删除」。
+- store.deleteAgentHard：主智能体拒绝；dm 成员关系 → 整段会话删除（复用 deleteConversation）；群成员 → 仅移除成员行；cli_sessions 清理；删 agents 行。API DELETE /api/agents/:id 从 archiveAgent 改指向 deleteAgentHard（archiveAgent 保留给管理员工具）。
+- 前端确认文案写明后果（单聊含消息、群身份一并移除，不可恢复）。
+- 实测：建测试智能体+单聊 → DELETE → 智能体与会话均不存在。

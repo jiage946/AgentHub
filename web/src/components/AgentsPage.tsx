@@ -76,13 +76,13 @@ export default function AgentsPage() {
   const providers = useStore((s) => s.providers)
   const createAgent = useStore((s) => s.createAgent)
   const updateAgent = useStore((s) => s.updateAgent)
-  const archiveAgent = useStore((s) => s.archiveAgent)
+  const deleteAgent = useStore((s) => s.deleteAgent)
   const newDm = useStore((s) => s.newDm)
   const showToast = useStore((s) => s.showToast)
 
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
-  const [tab, setTab] = useState<'all' | 'role' | 'tool' | 'archived'>('all')
+  const [tab, setTab] = useState<'all' | 'role' | 'tool'>('all')
   const [cliBackends, setCliBackends] = useState<CliBackendInfo[] | null>(null)
 
   // 打开编辑器时探测一次本机 CLI 可用性
@@ -175,13 +175,11 @@ export default function AgentsPage() {
               all: visible.length,
               role: visible.filter((a) => !a.archived && a.kind !== 'tool').length,
               tool: visible.filter((a) => !a.archived && a.kind === 'tool').length,
-              archived: visible.filter((a) => a.archived).length,
             }
             const tabs: Array<[typeof tab, string]> = [
               ['all', '全部'],
               ['role', '🎭 角色'],
               ['tool', '🔧 工具'],
-              ['archived', '📥 已归档'],
             ]
             return (
               <div className="mb-4 flex gap-1 rounded-lg border border-white/10 bg-black/20 p-1">
@@ -202,11 +200,7 @@ export default function AgentsPage() {
             {agents
               .filter((a) => !a.isParent)
               .filter((a) =>
-                tab === 'all'
-                  ? true
-                  : tab === 'archived'
-                    ? a.archived
-                    : !a.archived && (tab === 'tool' ? a.kind === 'tool' : a.kind !== 'tool'),
+                tab === 'all' ? true : !a.archived && (tab === 'tool' ? a.kind === 'tool' : a.kind !== 'tool'),
               )
               .map((a) => (
               <div
@@ -259,11 +253,11 @@ export default function AgentsPage() {
                   {!a.isParent && (
                     <button
                       onClick={() => {
-                        if (window.confirm(`归档「${a.name}」？历史消息保留，可用同名重建。`)) void archiveAgent(a.id)
+                        if (window.confirm(`删除「${a.name}」？\n该智能体将彻底删除：与它的单聊会话（含消息）、群成员身份一并移除，不可恢复。`)) void deleteAgent(a.id)
                       }}
                       className={`${btnGhost} text-xs text-red-400`}
                     >
-                      归档
+                      删除
                     </button>
                   )}
                 </div>

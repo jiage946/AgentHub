@@ -478,6 +478,21 @@ export function updateAgent(id: string, patch: AgentInput): AgentDto {
 }
 
 /** 归档（软删除）。历史消息保留；引用该智能体的会话不再由其应答。 */
+/** 彻底删除智能体：单聊整段删除、群聊移出成员、CLI 会话映射清除 */
+export function deleteAgentHard(id: string) {
+  const a = getAgentRaw(id)
+  if (a.isParent) throw badRequest('主智能体不能删除')
+  const convIds = (db.prepare('SELECT conversation_id FROM group_members WHERE agent_id = ?').all(id) as Row[]).map((r) => String(r.conversation_id))
+  for (const cid of convIds) {
+    const conv = db.prepare('SELECT kind FROM conversations WHERE id = ?').get(cid) as Row | undefined
+    if (!conv) continue
+    if (String(conv.kind) === 'dm') deleteConversation(cid)
+    else db.prepare('DELETE FROM group_members WHERE conversation_id = ? AND agent_id = ?').run(cid, id)
+  }
+  db.prepare('DELETE FROM cli_sessions WHERE agent_id = ?').run(id)
+  db.prepare('DELETE FROM agents WHERE id = ?').run(id)
+}
+
 export function archiveAgent(id: string) {
   const a = getAgentRaw(id)
   if (a.isParent) throw badRequest('主智能体不能归档')

@@ -248,7 +248,7 @@ export function registerApi(app: FastifyInstance) {
   })
   app.patch('/api/agents/:id', (req) => store.updateAgent((req.params as any).id, (req.body ?? {}) as any))
   app.delete('/api/agents/:id', (req) => {
-    store.archiveAgent((req.params as any).id)
+    store.deleteAgentHard((req.params as any).id)
     return { ok: true }
   })
 

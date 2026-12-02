@@ -60,7 +60,7 @@ interface State {
   createAgent: (input: AgentInput) => Promise<AgentDto | null>
   toggleAgentFavorite: (a: AgentDto) => Promise<void>
   updateAgent: (id: string, patch: AgentInput) => Promise<boolean>
-  archiveAgent: (id: string) => Promise<void>
+  deleteAgent: (id: string) => Promise<void>
   createGroup: (title: string, agentIds: string[]) => Promise<import('../../shared/protocol.ts').ConversationDto | null>
   inviteMember: (convId: string, agentId: string) => Promise<void>
   kickMember: (convId: string, agentId: string) => Promise<void>
@@ -226,12 +226,13 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  archiveAgent: async (id) => {
+  deleteAgent: async (id) => {
     try {
       await api.agents.archive(id)
       await get().refreshStatic()
+      get().showToast('已删除', 'info')
     } catch (e: any) {
-      get().showToast(e?.message ?? '归档失败', 'error')
+      get().showToast(e?.message ?? '删除失败', 'error')
     }
   },
 
