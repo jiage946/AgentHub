@@ -559,3 +559,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 反馈：主智能体不该被当作工具，编辑弹窗里的「类型（角色/工具）」选择应隐藏（后端区才是该给的）。
 - 实现：AgentsPage 编辑器类型区加 `!isParentEdit` 守卫；顺带清理 v0.39.0 遗留的后端区块多余 `{( … )}` 包裹（改为直接渲染）。服务端本就把父 kind 恒置 role，无行为变化。
 - 实测：主智能体弹窗无"类型"、有"后端"；普通智能体（DSH）仍显示"类型" ✓。
+
+## v0.39.2 CLI 后端提示文案纠错
+
+- 反馈：Codex/Claude 卡片提示"需已登录或 OPENAI_API_KEY/ANTHROPIC_API_KEY"——实际本部署通过 Agent Hub 配置的模型网关运行（codex 注入临时 model_provider、claude 注入 ANTHROPIC_BASE_URL/AUTH_TOKEN），无需登录。
+- 修复：两处 hint 改为"自动接入 Agent Hub 配置的模型，无需登录"。GET /api/cli-backends 实测返回新文案 ✓。
