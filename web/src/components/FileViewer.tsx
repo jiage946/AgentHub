@@ -35,7 +35,7 @@ export function fileUrl(absPath: string): string {
   return encodeURI(absPath)
 }
 
-const RAW_RE = /(?<!\]\()(?<!\]\()\/(?:workspaces|uploads)\/[^\s`'"()\[\]<>，。；：！？、（）【】{}|]+|\/app\/server\/data\/uploads\/[^\s`'"()\[\]<>，。；：！？、（）【】{}|]+/g
+const RAW_RE = /(?<!\]\()(?<![\w/:])\/(?:workspaces|uploads)\/[^\s`'\"()\[\]<>，。；：！？、（）【】{}|]+|(?<![\w/:])\/app\/server\/data\/uploads\/[^\s`'\"()\[\]<>，。；：！？、（）【】{}|]+/g
 
 function stripPunct(p: string): string {
   return p.replace(/[.,;:!?*"']+$/, '')
@@ -72,7 +72,7 @@ export function splitWithChips(text: string): React.ReactNode[] {
 /** react-markdown 的 a 组件：file: → 预览卡片；普通链接 → 新标签 */
 export function SmartAnchor({ href, children, ...rest }: any) {
   if (typeof href === 'string' && href.startsWith('file:')) {
-    let p = href.slice(5)
+    let p = href.slice(5).replace(/^\/+/, '/')
     try {
       p = decodeURI(p)
     } catch {
