@@ -125,6 +125,77 @@ export function registerApi(app: FastifyInstance) {
   app.get('/api/cli-backends', () => listCliBackends())
 
   // ---------- 技能（输入框 / 唤起） ----------
+  // 工作区 HTML 作品一览（供侧栏「网页」面板）
+  const WS_HTML_SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '__pycache__', '.venv', 'target'])
+  app.get('/api/ws-html', () => {
+    const root = '/workspaces'
+    const out: Array<{ path: string; name: string; dir: string; mtime: number; size: number }> = []
+    let budget = 4000
+    const walk = (dir: string, depth: number) => {
+      if (budget-- <= 0 || depth > 4) return
+      let entries: import('node:fs').Dirent[]
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const e of entries) {
+        if (budget-- <= 0) return
+        const full = dir + '/' + e.name
+        if (e.isDirectory()) {
+          if (e.name.startsWith('.') || WS_HTML_SKIP.has(e.name)) continue
+          walk(full, depth + 1)
+        } else if (/\.html?$/i.test(e.name)) {
+          try {
+            const st = fs.statSync(full)
+            out.push({ path: full, name: e.name, dir: path.dirname(full), mtime: st.mtimeMs, size: st.size })
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    }
+    walk(root, 0)
+    out.sort((a, b) => b.mtime - a.mtime)
+    return out.slice(0, 100)
+  })
+
+  // 内嵌查看工作区文件（浏览器直接渲染 HTML；相对资源按同前缀解析）
+  const VIEW_MIME: Record<string, string> = {
+    '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
+    '.csv': 'text/csv; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.webm': 'video/webm',
+    '.woff': 'font/woff', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.xml': 'text/xml; charset=utf-8',
+    '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
+  }
+  app.get('/ws-view/*', (req, reply) => {
+    const rel = decodeURIComponent(String((req.params as any)['*'] ?? ''))
+    const norm = path.normalize('/' + rel)
+    if (norm !== '/workspaces' && !norm.startsWith('/workspaces/')) {
+      reply.code(403)
+      return { error: 'forbidden' }
+    }
+    if (!fs.existsSync(norm) || !fs.statSync(norm).isFile()) {
+      reply.code(404)
+      return { error: 'not found' }
+    }
+    const mime = VIEW_MIME[path.extname(norm).toLowerCase()]
+    if (!mime) {
+      reply.code(415)
+      return { error: '不支持预览此类型' }
+    }
+    if (fs.statSync(norm).size > 50 * 1024 * 1024) {
+      reply.code(413)
+      return { error: '文件过大' }
+    }
+    reply.header('content-type', mime)
+    reply.header('cache-control', 'no-cache')
+    reply.header('x-content-type-options', 'nosniff')
+    return reply.send(fs.createReadStream(norm))
+  })
+
   app.get('/api/workspaces/meta', () => ({ aliases: store.listWorkspaceMeta() }))
   app.patch('/api/workspaces/meta', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>

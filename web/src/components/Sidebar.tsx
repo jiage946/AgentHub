@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store.ts'
 import { USER_MEMBER, type AgentDto, type ConversationDto } from '../../../shared/protocol.ts'
 import NewGroupDialog from './NewGroupDialog.tsx'
+import WebPagesModal from './WebPagesModal.tsx'
 
 function timeAgo(ts?: number | null): string {
   if (!ts) return ''
@@ -43,6 +44,7 @@ export default function Sidebar() {
   const renameWorkspace = useStore((s) => s.renameWorkspace)
   const [wsMenu, setWsMenu] = useState<string | null>(null)
   const [showNewGroup, setShowNewGroup] = useState(false)
+  const [showPages, setShowPages] = useState(false)
   const [collapsed, setCollapsed] = useState<{ chat: boolean; ws: boolean; groups: Record<string, boolean> }>({ chat: false, ws: false, groups: {} })
 
   // 工作区会话按目录路径分组；普通聊天为其余会话
@@ -207,6 +209,12 @@ export default function Sidebar() {
 
       <div className="border-t border-white/5 p-2">
         <button
+          onClick={() => setShowPages(true)}
+          className="mb-1 w-full rounded-lg px-3 py-2 text-left hover:bg-white/5"
+        >
+          🌐 网页
+        </button>
+        <button
           onClick={() => setView('agents')}
           className={`mb-1 w-full rounded-lg px-3 py-2 text-left ${
             view === 'agents' ? 'bg-white/10' : 'hover:bg-white/5'
@@ -225,6 +233,7 @@ export default function Sidebar() {
         <div className="px-2 pt-2 text-[10px] text-slate-600">{appVersion ? `v${appVersion}` : 'Agent Hub'} · 本地单人版</div>
       </div>
       {showNewGroup && <NewGroupDialog onClose={() => setShowNewGroup(false)} />}
+      {showPages && <WebPagesModal onClose={() => setShowPages(false)} />}
     </aside>
   )
 }

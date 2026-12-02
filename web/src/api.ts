@@ -77,6 +77,7 @@ export const api = {
     del: (id: string) => http<{ ok: boolean }>(`/api/skills/${id}`, { method: 'DELETE' }),
   },
 
+  wsHtml: () => http<Array<{ path: string; name: string; dir: string; mtime: number; size: number }>>('/api/ws-html'),
   workspaceMeta: () => http<{ aliases: Record<string, string> }>('/api/workspaces/meta'),
   setWorkspaceAlias: (path: string, alias: string) =>
     http<{ path: string; alias: string }>('/api/workspaces/meta', { method: 'PATCH', body: JSON.stringify({ path, alias }) }),

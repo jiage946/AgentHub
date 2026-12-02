@@ -314,3 +314,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 症状：手机上智能体卡片的 聊天/编辑/归档 不见了。
 - 根因：按钮样式 `opacity-0 group-hover:opacity-100`——触屏无 hover 态，永远隐藏。同类还有侧栏会话行的 ✕ 与群成员移除的 ✕（`hidden group-hover:block`）。
 - 修复：三处全部改为常驻可见。教训：这个项目的主战场是手机浏览器，任何 hover 才出现的控件都等于没有；新 UI 一律默认可见，用颜色/尺寸表达层级。
+
+## v0.27.0 侧栏「网页」面板（工作区 HTML 一键打开）
+
+- 需求：主智能体常生成 HTML 作品（鹈鹕骑行动画等），用户没处点开看。
+- 服务端：GET /api/ws-html 递归扫 /workspaces 的 .html/.htm（深度≤4、跳过隐藏/node_modules 等、4000 条目预算、mtime 倒序取前 100）；GET /ws-view/* 内嵌文件服务——路径 normalize 后必须落在 /workspaces 内（越狱 404），MIME 白名单（html/图片/音视频/字体/wasm/gltf 等，页面相对资源同前缀可解析），≤50MB。
+- 前端：侧栏底部「🌐 网页」→ WebPagesModal（列表：名称/目录/相对时间/大小 + 关键词过滤 + ↻ 重扫），点击 window.open('/ws-view'+encodeURI(path))。
+- 实测：面板列出 pelican-bicycle.html 与 godot 的 index.html；鹈鹕页在新标签完整渲染（含滑杆交互）；/../etc/passwd 越狱返回 404。
