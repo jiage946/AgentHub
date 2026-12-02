@@ -525,3 +525,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 实现：新表 known_workspaces(path,last_used)。注册点：setConversationCli（会话设工作区）、createAgent/updateAgent（CLI 智能体配工作区）；启动时从 conversations/agents/workspace_meta 回填历史目录（INSERT OR IGNORE）。GET /api/workspaces/meta 附带 known；POST /api/workspaces/known/remove 移除记录（磁盘不动）。
 - 侧栏：会话分组 ∪ known 目录；空分组渲染「＋ 在此工作区新建对话」（store.newDmInWorkspace：建主智能体 DM + cli-mode dsh + 该路径）；空分组 ⋯ 菜单为「➖ 从侧栏移除」，非空仍是「删除该工作区的会话」。新建群/智能体表单的"已有"芯片也纳入 known。
 - 实测：启动回填 6 个历史目录 ✓；点新建→DM 落库 ws=/workspaces/save-test2 ✓；删会话目录仍在 ✓；空目录菜单➖移除后 API 与侧栏同步消失 ✓。
+
+## v0.38.0 白天/黑夜主题
+
+- 全局改造：所有组件颜色从硬编码（hex 深色面、slate 文本、white/黑 alpha）重映射为 CSS 变量令牌（脚本机械替换 530+ 处，正则覆盖 text-slate-*、text-{indigo,emerald,amber,red}-{100-400}、border-white/*、bg-white/*、bg-black/*、bg-[#…] 七类）。
+- 令牌：index.css 定义 :root/[data-theme=dark]（原配色，默认）与 [data-theme=light]（浅灰面+白卡+深色文本+加深强调字色）；color-scheme 同步（原生控件/滚动条/键盘）；prose-invert 在浅色下整体翻回深色系。实色按钮（indigo-600 等）两主题通用保留。
+- 切换：src/theme.ts（auto/dark/light，localStorage ah.theme，auto 监听 prefers-color-scheme）；index.html 首帧前内联脚本落 data-theme（防闪屏）+ meta theme-color 跟随（手机状态栏变色）；侧栏底部三档分段控件（🌗跟随/☀️白天/🌙黑夜）。
+- 实测：跟随系统自动进入浅色（截图核对）；切黑夜+刷新持久化 ✓；设置页/侧栏/输入器浅色渲染正常 ✓。

@@ -148,7 +148,7 @@ export function FileChip({ absPath }: { absPath: string }) {
       openViewer(u, name, absPath)
     }}
       title={absPath + '\n点击在侧栏预览'}
-      className="mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/10 px-2 py-1 align-middle text-xs text-indigo-200 transition-colors hover:border-indigo-400/60 hover:bg-indigo-500/20"
+      className="mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/10 px-2 py-1 align-middle text-xs text-[var(--accent-tx)] transition-colors hover:border-indigo-400/60 hover:bg-indigo-500/20"
     >
       <span className="shrink-0">{KIND_ICON[kind]}</span>
       <span className="truncate font-mono">{name}</span>
@@ -228,9 +228,9 @@ export function FileViewerPanel() {
   if (!viewer) return null
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/40" onClick={closeViewer}>
+    <div className="fixed inset-0 z-40 flex justify-end bg-[var(--overlay)]" onClick={closeViewer}>
       <div
-        className="relative flex h-full flex-col border-l border-white/10 bg-[#10151d] shadow-2xl"
+        className="relative flex h-full flex-col border-l border-[var(--line)] bg-[var(--bg-panel)] shadow-2xl"
         style={{ width: Math.min(width, Math.round(window.innerWidth * 0.96)) }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -244,7 +244,7 @@ export function FileViewerPanel() {
           className="absolute -left-1 top-0 z-10 h-full w-2.5 cursor-col-resize touch-none hover:bg-indigo-400/30 active:bg-indigo-400/50"
           title="拖动调整宽度"
         />
-        <div className="flex items-center gap-2 border-b border-white/5 px-4 py-3">
+        <div className="flex items-center gap-2 border-b border-[var(--line-soft)] px-4 py-3">
           <span>{KIND_ICON[kind]}</span>
           <span className="min-w-0 flex-1 truncate text-sm font-medium" title={viewer.path || pathFromUrl(viewer.url)}>
             {viewer.name}
@@ -260,15 +260,15 @@ export function FileViewerPanel() {
               })
             }}
             title="复制完整路径"
-            className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5"
+            className="shrink-0 rounded-md border border-[var(--line)] px-2 py-1 text-xs text-[var(--tx-dim)] hover:bg-[var(--hover)]"
           >
             {copied ? '✓ 已复制' : '📋 路径'}
           </button>
-          <button onClick={closeViewer} className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5">
+          <button onClick={closeViewer} className="shrink-0 rounded-md border border-[var(--line)] px-2 py-1 text-xs text-[var(--tx-dim)] hover:bg-[var(--hover)]">
             ✕ 关闭
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto bg-black/20 p-3">
+        <div className="min-h-0 flex-1 overflow-auto bg-[var(--sunk)] p-3">
           {kind === 'image' && (
             <img src={viewer.url} alt={viewer.name} onClick={() => openLightbox(viewer.url)} className="mx-auto max-h-full cursor-zoom-in rounded-lg" title="点击放大" />
           )}
@@ -282,17 +282,17 @@ export function FileViewerPanel() {
           {(kind === 'web' || kind === 'pdf') && <iframe src={viewer.url} title={viewer.name} className="h-full w-full rounded-lg border-0 bg-white" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" />}
           {kind === 'doc' &&
             (loading ? (
-              <div className="py-10 text-center text-xs text-slate-500">加载中…</div>
+              <div className="py-10 text-center text-xs text-[var(--tx-mute)]">加载中…</div>
             ) : (
-              <div className="md prose prose-invert prose-sm max-w-none break-words rounded-lg bg-[#141a23] p-4">
+              <div className="md prose prose-invert prose-sm max-w-none break-words rounded-lg bg-[var(--bg-card)] p-4">
                 {/\.(md|markdown)$/i.test(viewer.url) ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{text ?? ''}</ReactMarkdown> : <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">{text}</pre>}
               </div>
             ))}
           {kind === 'file' && (
-            <div className="flex flex-col items-center gap-4 pt-16 text-sm text-slate-400">
+            <div className="flex flex-col items-center gap-4 pt-16 text-sm text-[var(--tx-dim)]">
               <span className="text-5xl">📎</span>
               此类型暂不支持内嵌预览
-              <a href={viewer.url} target="_blank" rel="noopener" className="rounded-lg border border-white/10 px-3 py-1.5 text-xs hover:bg-white/5">
+              <a href={viewer.url} target="_blank" rel="noopener" className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs hover:bg-[var(--hover)]">
                 在新标签打开 ↗
               </a>
             </div>

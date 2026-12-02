@@ -5,7 +5,7 @@ import { USER_MEMBER } from '../../../shared/protocol.ts'
 import type { ConversationDto } from '../../../shared/protocol.ts'
 
 const inputCls =
-  'w-full rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-xs outline-none focus:border-indigo-500/50'
+  'w-full rounded-md border border-[var(--line)] bg-[var(--overlay)] px-2 py-1.5 text-xs outline-none focus:border-indigo-500/50'
 
 function MemberAvatar({ avatar, name }: { avatar: string; name: string }) {
   const lp = useLongPress(() => mentionAgent(name))
@@ -52,9 +52,9 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
   }
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-l border-white/5 bg-[#0e1218]">
-      <div className="flex items-center gap-2 border-b border-white/5 px-4 py-3">
-        <span className="text-xs font-semibold text-slate-400">群设置</span>
+    <aside className="flex w-60 shrink-0 flex-col border-l border-[var(--line-soft)] bg-[var(--bg-side)]">
+      <div className="flex items-center gap-2 border-b border-[var(--line-soft)] px-4 py-3">
+        <span className="text-xs font-semibold text-[var(--tx-dim)]">群设置</span>
         <button
           onClick={() => {
             setPicked(new Set())
@@ -62,7 +62,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
           }}
           disabled={candidates.length === 0}
           title={candidates.length === 0 ? '没有可邀请的智能体' : '邀请成员进群'}
-          className="ml-auto rounded-md border border-white/10 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-white/5 disabled:opacity-40"
+          className="ml-auto rounded-md border border-[var(--line)] px-2 py-0.5 text-[11px] text-[var(--tx)] hover:bg-[var(--hover)] disabled:opacity-40"
         >
           ＋ 邀请
         </button>
@@ -72,14 +72,14 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
             setSkillsOpen(true)
           }}
           title="群技能：勾选后群成员在本群免 / 直接带上这些技能"
-          className="rounded-md border border-white/10 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-white/5"
+          className="rounded-md border border-[var(--line)] px-2 py-0.5 text-[11px] text-[var(--tx)] hover:bg-[var(--hover)]"
         >
           ⚡ 技能{((settings.skillIds?.length ?? 0) > 0 && ` (${settings.skillIds!.length})`) || ''}
         </button>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-3 text-xs">
         <div>
-          <div className="mb-1 text-slate-500">群名称</div>
+          <div className="mb-1 text-[var(--tx-mute)]">群名称</div>
           <input
             className={inputCls}
             defaultValue={conv.title ?? ''}
@@ -92,10 +92,10 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
         </div>
 
         <div>
-          <div className="mb-1.5 text-slate-500">成员（{conv.members.length}）</div>
+          <div className="mb-1.5 text-[var(--tx-mute)]">成员（{conv.members.length}）</div>
           <div className="space-y-1">
             {conv.members.map((m) => (
-              <div key={m.agentId} className="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-white/5">
+              <div key={m.agentId} className="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-[var(--hover)]">
                 {m.agentId === USER_MEMBER ? (
                   <span className="select-none text-base">{m.avatar}</span>
                 ) : (
@@ -104,7 +104,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{m.name}</span>
                   {m.agentId !== USER_MEMBER && (
-                    <span className="block truncate text-[10px] text-slate-600">
+                    <span className="block truncate text-[10px] text-[var(--tx-faint)]">
                       {agents.find((a) => a.id === m.agentId)?.tagline}
                     </span>
                   )}
@@ -115,7 +115,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
                     onClick={() => {
                       if (window.confirm(`把「${m.name}」移出群聊？`)) void kickMember(conv.id, m.agentId)
                     }}
-                    className="text-slate-500 hover:text-red-400"
+                    className="text-[var(--tx-mute)] hover:text-[var(--danger-tx)]"
                   >
                     ✕
                   </button>
@@ -126,7 +126,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
         </div>
 
         <div>
-          <div className="mb-1 text-slate-500">驱动模式</div>
+          <div className="mb-1 text-[var(--tx-mute)]">驱动模式</div>
           <label className="flex cursor-pointer items-center gap-1.5 py-0.5">
             <input
               type="radio"
@@ -148,24 +148,24 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
         </div>
 
 
-        <p className="leading-relaxed text-[10px] text-slate-600">
+        <p className="leading-relaxed text-[10px] text-[var(--tx-faint)]">
           提示：@提及模式下，消息里写 @成员名 才会被应答；@所有人 按名单顺序接话；不带 @ 的消息只作为群上下文保留。自动接话是自由模式：每条消息（包括群成员刚说的话）都会让所有成员重新读一遍会话、自行决定开不开口——可能多人同时接话，也会互相接龙；没人接话时自然结束。若你在找大家而无人接，最久没说话的那位会兜底回应。想叫停：把驱动模式切到 @提及，当前一轮说完后就停。生成期间你可以继续发言，消息会排队按序处理。
         </p>
       </div>
 
       {skillsOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-xl border border-white/10 bg-[#141a23] p-4">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[var(--overlay)] p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[var(--line)] bg-[var(--bg-card)] p-4">
             <h3 className="mb-1 text-sm font-semibold">群技能</h3>
-            <p className="mb-3 text-[10px] leading-relaxed text-slate-500">勾选后群成员在本群发言时自动带上这些技能指令，无需输入 /。基本技能所有会话本就生效。</p>
+            <p className="mb-3 text-[10px] leading-relaxed text-[var(--tx-mute)]">勾选后群成员在本群发言时自动带上这些技能指令，无需输入 /。基本技能所有会话本就生效。</p>
             {skillPool.filter((sk) => !sk.isBasic).length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500">还没有可勾选的技能（设置页可创建）</p>
+              <p className="py-6 text-center text-xs text-[var(--tx-mute)]">还没有可勾选的技能（设置页可创建）</p>
             ) : (
-              <div className="max-h-72 overflow-y-auto rounded-lg border border-white/10">
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-[var(--line)]">
                 {skillPool
                   .filter((sk) => !sk.isBasic)
                   .map((sk) => (
-                    <label key={sk.id} className="flex cursor-pointer items-center gap-3 border-b border-white/5 px-3 py-2 last:border-0 hover:bg-white/5">
+                    <label key={sk.id} className="flex cursor-pointer items-center gap-3 border-b border-[var(--line-soft)] px-3 py-2 last:border-0 hover:bg-[var(--hover)]">
                       <input
                         type="checkbox"
                         checked={skillPick.has(sk.id)}
@@ -181,7 +181,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
                       <span className="select-none">{sk.emoji}</span>
                       <span className="min-w-0">
                         <span className="font-medium">/{sk.name}</span>
-                        <span className="block truncate text-xs text-slate-500">{sk.description || '（无简介）'}</span>
+                        <span className="block truncate text-xs text-[var(--tx-mute)]">{sk.description || '（无简介）'}</span>
                       </span>
                     </label>
                   ))}
@@ -197,7 +197,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
               >
                 确定{skillPick.size > 0 ? `（${skillPick.size}）` : '（清空）'}
               </button>
-              <button onClick={() => setSkillsOpen(false)} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/5">
+              <button onClick={() => setSkillsOpen(false)} className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-sm text-[var(--tx)] hover:bg-[var(--hover)]">
                 取消
               </button>
             </div>
@@ -206,24 +206,24 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
       )}
 
       {inviteOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-xl border border-white/10 bg-[#141a23] p-4">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[var(--overlay)] p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[var(--line)] bg-[var(--bg-card)] p-4">
             <h3 className="mb-3 text-sm font-semibold">邀请成员进群</h3>
             {candidates.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500">所有智能体都已在群里</p>
+              <p className="py-6 text-center text-xs text-[var(--tx-mute)]">所有智能体都已在群里</p>
             ) : (
-              <div className="max-h-72 overflow-y-auto rounded-lg border border-white/10">
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-[var(--line)]">
                 {candidates.map((a) => (
                   <label
                     key={a.id}
-                    className="flex cursor-pointer items-center gap-3 border-b border-white/5 px-3 py-2 last:border-0 hover:bg-white/5"
+                    className="flex cursor-pointer items-center gap-3 border-b border-[var(--line-soft)] px-3 py-2 last:border-0 hover:bg-[var(--hover)]"
                   >
                     <input type="checkbox" checked={picked.has(a.id)} onChange={() => toggle(a.id)} />
                     <span className="select-none text-lg">{a.avatar}</span>
                     <span className="min-w-0">
                       <span className="font-medium">{a.name}</span>
-                      {a.isParent && <span className="ml-1.5 rounded bg-indigo-500/20 px-1 py-0.5 text-[10px] text-indigo-300">主</span>}
-                      <span className="block truncate text-xs text-slate-500">{a.tagline || '（无简介）'}</span>
+                      {a.isParent && <span className="ml-1.5 rounded bg-indigo-500/20 px-1 py-0.5 text-[10px] text-[var(--accent-tx)]">主</span>}
+                      <span className="block truncate text-xs text-[var(--tx-mute)]">{a.tagline || '（无简介）'}</span>
                     </span>
                   </label>
                 ))}
@@ -237,7 +237,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
               >
                 {busy ? '邀请中…' : picked.size ? `确认邀请（${picked.size}）` : '确认邀请'}
               </button>
-              <button onClick={() => setInviteOpen(false)} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/5">
+              <button onClick={() => setInviteOpen(false)} className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-sm text-[var(--tx)] hover:bg-[var(--hover)]">
                 取消
               </button>
             </div>

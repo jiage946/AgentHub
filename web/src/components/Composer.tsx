@@ -218,24 +218,24 @@ export default function Composer() {
   }
 
   return (
-    <div className="relative border-t border-white/5 bg-[#0d1117] px-4 py-3">
+    <div className="relative border-t border-[var(--line-soft)] bg-[var(--bg-side)] px-4 py-3">
       <div className="mx-auto max-w-[1536px]">
         {isParentDm && conv && (
           <div className="mb-1.5">
             <RunModeChip conv={conv} />
           </div>
         )}
-        <div className="rounded-2xl border border-white/10 bg-[#121722] transition-colors focus-within:border-indigo-400/40">
+        <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-panel)] transition-colors focus-within:border-indigo-400/40">
           {attachments.length > 0 && (
             <div className="flex flex-wrap gap-2 px-3 pt-3">
               {attachments.map((a, i) => (
-                <div key={a.url} className="relative flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 py-1 pl-1 pr-7">
+                <div key={a.url} className="relative flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--hover)] py-1 pl-1 pr-7">
                   <img src={a.url} alt={a.name} className="h-12 w-12 rounded object-cover" />
-                  <span className="max-w-[160px] truncate text-xs text-slate-300">{a.name}</span>
+                  <span className="max-w-[160px] truncate text-xs text-[var(--tx)]">{a.name}</span>
                   <button
                     title="移除"
                     onClick={() => setAttachments((list) => list.filter((_, j) => j !== i))}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-red-400"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[var(--tx-mute)] hover:text-[var(--danger-tx)]"
                   >
                     ✕
                   </button>
@@ -245,8 +245,8 @@ export default function Composer() {
           )}
           <div className="relative">
             {slashOpen && (
-              <div ref={slashMenu} className="absolute bottom-full left-2 z-30 mb-2 max-h-72 w-80 overflow-y-auto rounded-lg border border-white/10 bg-[#161b24] py-1 shadow-2xl">
-                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-slate-500">技能</div>
+              <div ref={slashMenu} className="absolute bottom-full left-2 z-30 mb-2 max-h-72 w-80 overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--bg-pop)] py-1 shadow-2xl">
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--tx-mute)]">技能</div>
                 {skillMatches.map((sk, k) => (
                   <button
                     key={sk.id}
@@ -254,19 +254,19 @@ export default function Composer() {
                       e.preventDefault()
                       pickSkill(sk.name)
                     }}
-                    className={`flex w-full items-start gap-2.5 px-3 py-2 text-left ${k === idx ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
+                    className={`flex w-full items-start gap-2.5 px-3 py-2 text-left ${k === idx ? 'bg-indigo-500/20' : 'hover:bg-[var(--hover)]'}`}
                   >
                     <span className="select-none pt-0.5 text-base">{sk.emoji}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{sk.favorite ? '★ ' : ''}/{sk.name}</span>
-                      {sk.description && <span className="block truncate text-xs text-slate-500">{sk.description}</span>}
+                      {sk.description && <span className="block truncate text-xs text-[var(--tx-mute)]">{sk.description}</span>}
                     </span>
                   </button>
                 ))}
               </div>
             )}
             {open && (
-              <div className="absolute bottom-full left-2 z-30 mb-2 w-64 overflow-hidden rounded-lg border border-white/10 bg-[#161b24] shadow-xl">
+              <div className="absolute bottom-full left-2 z-30 mb-2 w-64 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--bg-pop)] shadow-xl">
                 {suggestions.map((m, k) => (
                   <button
                     key={m.agentId}
@@ -274,7 +274,7 @@ export default function Composer() {
                       e.preventDefault()
                       pick(m.name)
                     }}
-                    className={`flex w-full items-center gap-2 px-3 py-2 text-left ${k === idx ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
+                    className={`flex w-full items-center gap-2 px-3 py-2 text-left ${k === idx ? 'bg-indigo-500/20' : 'hover:bg-[var(--hover)]'}`}
                   >
                     <span className="select-none">{m.avatar}</span>
                     <span className="truncate">{m.name}</span>
@@ -355,7 +355,7 @@ export default function Composer() {
                       : '输入消息 · / 使用技能 · Enter 发送 · Shift+Enter 换行'
                     : '请先在左侧选择或新建一个会话'
               }
-              className="block max-h-48 min-h-[52px] w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-sm leading-relaxed outline-none placeholder:text-slate-600"
+              className="block max-h-48 min-h-[52px] w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-sm leading-relaxed outline-none placeholder:text-[var(--tx-faint)]"
             />
           </div>
           <div className="flex items-center gap-1 px-2 pb-2">
@@ -363,7 +363,7 @@ export default function Composer() {
               onClick={() => activeId && void newSessionLike(activeId)}
               disabled={!activeId || !connected}
               title="开一个新会话：群成员/智能体与工作区配置保持不变；新会话未开始，模式仍可调整"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-lg text-slate-400 hover:bg-white/5 disabled:opacity-40"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-lg text-[var(--tx-dim)] hover:bg-[var(--hover)] disabled:opacity-40"
             >
               ＋
             </button>
@@ -380,11 +380,11 @@ export default function Composer() {
               onClick={() => fileInput.current?.click()}
               disabled={uploading}
               title={uploading ? '上传中…' : '发送文件 / 图片（也可直接粘贴图片）'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-base text-slate-400 hover:bg-white/5 disabled:opacity-40"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-base text-[var(--tx-dim)] hover:bg-[var(--hover)] disabled:opacity-40"
             >
               {uploading ? '⏳' : '📎'}
             </button>
-            <span className="ml-1 hidden select-none text-[10px] text-slate-600 md:block">Enter 发送 · Shift+Enter 换行 · / 技能</span>
+            <span className="ml-1 hidden select-none text-[10px] text-[var(--tx-faint)] md:block">Enter 发送 · Shift+Enter 换行 · / 技能</span>
             <div className="flex-1" />
             <button
               onClick={doSend}
@@ -399,7 +399,7 @@ export default function Composer() {
           </div>
         </div>
         {connected && !configured && (
-          <div className="mt-1.5 text-right text-[10px] text-amber-400/80">先在「设置」中配置提供商与默认模型</div>
+          <div className="mt-1.5 text-right text-[10px] text-[var(--warn-tx)]/80">先在「设置」中配置提供商与默认模型</div>
         )}
       </div>
     </div>

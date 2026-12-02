@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { api } from './api.ts'
 import { wsClient } from './ws.ts'
+import { applyTheme, getThemePref, type ThemePref } from './theme.ts'
 import type {
   AgentDto,
   AgentInput,
@@ -44,6 +45,7 @@ interface State {
   bgTasks: Record<string, BgTaskDto>
   wsAliases: Record<string, string>
   wsKnown: string[]
+  themePref: ThemePref
   viewer: { url: string; name: string; path?: string } | null
 
   renameWorkspace: (path: string, alias: string) => Promise<void>
@@ -59,6 +61,7 @@ interface State {
   newDm: (agentId?: string | null) => Promise<void>
   newDmInWorkspace: (path: string) => Promise<void>
   removeKnownWorkspace: (path: string) => Promise<void>
+  setThemePref: (p: ThemePref) => void
   deleteConv: (id: string) => Promise<void>
   createAgent: (input: AgentInput) => Promise<AgentDto | null>
   toggleAgentFavorite: (a: AgentDto) => Promise<void>
@@ -124,6 +127,7 @@ export const useStore = create<State>((set, get) => ({
   bgTasks: {},
   wsAliases: {},
   wsKnown: [],
+  themePref: getThemePref(),
   viewer: null,
 
   setView: (view) => set({ view }),
@@ -205,6 +209,12 @@ export const useStore = create<State>((set, get) => ({
     } catch (e: any) {
       get().showToast(e?.message ?? '移除失败', 'error')
     }
+  },
+
+  setThemePref: (p) => {
+    localStorage.setItem('ah.theme', p)
+    applyTheme(p)
+    set({ themePref: p })
   },
 
   deleteConv: async (id) => {

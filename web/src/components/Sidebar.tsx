@@ -41,6 +41,8 @@ export default function Sidebar() {
   const deleteConv = useStore((s) => s.deleteConv)
   const wsAliases = useStore((s) => s.wsAliases)
   const wsKnown = useStore((s) => s.wsKnown)
+  const themePref = useStore((s) => s.themePref)
+  const setThemePref = useStore((s) => s.setThemePref)
   const newDmInWorkspace = useStore((s) => s.newDmInWorkspace)
   const removeKnownWorkspace = useStore((s) => s.removeKnownWorkspace)
   const renameWorkspace = useStore((s) => s.renameWorkspace)
@@ -78,15 +80,15 @@ export default function Sidebar() {
           void openConv(c.id)
         }}
         className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-lg py-2 pr-2.5 ${inGroup ? 'pl-5' : 'pl-2.5'} ${
-          active ? 'bg-white/10' : 'hover:bg-white/5'
+          active ? 'bg-[var(--hover2)]' : 'hover:bg-[var(--hover)]'
         }`}
       >
-        <span className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-white/10 text-base">
+        <span className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-[var(--hover2)] text-base">
           {c.kind === 'group' ? '👥' : (bot?.avatar ?? '🤖')}
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{c.title ?? '对话'}</div>
-          <div className="truncate text-xs text-slate-500">
+          <div className="truncate text-xs text-[var(--tx-mute)]">
             {c.lastMessagePreview ?? '（无消息）'}
             {c.lastMessageAt ? ` · ${timeAgo(c.lastMessageAt)}` : ''}
           </div>
@@ -97,7 +99,7 @@ export default function Sidebar() {
             e.stopPropagation()
             if (window.confirm('删除该会话及其全部消息？此操作不可恢复。')) void deleteConv(c.id)
           }}
-          className="text-slate-500 hover:text-red-400"
+          className="text-[var(--tx-mute)] hover:text-[var(--danger-tx)]"
         >
           ✕
         </button>
@@ -108,16 +110,16 @@ export default function Sidebar() {
   const sectionHeader = (key: 'chat' | 'ws', icon: string, label: string, count: number) => (
     <button
       onClick={() => setCollapsed((c0) => ({ ...c0, [key]: !c0[key] }))}
-      className="mb-0.5 flex w-full select-none items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-500 hover:bg-white/5 hover:text-slate-400"
+      className="mb-0.5 flex w-full select-none items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--tx-mute)] hover:bg-[var(--hover)] hover:text-[var(--tx-dim)]"
     >
       <span className={`inline-block transition-transform ${collapsed[key] ? '-rotate-90' : ''}`}>▾</span>
       <span>{icon} {label}</span>
-      <span className="ml-auto text-slate-600">{count}</span>
+      <span className="ml-auto text-[var(--tx-faint)]">{count}</span>
     </button>
   )
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-white/5 bg-[#0e1218]">
+    <aside className="flex w-60 shrink-0 flex-col border-r border-[var(--line-soft)] bg-[var(--bg-side)]">
       <div className="flex items-center gap-2 px-4 py-4">
         <span className="select-none text-xl">🤖</span>
         <span className="text-base font-semibold tracking-wide">Agent Hub</span>
@@ -136,7 +138,7 @@ export default function Sidebar() {
         </button>
         <button
           onClick={() => setShowNewGroup(true)}
-          className="mt-1.5 w-full rounded-lg border border-white/10 px-3 py-2 text-left text-slate-300 transition-colors hover:bg-white/5"
+          className="mt-1.5 w-full rounded-lg border border-[var(--line)] px-3 py-2 text-left text-[var(--tx)] transition-colors hover:bg-[var(--hover)]"
         >
           👥 新建群聊
         </button>
@@ -154,7 +156,7 @@ export default function Sidebar() {
                   <div key={path} className="relative mb-1">
                     <div
                       title={path}
-                      className="mb-0.5 flex w-full select-none items-center gap-1.5 rounded-md px-3 py-1 text-[11px] text-slate-500 hover:bg-white/5 hover:text-slate-400"
+                      className="mb-0.5 flex w-full select-none items-center gap-1.5 rounded-md px-3 py-1 text-[11px] text-[var(--tx-mute)] hover:bg-[var(--hover)] hover:text-[var(--tx-dim)]"
                     >
                       <button onClick={() => setCollapsed((c0) => ({ ...c0, groups: { ...c0.groups, [path]: !c0.groups[path] } }))} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
                         <span className={`inline-block text-[9px] transition-transform ${fold ? '-rotate-90' : ''}`}>▾</span>
@@ -166,20 +168,20 @@ export default function Sidebar() {
                           setWsMenu(wsMenu === path ? null : path)
                         }}
                         title="工作区操作"
-                        className="shrink-0 rounded px-1.5 py-0.5 text-slate-500 hover:bg-white/10 hover:text-slate-300"
+                        className="shrink-0 rounded px-1.5 py-0.5 text-[var(--tx-mute)] hover:bg-[var(--hover2)] hover:text-[var(--tx)]"
                       >
                         ⋯
                       </button>
                     </div>
                     {wsMenu === path && (
-                      <div className="absolute right-2 top-7 z-30 w-44 overflow-hidden rounded-lg border border-white/10 bg-[#161b24] py-1 text-xs shadow-2xl" onMouseLeave={() => setWsMenu(null)}>
+                      <div className="absolute right-2 top-7 z-30 w-44 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--bg-pop)] py-1 text-xs shadow-2xl" onMouseLeave={() => setWsMenu(null)}>
                         <button
                           onClick={() => {
                             setWsMenu(null)
                             const v = window.prompt(`为 ${path} 设置显示名（留空恢复目录名）：`, wsAliases[path] || '')
                             if (v !== null) void renameWorkspace(path, v.trim())
                           }}
-                          className="block w-full px-3 py-1.5 text-left text-slate-300 hover:bg-white/5"
+                          className="block w-full px-3 py-1.5 text-left text-[var(--tx)] hover:bg-[var(--hover)]"
                         >
                           ✏️ 重命名工作区
                         </button>
@@ -191,7 +193,7 @@ export default function Sidebar() {
                                 for (const c of list) void deleteConv(c.id)
                               }
                             }}
-                            className="block w-full px-3 py-1.5 text-left text-red-400 hover:bg-white/5"
+                            className="block w-full px-3 py-1.5 text-left text-[var(--danger-tx)] hover:bg-[var(--hover)]"
                           >
                             🗑 删除该工作区的会话
                           </button>
@@ -201,7 +203,7 @@ export default function Sidebar() {
                               setWsMenu(null)
                               if (window.confirm(`从侧栏移除「${wsAliases[path] || baseName(path)}」？\n（只移除目录记录，磁盘文件不动；之后有会话使用它会重新出现）`)) void removeKnownWorkspace(path)
                             }}
-                            className="block w-full px-3 py-1.5 text-left text-red-400 hover:bg-white/5"
+                            className="block w-full px-3 py-1.5 text-left text-[var(--danger-tx)] hover:bg-[var(--hover)]"
                           >
                             ➖ 从侧栏移除
                           </button>
@@ -215,9 +217,9 @@ export default function Sidebar() {
                         <button
                           onClick={() => void newDmInWorkspace(path)}
                           title={`在 ${path} 新建一个与主智能体的工作对话`}
-                          className="mb-0.5 flex w-full items-center gap-1.5 rounded-lg py-1.5 pl-6 pr-2 text-left text-xs text-slate-500 hover:bg-white/5 hover:text-indigo-300"
+                          className="mb-0.5 flex w-full items-center gap-1.5 rounded-lg py-1.5 pl-6 pr-2 text-left text-xs text-[var(--tx-mute)] hover:bg-[var(--hover)] hover:text-[var(--accent-tx)]"
                         >
-                          <span className="text-indigo-400">＋</span> 在此工作区新建对话
+                          <span className="text-[var(--undefined)]">＋</span> 在此工作区新建对话
                         </button>
                       ))}
                   </div>
@@ -229,16 +231,33 @@ export default function Sidebar() {
           {conversations.length > 0 && wsGroups.size > 0 && sectionHeader('chat', '💬', '普通聊天', chatConvs.length)}
           {!collapsed.chat && chatConvs.map((c) => row(c))}
           {conversations.length === 0 && (
-            <div className="px-3 py-6 text-center text-xs text-slate-600">还没有会话，点上方「新建对话」开始</div>
+            <div className="px-3 py-6 text-center text-xs text-[var(--tx-faint)]">还没有会话，点上方「新建对话」开始</div>
           )}
         </div>
       </div>
 
-      <div className="border-t border-white/5 p-2">
+      <div className="border-t border-[var(--line-soft)] p-2">
+        <div className="mb-1 flex items-center gap-1 rounded-lg bg-[var(--hover)] p-1" title="界面主题">
+          {(
+            [
+              ['auto', '🌗 跟随'],
+              ['light', '☀️ 白天'],
+              ['dark', '🌙 黑夜'],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              onClick={() => setThemePref(k)}
+              className={`flex-1 rounded-md px-1 py-1 text-[11px] transition ${themePref === k ? 'bg-[var(--bg-pop)] font-medium text-[var(--tx)] shadow-sm' : 'text-[var(--tx-mute)] hover:text-[var(--tx-dim)]'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <button
           onClick={() => setView('agents')}
           className={`mb-1 w-full rounded-lg px-3 py-2 text-left ${
-            view === 'agents' ? 'bg-white/10' : 'hover:bg-white/5'
+            view === 'agents' ? 'bg-[var(--hover2)]' : 'hover:bg-[var(--hover)]'
           }`}
         >
           🧩 智能体
@@ -246,12 +265,12 @@ export default function Sidebar() {
         <button
           onClick={() => setView('settings')}
           className={`mb-1 w-full rounded-lg px-3 py-2 text-left ${
-            view === 'settings' ? 'bg-white/10' : 'hover:bg-white/5'
+            view === 'settings' ? 'bg-[var(--hover2)]' : 'hover:bg-[var(--hover)]'
           }`}
         >
           ⚙️ 设置
         </button>
-        <button onClick={() => setShowTip(true)} className="w-full rounded-lg px-3 py-2 text-left hover:bg-white/5">
+        <button onClick={() => setShowTip(true)} className="w-full rounded-lg px-3 py-2 text-left hover:bg-[var(--hover)]">
           ☕ 打赏
         </button>
       </div>

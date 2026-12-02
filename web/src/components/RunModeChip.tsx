@@ -46,28 +46,28 @@ function PermChip({ conv }: { conv: ConversationDto }) {
         onClick={() => setOpen((v) => !v)}
         disabled={busy}
         title={`工作区权限：${permLabel(effective)}（${current ? '本会话设定' : '继承设置页默认'}）\n权限可随时调整，下一条消息生效`}
-        className="flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[11px] text-slate-400 transition hover:bg-white/5 disabled:opacity-50"
+        className="flex items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] transition hover:bg-[var(--hover)] disabled:opacity-50"
       >
         <span>🛡 {permLabel(effective)}</span>
-        {!current && <span className="text-[9px] text-slate-600">(默认)</span>}
+        {!current && <span className="text-[9px] text-[var(--tx-faint)]">(默认)</span>}
         <span className="text-[9px] opacity-60">▾</span>
       </button>
       {open && (
-        <div className="absolute bottom-full left-0 z-40 mb-2 w-56 rounded-xl border border-white/10 bg-[#161b24] p-1.5 text-xs shadow-2xl">
-          <div className="px-2 py-1 text-[10px] text-slate-500">工作区权限（随时可改，下一条消息生效）</div>
+        <div className="absolute bottom-full left-0 z-40 mb-2 w-56 rounded-xl border border-[var(--line)] bg-[var(--bg-pop)] p-1.5 text-xs shadow-2xl">
+          <div className="px-2 py-1 text-[10px] text-[var(--tx-mute)]">工作区权限（随时可改，下一条消息生效）</div>
           <button
             onClick={() => void pick(null)}
-            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${current === null ? 'bg-emerald-500/10 text-emerald-300' : 'hover:bg-white/5'}`}
+            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${current === null ? 'bg-emerald-500/10 text-[var(--ok-tx)]' : 'hover:bg-[var(--hover)]'}`}
           >
             继承默认
-            <span className="ml-auto text-[10px] text-slate-500">{permLabel(effective)}</span>
+            <span className="ml-auto text-[10px] text-[var(--tx-mute)]">{permLabel(effective)}</span>
             {current === null && <span>✓</span>}
           </button>
           {CLI_PERMISSION_OPTIONS.map((o) => (
             <button
               key={o.v}
               onClick={() => void pick(o.v)}
-              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${current === o.v ? 'bg-emerald-500/10 text-emerald-300' : 'hover:bg-white/5'}`}
+              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${current === o.v ? 'bg-emerald-500/10 text-[var(--ok-tx)]' : 'hover:bg-[var(--hover)]'}`}
               title={o.desc}
             >
               {o.label}
@@ -174,10 +174,10 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
       <div className="flex items-center gap-1.5">
         <div
           title={`本对话运行模式已锁定：${LABEL[active]} · ${conv.cliWorkspace ?? ''}\n模型：${conv.cliModel === 'self' ? 'CLI 自身账号' : conv.cliModel ? `Agent Hub 配置（${conv.cliModel.split('::')[1]}）` : `跟随全局默认${defaultModelLabel ? '（' + defaultModelLabel + '）' : ''}`}\n如需更换模式或工作区，请新建对话`}
-          className="flex cursor-default items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-emerald-300/70"
+          className="flex cursor-default items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2 py-1 text-[11px] text-[var(--ok-tx)]/70"
         >
           <span>🔒 ⌨ {LABEL[active]}</span>
-          <span className="max-w-40 truncate font-mono text-[10px] text-emerald-400/50">{short(conv.cliWorkspace ?? '')}</span>
+          <span className="max-w-40 truncate font-mono text-[10px] text-[var(--ok-tx)]/50">{short(conv.cliWorkspace ?? '')}</span>
         </div>
         <PermChip conv={conv} />
       </div>
@@ -192,14 +192,14 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
         title={active ? `本会话主智能体经 ${LABEL[active]} 回答，工作区：${conv.cliWorkspace}` : '主智能体运行模式：模型 API 或本机 CLI（带工作区）'}
         className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition ${
           active
-            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-            : 'border-white/10 text-slate-400 hover:bg-white/5'
+            ? 'border-emerald-500/40 bg-emerald-500/10 text-[var(--ok-tx)] hover:bg-emerald-500/20'
+            : 'border-[var(--line)] text-[var(--tx-dim)] hover:bg-[var(--hover)]'
         }`}
       >
         {active ? (
           <>
             <span>⌨ {LABEL[active]}</span>
-            <span className="max-w-40 truncate font-mono text-[10px] text-emerald-400/70">{short(conv.cliWorkspace ?? '')}</span>
+            <span className="max-w-40 truncate font-mono text-[10px] text-[var(--ok-tx)]/70">{short(conv.cliWorkspace ?? '')}</span>
           </>
         ) : (
           <span>💬 模型 API</span>
@@ -209,16 +209,16 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
       {active && <PermChip conv={conv} />}
 
       {open && (
-        <div className="absolute bottom-full left-0 z-40 mb-2 w-96 rounded-xl border border-white/10 bg-[#161b24] p-3 text-xs shadow-2xl">
-          <div className="mb-1.5 font-medium text-slate-300">主智能体运行模式（本对话第一条消息后锁定，要改请新建对话）</div>
+        <div className="absolute bottom-full left-0 z-40 mb-2 w-96 rounded-xl border border-[var(--line)] bg-[var(--bg-pop)] p-3 text-xs shadow-2xl">
+          <div className="mb-1.5 font-medium text-[var(--tx)]">主智能体运行模式（本对话第一条消息后锁定，要改请新建对话）</div>
           <div className="grid grid-cols-2 gap-1.5">
             <button
               disabled={busy}
               onClick={() => void apply(null)}
-              className={`rounded-lg border p-2 text-left transition ${!active ? 'border-indigo-500 bg-indigo-500/10' : 'border-white/10 hover:bg-white/5'}`}
+              className={`rounded-lg border p-2 text-left transition ${!active ? 'border-indigo-500 bg-indigo-500/10' : 'border-[var(--line)] hover:bg-[var(--hover)]'}`}
             >
               💬 模型 API
-              <div className="mt-0.5 text-[10px] text-slate-500">普通对话，可建智能体/拉群</div>
+              <div className="mt-0.5 text-[10px] text-[var(--tx-mute)]">普通对话，可建智能体/拉群</div>
             </button>
             {(['dsh', 'codex', 'claude'] as CliBackendKind[]).map((k) => {
               const info = backends?.find((b) => b.kind === k)
@@ -234,10 +234,10 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
                     const target = conv.cliWorkspace || (typed.startsWith('/') && typed.length > 1 ? typed : null)
                     if (target) void apply(k, target)
                   }}
-                  className={`rounded-lg border p-2 text-left transition ${on ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                  className={`rounded-lg border p-2 text-left transition ${on ? 'border-emerald-500 bg-emerald-500/10' : 'border-[var(--line)] hover:bg-[var(--hover)]'}`}
                 >
                   {EMOJI[k]} {LABEL[k]}
-                  <div className={`mt-0.5 text-[10px] ${info === null || info?.available ? 'text-emerald-400/80' : 'text-slate-500'}`}>
+                  <div className={`mt-0.5 text-[10px] ${info === null || info?.available ? 'text-[var(--ok-tx)]/80' : 'text-[var(--tx-mute)]'}`}>
                     {backends === null ? '检测中…' : info?.available ? `✓ ${info.version ?? '可用'}` : `✗ 未找到`}
                   </div>
                 </button>
@@ -245,15 +245,15 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
             })}
           </div>
 
-          <div className="mt-2 border-t border-white/5 pt-2">
-            <div className="mb-1 text-[10px] text-slate-500">
+          <div className="mt-2 border-t border-[var(--line-soft)] pt-2">
+            <div className="mb-1 text-[10px] text-[var(--tx-mute)]">
               工作区绝对路径（CLI 在其中读写文件、执行命令；改目录会重开该 CLI 会话）
             </div>
             <div className="flex gap-1.5">
               <input
                 value={ws}
                 onChange={(e) => setWs(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 font-mono text-[11px] outline-none focus:border-emerald-500/50"
+                className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--overlay)] px-2 py-1.5 font-mono text-[11px] outline-none focus:border-emerald-500/50"
               />
               <button
                 disabled={busy}
@@ -262,20 +262,20 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
               >
                 应用
               </button>
-              <button disabled={busy} onClick={() => void createAndUse()} title="创建该目录并切换过去" className="rounded-lg border border-white/10 px-2 py-1.5 text-[11px] text-slate-300 hover:bg-white/5 disabled:opacity-40">
+              <button disabled={busy} onClick={() => void createAndUse()} title="创建该目录并切换过去" className="rounded-lg border border-[var(--line)] px-2 py-1.5 text-[11px] text-[var(--tx)] hover:bg-[var(--hover)] disabled:opacity-40">
                 新建
               </button>
             </div>
             {recentWorkspaces.length > 0 && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                <span className="text-[10px] text-slate-500">已有：</span>
+                <span className="text-[10px] text-[var(--tx-mute)]">已有：</span>
                 {recentWorkspaces.map((w) => (
                   <button
                     key={w}
                     type="button"
                     disabled={busy}
                     onClick={() => setWs(w)}
-                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition ${ws.trim() === w ? 'border-emerald-500 text-emerald-300' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition ${ws.trim() === w ? 'border-emerald-500 text-[var(--ok-tx)]' : 'border-[var(--line)] text-[var(--tx-dim)] hover:bg-[var(--hover)]'}`}
                   >
                     {w}
                   </button>
@@ -283,10 +283,10 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
               </div>
             )}
             {browse && (
-              <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg border border-white/5 bg-black/20">
-                <div className="flex items-center gap-1 border-b border-white/5 px-2 py-1 text-[10px] text-slate-500">
+              <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg border border-[var(--line-soft)] bg-[var(--sunk)]">
+                <div className="flex items-center gap-1 border-b border-[var(--line-soft)] px-2 py-1 text-[10px] text-[var(--tx-mute)]">
                   {browse.parent !== null && (
-                    <button className="hover:text-slate-300" onClick={() => void loadDir(browse.parent!)}>
+                    <button className="hover:text-[var(--tx)]" onClick={() => void loadDir(browse.parent!)}>
                       ↩ {browse.parent}
                     </button>
                   )}
@@ -295,16 +295,16 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
                 {browse.dirs.map((d) => (
                   <button
                     key={d.path}
-                    className="flex w-full items-center gap-1.5 px-2 py-1 text-left font-mono text-[11px] text-slate-400 hover:bg-white/5"
+                    className="flex w-full items-center gap-1.5 px-2 py-1 text-left font-mono text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]"
                     onClick={() => void loadDir(d.path)}
                     onDoubleClick={() => setWs(d.path)}
                   >
                     📁 {d.name}
-                    <span className="ml-auto text-[10px] text-slate-600">进入</span>
+                    <span className="ml-auto text-[10px] text-[var(--tx-faint)]">进入</span>
                   </button>
                 ))}
-                {browse.dirs.length === 0 && <div className="px-2 py-1.5 text-[10px] text-slate-600">（无子目录，可点「新建」）</div>}
-                <button className="w-full border-t border-white/5 px-2 py-1 text-left text-[10px] text-emerald-400/80 hover:bg-white/5" onClick={() => setWs(browse.path)}>
+                {browse.dirs.length === 0 && <div className="px-2 py-1.5 text-[10px] text-[var(--tx-faint)]">（无子目录，可点「新建」）</div>}
+                <button className="w-full border-t border-[var(--line-soft)] px-2 py-1 text-left text-[10px] text-[var(--ok-tx)]/80 hover:bg-[var(--hover)]" onClick={() => setWs(browse.path)}>
                   ⤴ 把工作区设为当前浏览的目录
                 </button>
               </div>
@@ -312,20 +312,20 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
           </div>
 
           {false && active === 'dsh' && (
-            <div className="mt-2 border-t border-white/5 pt-2 text-[10px] text-slate-500">
+            <div className="mt-2 border-t border-[var(--line-soft)] pt-2 text-[10px] text-[var(--tx-mute)]">
               DeepSeek Harness 使用它自己的配置（凭据与模型都在 dsh 配置里），不跟随此处选择。
             </div>
           )}
           {active && (
-            <div className="mt-2 border-t border-white/5 pt-2">
-              <div className="mb-1 text-[10px] text-slate-500">
+            <div className="mt-2 border-t border-[var(--line-soft)] pt-2">
+              <div className="mb-1 text-[10px] text-[var(--tx-mute)]">
                 模型（默认跟随设置页的全局默认模型；也可指定其他供应商，或用 CLI 自身账号。对话开始后随模式一起锁定）
               </div>
               <select
                 disabled={busy}
                 value={conv.cliModel ?? ''}
                 onChange={(e) => void applyModel(e.target.value || null)}
-                className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] outline-none focus:border-emerald-500/50"
+                className="w-full rounded-lg border border-[var(--line)] bg-[var(--overlay)] px-2 py-1.5 text-[11px] outline-none focus:border-emerald-500/50"
               >
                 <option value="">🌐 跟随全局默认{defaultModelLabel ? `（${defaultModelLabel}）` : '（未配置）'}</option>
                 {providers.flatMap((pv) =>

@@ -54,34 +54,34 @@ export default function BgTasksPanel({ conversationId }: { conversationId: strin
         title="后台任务"
         className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
           running > 0
-            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300'
-            : 'border-white/10 text-slate-400 hover:bg-white/5'
+            ? 'border-emerald-500/50 bg-emerald-500/10 text-[var(--ok-tx)]'
+            : 'border-[var(--line)] text-[var(--tx-dim)] hover:bg-[var(--hover)]'
         }`}
       >
         🛰️ 后台
         {running > 0 && <span className="flex items-center gap-1 font-medium">{running}<span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /></span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-2 max-h-[62vh] w-96 overflow-y-auto rounded-xl border border-white/10 bg-[#141a23] p-2 shadow-2xl">
-          <div className="flex items-center px-2 py-1 text-[10px] text-slate-500">
+        <div className="absolute right-0 top-full z-30 mt-2 max-h-[62vh] w-96 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--bg-card)] p-2 shadow-2xl">
+          <div className="flex items-center px-2 py-1 text-[10px] text-[var(--tx-mute)]">
             后台任务（{mine.length}）
             <span className="ml-auto">服务重启后清空</span>
           </div>
           {mine.map((t) => (
-            <div key={t.id} className="mb-1.5 rounded-lg border border-white/5 bg-black/20 p-2 text-xs last:mb-0">
+            <div key={t.id} className="mb-1.5 rounded-lg border border-[var(--line-soft)] bg-[var(--sunk)] p-2 text-xs last:mb-0">
               <div className="flex items-center gap-2">
                 <span className={t.state === 'running' ? 'animate-pulse' : ''}>{ICON[t.state]}</span>
-                <span className="min-w-0 flex-1 truncate font-medium text-slate-200" title={t.label}>
+                <span className="min-w-0 flex-1 truncate font-medium text-[var(--tx)]" title={t.label}>
                   {t.label}
                 </span>
-                <span className="shrink-0 font-mono text-[10px] text-slate-500">{elapsed(t, now)}</span>
+                <span className="shrink-0 font-mono text-[10px] text-[var(--tx-mute)]">{elapsed(t, now)}</span>
                 {t.state !== 'running' && (
-                  <button onClick={() => dismissBgTask(t.id)} title="从列表清除" className="shrink-0 text-slate-600 hover:text-slate-300">
+                  <button onClick={() => dismissBgTask(t.id)} title="从列表清除" className="shrink-0 text-[var(--tx-faint)] hover:text-[var(--tx)]">
                     ✕
                   </button>
                 )}
               </div>
-              <div className="mt-1 truncate font-mono text-[10px] text-slate-600" title={t.command}>
+              <div className="mt-1 truncate font-mono text-[10px] text-[var(--tx-faint)]" title={t.command}>
                 {t.command}
               </div>
               {t.tail && (
@@ -94,13 +94,13 @@ export default function BgTasksPanel({ conversationId }: { conversationId: strin
                       return n
                     })
                   }
-                  className="mt-1 text-[10px] text-slate-500 hover:text-slate-300"
+                  className="mt-1 text-[10px] text-[var(--tx-mute)] hover:text-[var(--tx)]"
                 >
                   {expanded.has(t.id) ? '▾ 收起输出' : '▸ 查看输出'}
                 </button>
               )}
               {expanded.has(t.id) && t.tail && (
-                <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-black/40 p-1.5 font-mono text-[10px] text-slate-400">
+                <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-[var(--overlay)] p-1.5 font-mono text-[10px] text-[var(--tx-dim)]">
                   {t.tail}
                 </pre>
               )}

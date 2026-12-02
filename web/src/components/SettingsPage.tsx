@@ -5,11 +5,11 @@ import type { CliPermission, ProviderDto, TestResult } from '../../../shared/pro
 import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
 
 const inputCls =
-  'w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 outline-none placeholder:text-slate-600 focus:border-indigo-500/50'
-const labelCls = 'mb-1 block text-xs text-slate-400'
-const cardCls = 'rounded-xl border border-white/10 bg-white/[0.03] p-5'
+  'w-full rounded-lg border border-[var(--line)] bg-[var(--overlay)] px-3 py-2 outline-none placeholder:text-[var(--tx-faint)] focus:border-indigo-500/50'
+const labelCls = 'mb-1 block text-xs text-[var(--tx-dim)]'
+const cardCls = 'rounded-xl border border-[var(--line)] bg-white/[0.03] p-5'
 const btnPrimary = 'rounded-lg bg-indigo-600 px-3.5 py-1.5 text-white hover:bg-indigo-500 disabled:opacity-40'
-const btnGhost = 'rounded-lg border border-white/10 px-3 py-1.5 text-slate-300 hover:bg-white/5'
+const btnGhost = 'rounded-lg border border-[var(--line)] px-3 py-1.5 text-[var(--tx)] hover:bg-[var(--hover)]'
 
 interface FormState {
   name: string
@@ -170,19 +170,19 @@ export default function SettingsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b border-white/5 bg-[#0d1117] px-5 py-3">
+      <header className="flex items-center gap-3 border-b border-[var(--line-soft)] bg-[var(--bg-side)] px-5 py-3">
         <div className="font-semibold">设置</div>
         <button onClick={() => setView('chat')} className={`${btnGhost} ml-auto text-xs`}>
           ← 返回聊天
         </button>
       </header>
 
-      <div className="flex gap-1 border-b border-white/5 bg-[#0d1117] px-3">
+      <div className="flex gap-1 border-b border-[var(--line-soft)] bg-[var(--bg-side)] px-3">
         {([['models', '🧠 模型'], ['cli', '⚙️ 工作区'], ['skills', '⚡ 技能'], ['usage', '📊 用量']] as const).map(([k, label]) => (
           <button
             key={k}
             onClick={() => setTab(k)}
-            className={`relative px-4 py-2.5 text-xs transition ${tab === k ? 'font-medium text-slate-100' : 'text-slate-500 hover:text-slate-300'}`}
+            className={`relative px-4 py-2.5 text-xs transition ${tab === k ? 'font-medium text-[var(--tx)]' : 'text-[var(--tx-mute)] hover:text-[var(--tx)]'}`}
           >
             {label}
             {tab === k && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-indigo-500" />}
@@ -196,7 +196,7 @@ export default function SettingsPage() {
 {tab === 'models' && (<>
           <section className={cardCls}>
             <h2 className="mb-1 font-semibold">全局默认模型</h2>
-            <p className="mb-4 text-xs text-slate-500">
+            <p className="mb-4 text-xs text-[var(--tx-mute)]">
               主智能体与所有「继承模型」的子智能体都使用这里的配置。
             </p>
             <div className="grid grid-cols-2 gap-3">
@@ -249,7 +249,7 @@ export default function SettingsPage() {
                 保存默认模型
               </button>
               {settings.defaultModelId && (
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[var(--tx-mute)]">
                   当前：{providers.find((p) => p.id === settings.defaultProviderId)?.name ?? '?'} /{' '}
                   {settings.defaultModelId}
                 </span>
@@ -262,7 +262,7 @@ export default function SettingsPage() {
 {tab === 'cli' && (<>
           <section className={cardCls}>
             <h2 className="mb-1 font-semibold">CLI 工作区默认权限</h2>
-            <p className="mb-4 text-xs text-slate-500">
+            <p className="mb-4 text-xs text-[var(--tx-mute)]">
               CLI 智能体与主智能体 CLI 模式在工作区里的默认权限。单个智能体 / 单个会话可各自覆盖这里的设置。
             </p>
             <div className="grid grid-cols-3 gap-2">
@@ -272,18 +272,18 @@ export default function SettingsPage() {
                   <button
                     key={o.v}
                     onClick={() => void saveCliPerm(o.v)}
-                    className={`rounded-lg border p-3 text-left text-xs transition ${on ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
+                    className={`rounded-lg border p-3 text-left text-xs transition ${on ? 'border-emerald-500 bg-emerald-500/10' : 'border-[var(--line)] hover:bg-[var(--hover)]'}`}
                   >
-                    <div className="font-medium text-slate-200">
+                    <div className="font-medium text-[var(--tx)]">
                       {o.v === 'read-only' ? '🔒' : o.v === 'workspace-write' ? '✏️' : '🌐'} {o.label}
                     </div>
-                    <div className="mt-1 leading-relaxed text-slate-500">{o.desc}</div>
-                    {on && <div className="mt-1 text-[10px] text-emerald-400">✓ 当前默认</div>}
+                    <div className="mt-1 leading-relaxed text-[var(--tx-mute)]">{o.desc}</div>
+                    {on && <div className="mt-1 text-[10px] text-[var(--ok-tx)]">✓ 当前默认</div>}
                   </button>
                 )
               })}
             </div>
-            <p className="mt-3 text-[10px] leading-relaxed text-slate-600">
+            <p className="mt-3 text-[10px] leading-relaxed text-[var(--tx-faint)]">
               说明：不同 CLI 的隔离强度不同——DeepSeek Harness 与 Codex 由自身沙箱强制（越界写/危险命令会被拒绝）；Claude Code
               的「工作区可写」通过权限模式与工具白名单实现。注意：受限模式是**自动拒绝**而非弹窗询问（CLI 无头通道没有人工审批）——主智能体容器本身就是隔离环境，日常建议用「完全访问」；受限档位适合你有意收紧时使用。
             </p>
@@ -291,9 +291,9 @@ export default function SettingsPage() {
           </>)}
 
 {tab === 'cli' && (<>
-          <section className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
+          <section className="rounded-xl border border-[var(--line-soft)] bg-white/[0.02] p-5">
             <h2 className="mb-1 font-semibold">工具审批</h2>
-            <p className="mb-3 text-xs text-slate-500">
+            <p className="mb-3 text-xs text-[var(--tx-mute)]">
               智能体使用敏感工具（联网抓取、读写工作区、创建智能体/群、后台任务）前会先请你批准——消息里出现 🔐 审批卡片，允许后才会执行，5 分钟未处理自动拒绝。另：当工作区权限不是「完全访问」时，后台任务命令若引用了本会话工作区之外的路径，无论此开关是否开启都会先请你审批。CLI 智能体的文件操作不受此项影响（由工作区权限档位约束）。
             </p>
             <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
@@ -326,13 +326,13 @@ export default function SettingsPage() {
                 </button>
               )}
             </div>
-            <p className="mb-4 text-xs text-slate-500">
+            <p className="mb-4 text-xs text-[var(--tx-mute)]">
               任何 OpenAI 兼容服务：DeepSeek（https://api.deepseek.com/v1）、OpenAI、Moonshot、SiliconFlow、Ollama（
               http://127.0.0.1:11434/v1）等。API Key 仅存本机（加密）。
             </p>
 
             {providers.length === 0 && editing === null && (
-              <div className="rounded-lg border border-dashed border-white/10 p-6 text-center text-xs text-slate-500">
+              <div className="rounded-lg border border-dashed border-[var(--line)] p-6 text-center text-xs text-[var(--tx-mute)]">
                 还没有提供商，点右上角添加一个。
               </div>
             )}
@@ -341,11 +341,11 @@ export default function SettingsPage() {
               {providers.map((p) => {
                 const tr = testResults[p.id]
                 return (
-                  <div key={p.id} className="rounded-lg border border-white/5 bg-black/20 p-3">
+                  <div key={p.id} className="rounded-lg border border-[var(--line-soft)] bg-[var(--sunk)] p-3">
                     <div className="flex items-center gap-3">
                       <span className="font-medium">{p.name}</span>
-                      <span className="truncate text-xs text-slate-500">{p.baseUrl}</span>
-                      <span className="text-[10px] text-slate-500">
+                      <span className="truncate text-xs text-[var(--tx-mute)]">{p.baseUrl}</span>
+                      <span className="text-[10px] text-[var(--tx-mute)]">
                         {p.models.length} 个模型{p.hasKey ? '' : ' · 未填 Key'}
                       </span>
                       <div className="ml-auto flex shrink-0 gap-2">
@@ -355,13 +355,13 @@ export default function SettingsPage() {
                         <button onClick={() => startEdit(p)} className={`${btnGhost} text-xs`}>
                           编辑
                         </button>
-                        <button onClick={() => void removeProvider(p)} className={`${btnGhost} text-xs text-red-400`}>
+                        <button onClick={() => void removeProvider(p)} className={`${btnGhost} text-xs text-[var(--danger-tx)]`}>
                           删除
                         </button>
                       </div>
                     </div>
                     {tr && tr !== 'loading' && (
-                      <div className={`mt-2 text-xs ${tr.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+                      <div className={`mt-2 text-xs ${tr.ok ? 'text-[var(--ok-tx)]' : 'text-[var(--danger-tx)]'}`}>
                         {tr.ok ? `✓ 连通（${tr.latencyMs}ms）回复：${tr.reply}` : `✗ ${tr.error}`}
                       </div>
                     )}
@@ -411,7 +411,7 @@ export default function SettingsPage() {
                         type="button"
                         onClick={() => void fetchModelsFromServer()}
                         disabled={fetching}
-                        className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-indigo-300 hover:bg-white/5 disabled:opacity-40"
+                        className="rounded-lg border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--accent-tx)] hover:bg-[var(--hover)] disabled:opacity-40"
                       >
                         {fetching ? '获取中…' : '↓ 获取模型'}
                       </button>
@@ -434,12 +434,12 @@ export default function SettingsPage() {
                         value={form.ctxPercentText}
                         onChange={(e) => setForm((f) => ({ ...f, ctxPercentText: e.target.value }))}
                       />
-                      <span className="text-xs text-slate-500">%（默认 90）</span>
+                      <span className="text-xs text-[var(--tx-mute)]">%（默认 90）</span>
                     </div>
-                    <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-slate-400">
+                    <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-[var(--tx-dim)]">
                       <input type="checkbox" checked={form.vision} onChange={(e) => setForm((f) => ({ ...f, vision: e.target.checked }))} />
                       📷 模型支持图片（看图）
-                      <span className="text-slate-600">— 关闭后图片只作附件链接，不会传给模型</span>
+                      <span className="text-[var(--tx-faint)]">— 关闭后图片只作附件链接，不会传给模型</span>
                     </label>
                     {form.modelsText
                       .split(/\r?\n/)
@@ -447,7 +447,7 @@ export default function SettingsPage() {
                       .filter(Boolean)
                       .map((m) => (
                         <div key={m} className="mt-1.5 flex items-center gap-2 text-xs">
-                          <span className="w-44 truncate font-mono text-slate-400" title={m}>
+                          <span className="w-44 truncate font-mono text-[var(--tx-dim)]" title={m}>
                             {m}
                           </span>
                           <input
@@ -457,15 +457,15 @@ export default function SettingsPage() {
                             onChange={(e) => setForm((f) => ({ ...f, modelCtx: { ...f.modelCtx, [m]: e.target.value } }))}
                           />
                           {form.modelCtx[m] ? (
-                            <span className="text-slate-600">
+                            <span className="text-[var(--tx-faint)]">
                               → 约 {Math.round((Number(form.modelCtx[m]) * (Number(form.ctxPercentText) || 0)) / 1000)}k token 时自动折叠
                             </span>
                           ) : (
-                            <span className="text-slate-600">未知则不自动压缩</span>
+                            <span className="text-[var(--tx-faint)]">未知则不自动压缩</span>
                           )}
                         </div>
                       ))}
-                    <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
+                    <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--tx-mute)]">
                       「↓ 获取模型」会拉取该服务的模型列表并尽力探测各模型最大上下文（OpenAI /models 标准字段与
                       llama.cpp 的 /props）。达到 窗口 × 百分比 时，系统自动把最近窗口以外的旧对话折叠成"前情提要"；数据库原始消息不受影响。
                     </p>
@@ -522,7 +522,7 @@ function UsageCard() {
     return (
       <section className={cardCls}>
         <h2 className="mb-1 font-semibold">用量统计</h2>
-        <p className="mb-3 text-xs text-slate-500">各模型的调用次数与 token 消耗。</p>
+        <p className="mb-3 text-xs text-[var(--tx-mute)]">各模型的调用次数与 token 消耗。</p>
         <button onClick={() => void load()} disabled={loading} className={btnPrimary}>
           {loading ? '加载中…' : '查看用量'}
         </button>
@@ -545,16 +545,16 @@ function UsageCard() {
           ['输入 tokens', usage.totals.promptTokens],
           ['输出 tokens', usage.totals.completionTokens],
         ].map(([label, val]) => (
-          <div key={label} className="rounded-lg bg-black/20 py-3">
-            <div className="text-lg font-semibold text-indigo-300">{fmtNum(val as number)}</div>
-            <div className="text-[10px] text-slate-500">{label}</div>
+          <div key={label} className="rounded-lg bg-[var(--sunk)] py-3">
+            <div className="text-lg font-semibold text-[var(--accent-tx)]">{fmtNum(val as number)}</div>
+            <div className="text-[10px] text-[var(--tx-mute)]">{label}</div>
           </div>
         ))}
       </div>
 
       {usage.byModel.length > 0 && (
         <table className="mb-4 w-full text-left text-xs">
-          <thead className="text-slate-500">
+          <thead className="text-[var(--tx-mute)]">
             <tr>
               <th className="py-1 font-normal">提供商 / 模型</th>
               <th className="py-1 text-right font-normal">次数</th>
@@ -564,14 +564,14 @@ function UsageCard() {
           </thead>
           <tbody>
             {usage.byModel.map((m, i) => (
-              <tr key={i} className="border-t border-white/5">
+              <tr key={i} className="border-t border-[var(--line-soft)]">
                 <td className="py-1.5">
-                  <span className="text-slate-400">{m.provider}/</span>
+                  <span className="text-[var(--tx-dim)]">{m.provider}/</span>
                   {m.model}
                 </td>
                 <td className="py-1.5 text-right tabular-nums">{m.calls}</td>
-                <td className="py-1.5 text-right tabular-nums text-slate-400">{fmtNum(m.promptTokens)}</td>
-                <td className="py-1.5 text-right tabular-nums text-slate-400">{fmtNum(m.completionTokens)}</td>
+                <td className="py-1.5 text-right tabular-nums text-[var(--tx-dim)]">{fmtNum(m.promptTokens)}</td>
+                <td className="py-1.5 text-right tabular-nums text-[var(--tx-dim)]">{fmtNum(m.completionTokens)}</td>
               </tr>
             ))}
           </tbody>
@@ -580,7 +580,7 @@ function UsageCard() {
 
       {usage.byDay.length > 0 && (
         <div>
-          <div className="mb-1.5 text-xs text-slate-500">近期按天 token</div>
+          <div className="mb-1.5 text-xs text-[var(--tx-mute)]">近期按天 token</div>
           <div className="flex h-20 items-end gap-1">
             {usage.byDay.map((d) => (
               <div
@@ -645,43 +645,43 @@ function SkillsSection() {
       <div className="mb-1 flex items-center">
         <h2 className="font-semibold">技能</h2>
       </div>
-      <p className="mb-4 text-xs text-slate-500">
-        在聊天输入框输入 <code className="rounded bg-white/10 px-1">/</code> 唤起技能；也可在群设置勾选为群技能，群成员免 / 直接生效。另有 5 条
-        <b className="text-slate-400">基本技能</b>（后台任务、计划、澄清、诚实、交付规范）在所有会话自动生效，不在此列出。
+      <p className="mb-4 text-xs text-[var(--tx-mute)]">
+        在聊天输入框输入 <code className="rounded bg-[var(--hover2)] px-1">/</code> 唤起技能；也可在群设置勾选为群技能，群成员免 / 直接生效。另有 5 条
+        <b className="text-[var(--tx-dim)]">基本技能</b>（后台任务、计划、澄清、诚实、交付规范）在所有会话自动生效，不在此列出。
       </p>
 
       {!editing && (
         <div className="flex flex-col gap-2">
           <div className="mt-2 flex items-center">
-            <span className="text-xs font-medium text-slate-400">其他技能（/ 调用）</span>
+            <span className="text-xs font-medium text-[var(--tx-dim)]">其他技能（/ 调用）</span>
             {!editing && (
               <button onClick={openNew} className={`${btnPrimary} ml-auto text-xs`}>
                 ＋ 新建技能
               </button>
             )}
           </div>
-          {otherSkills.length === 0 && <div className="text-xs text-slate-500">还没有其他技能。</div>}
+          {otherSkills.length === 0 && <div className="text-xs text-[var(--tx-mute)]">还没有其他技能。</div>}
           {otherSkills.map((sk) => (
-            <div key={sk.id} className="flex items-start gap-3 rounded-lg border border-white/10 bg-black/20 p-3">
+            <div key={sk.id} className="flex items-start gap-3 rounded-lg border border-[var(--line)] bg-[var(--sunk)] p-3">
               <span className="select-none text-lg">{sk.emoji}</span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-sm font-medium">/{sk.name}</span>
-                  {sk.builtin && <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-400">内置</span>}
+                  {sk.builtin && <span className="rounded bg-[var(--hover2)] px-1.5 py-0.5 text-[10px] text-[var(--tx-dim)]">内置</span>}
                 </div>
-                <div className="mt-0.5 text-xs text-slate-500">{sk.description || '（无简介）'}</div>
-                <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-[10px] text-slate-600">{sk.content}</div>
+                <div className="mt-0.5 text-xs text-[var(--tx-mute)]">{sk.description || '（无简介）'}</div>
+                <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-[10px] text-[var(--tx-faint)]">{sk.content}</div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <button
                   onClick={() => void toggleSkillFavorite(sk)}
                   title={sk.favorite ? '取消收藏' : '收藏（/ 菜单与列表置顶）'}
-                  className={`px-1 text-lg leading-none transition-colors ${sk.favorite ? 'text-amber-400' : 'text-slate-600 hover:text-amber-300'}`}
+                  className={`px-1 text-lg leading-none transition-colors ${sk.favorite ? 'text-[var(--warn-tx)]' : 'text-[var(--tx-faint)] hover:text-[var(--warn-tx)]'}`}
                 >
                   {sk.favorite ? '★' : '☆'}
                 </button>
                 <button onClick={() => openEdit(sk)} className={`${btnGhost} text-xs`}>编辑</button>
-                <button onClick={() => void del(sk.id, sk.name)} className={`${btnGhost} text-xs text-red-400`}>删除</button>
+                <button onClick={() => void del(sk.id, sk.name)} className={`${btnGhost} text-xs text-[var(--danger-tx)]`}>删除</button>
               </div>
             </div>
           ))}

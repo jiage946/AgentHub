@@ -15,7 +15,7 @@ export default function App() {
   }, [])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#0a0d12] text-sm text-slate-200">
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-app)] text-sm text-[var(--tx)]">
       <Sidebar />
       <main className="relative flex min-w-0 flex-1 flex-col">
         {view === 'settings' ? <SettingsPage /> : view === 'agents' ? <AgentsPage /> : <ChatView />}

@@ -15,17 +15,17 @@ function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/p
   if (!calls?.length) return null
   const allDone = calls.every((c) => c.state !== 'running')
   return (
-    <details className={`mb-2 rounded-lg border px-3 py-2 text-xs ${allDone ? 'border-white/10 bg-black/20' : 'border-indigo-500/30 bg-indigo-500/5'}`}>
-      <summary className="cursor-pointer select-none text-slate-400">
+    <details className={`mb-2 rounded-lg border px-3 py-2 text-xs ${allDone ? 'border-[var(--line)] bg-[var(--sunk)]' : 'border-indigo-500/30 bg-indigo-500/5'}`}>
+      <summary className="cursor-pointer select-none text-[var(--tx-dim)]">
         🔧 任务执行 · {calls.length} 步{!allDone && '（进行中…）'}
       </summary>
       <ol className="mt-2 space-y-1">
         {calls.map((c, i) => (
-          <li key={i} className="flex items-center gap-2 text-slate-400">
+          <li key={i} className="flex items-center gap-2 text-[var(--tx-dim)]">
             <span className="w-4 text-center">{STATE_ICON[c.state ?? 'done'] ?? '•'}</span>
-            <span className="font-mono text-[11px] text-slate-300">{c.tool}</span>
-            {c.argsBrief && <span className="truncate text-[10px] text-slate-600">{c.argsBrief}</span>}
-            {c.ms !== undefined && <span className="ml-auto shrink-0 text-[10px] text-slate-600">{c.ms}ms</span>}
+            <span className="font-mono text-[11px] text-[var(--tx)]">{c.tool}</span>
+            {c.argsBrief && <span className="truncate text-[10px] text-[var(--tx-faint)]">{c.argsBrief}</span>}
+            {c.ms !== undefined && <span className="ml-auto shrink-0 text-[10px] text-[var(--tx-faint)]">{c.ms}ms</span>}
           </li>
         ))}
       </ol>
@@ -38,12 +38,12 @@ function ThinkingCard({ text, streaming }: { text: string; streaming?: boolean }
   return (
     <details
       open={!!streaming}
-      className={`mb-2 rounded-lg border px-3 py-2 text-xs ${streaming ? 'border-sky-500/30 bg-sky-500/5' : 'border-white/10 bg-black/20'}`}
+      className={`mb-2 rounded-lg border px-3 py-2 text-xs ${streaming ? 'border-sky-500/30 bg-sky-500/5' : 'border-[var(--line)] bg-[var(--sunk)]'}`}
     >
-      <summary className="cursor-pointer select-none text-slate-400">
-        🧠 思考过程{streaming && <span className="ml-1 text-sky-400/80">（正在思考…）</span>}
+      <summary className="cursor-pointer select-none text-[var(--tx-dim)]">
+        🧠 思考过程{streaming && <span className="ml-1 text-[var(--accent-tx)]/80">（正在思考…）</span>}
       </summary>
-      <div className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap leading-relaxed text-slate-400">{text}</div>
+      <div className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap leading-relaxed text-[var(--tx-dim)]">{text}</div>
     </details>
   )
 }
@@ -114,8 +114,8 @@ function AskGroup({ blocks, disabled }: { blocks: string[]; disabled?: boolean }
     <div className="my-2">
       {parsed.map((q, qi) => (
         <div key={qi} className="mb-2 rounded-lg border border-indigo-500/30 bg-indigo-500/[0.06] p-3">
-          <div className="mb-2 text-sm font-medium text-slate-100">
-            {!single && <span className="mr-1 text-indigo-300">{qi + 1}.</span>}❓ {q.question}
+          <div className="mb-2 text-sm font-medium text-[var(--tx)]">
+            {!single && <span className="mr-1 text-[var(--accent-tx)]">{qi + 1}.</span>}❓ {q.question}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {q.options.map((o) => {
@@ -128,7 +128,7 @@ function AskGroup({ blocks, disabled }: { blocks: string[]; disabled?: boolean }
                   className={`rounded-full border px-3 py-1 text-xs transition disabled:opacity-50 ${
                     chosen
                       ? 'border-indigo-400 bg-indigo-500 text-white'
-                      : 'border-indigo-400/40 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500/30'
+                      : 'border-indigo-400/40 bg-indigo-500/10 text-[var(--accent-tx)] hover:bg-indigo-500/30'
                   }`}
                 >
                   {o}
@@ -136,7 +136,7 @@ function AskGroup({ blocks, disabled }: { blocks: string[]; disabled?: boolean }
               )
             })}
           </div>
-          {sent && <div className="mt-2 text-[11px] text-slate-500">已回答：<span className="text-indigo-300">{picks[qi]}</span></div>}
+          {sent && <div className="mt-2 text-[11px] text-[var(--tx-mute)]">已回答：<span className="text-[var(--accent-tx)]">{picks[qi]}</span></div>}
         </div>
       ))}
       {!single && !sent && (
@@ -148,7 +148,7 @@ function AskGroup({ blocks, disabled }: { blocks: string[]; disabled?: boolean }
           >
             {allPicked ? '发送回答' : `已选 ${picks.filter(Boolean).length}/${parsed.length}（选完可发送）`}
           </button>
-          <span className="text-[10px] text-slate-500">也可以点输入框自己回答</span>
+          <span className="text-[10px] text-[var(--tx-mute)]">也可以点输入框自己回答</span>
         </div>
       )}
     </div>
@@ -192,16 +192,16 @@ function UserContent({ text }: { text: string }) {
 }
 
 const VBADGE: Record<string, string> = {
-  yes: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
-  ignore: 'text-slate-500 border-white/10 bg-white/[0.03]',
-  error: 'text-red-400 border-red-500/30 bg-red-500/10',
+  yes: 'text-[var(--ok-tx)] border-emerald-500/30 bg-emerald-500/10',
+  ignore: 'text-[var(--tx-mute)] border-[var(--line)] bg-white/[0.03]',
+  error: 'text-[var(--danger-tx)] border-red-500/30 bg-red-500/10',
 }
 
 function JudgmentLine({ m }: { m: UiMsg }) {
   const judged = (m.meta?.judgments ?? []) as { name: string; v: string; ms?: number; reason?: string }[]
   const fallback = m.meta?.fallback as string | undefined
   return (
-    <div className="py-1 text-center text-[11px] text-slate-500">
+    <div className="py-1 text-center text-[11px] text-[var(--tx-mute)]">
       <span className="mr-1.5">👀 接话判定</span>
       {judged.map((j, i) => (
         <span
@@ -212,7 +212,7 @@ function JudgmentLine({ m }: { m: UiMsg }) {
           {j.name}·{j.v === 'yes' ? '想接' : j.v === 'ignore' ? '忽略' : '失败'}
         </span>
       ))}
-      {fallback && <span className="ml-1.5 text-amber-400/80">→ 由「{fallback}」兜底</span>}
+      {fallback && <span className="ml-1.5 text-[var(--warn-tx)]/80">→ 由「{fallback}」兜底</span>}
     </div>
   )
 }
@@ -224,7 +224,7 @@ function CodeBlock(props: any) {
   const [done, setDone] = useState(false)
   return (
     <span className="relative my-2 block">
-      <pre {...props} ref={ref} className="overflow-x-auto rounded-lg border border-white/10 bg-black/40 p-3 pr-14 text-xs leading-relaxed" />
+      <pre {...props} ref={ref} className="overflow-x-auto rounded-lg border border-[var(--line)] bg-[var(--overlay)] p-3 pr-14 text-xs leading-relaxed" />
       <button
         onClick={() => {
           const t = (ref.current?.innerText ?? '').replace(/\n+$/, '')
@@ -237,7 +237,7 @@ function CodeBlock(props: any) {
           })
         }}
         title="复制代码"
-        className="absolute right-1.5 top-1.5 rounded border border-white/15 bg-black/60 px-1.5 py-0.5 text-[10px] text-slate-300 hover:bg-black/80"
+        className="absolute right-1.5 top-1.5 rounded border border-[var(--line)] bg-[var(--overlay)] px-1.5 py-0.5 text-[10px] text-[var(--tx)] hover:bg-[var(--overlay-strong)]"
       >
         {done ? '✓' : '⧉'}
       </button>
@@ -260,7 +260,7 @@ function CopyBtn({ text }: { text: string }) {
         })
       }}
       title="复制这条消息"
-      className="rounded px-1 py-0.5 text-[10px] text-slate-600 hover:bg-white/5 hover:text-slate-300"
+      className="rounded px-1 py-0.5 text-[10px] text-[var(--tx-faint)] hover:bg-[var(--hover)] hover:text-[var(--tx)]"
     >
       {done ? '✓ 已复制' : '⧉ 复制'}
     </button>
@@ -272,21 +272,21 @@ function BgNoticeCard({ bg }: { bg: NonNullable<import('../../../shared/protocol
   const icon = bg.st === 'done' ? '✅' : bg.st === 'timeout' ? '⏰' : '❌'
   const stateText = bg.st === 'done' ? '完成' : bg.st === 'timeout' ? '超时终止' : `失败 (exit ${bg.exit ?? '?'})`
   const border = bg.st === 'done' ? 'border-emerald-500/25' : bg.st === 'timeout' ? 'border-amber-500/25' : 'border-red-500/25'
-  const iconColor = bg.st === 'done' ? 'text-emerald-400' : bg.st === 'timeout' ? 'text-amber-400' : 'text-red-400'
+  const iconColor = bg.st === 'done' ? 'text-[var(--ok-tx)]' : bg.st === 'timeout' ? 'text-[var(--warn-tx)]' : 'text-[var(--danger-tx)]'
   return (
     <div className={`mx-auto my-1.5 w-full max-w-lg rounded-xl border ${border} bg-white/[0.03] px-3 py-2.5`}>
       <button onClick={() => bg.tail && setOpen((v) => !v)} className="flex w-full items-center gap-2 text-left">
         <span className={`shrink-0 text-sm ${iconColor}`}>{icon}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-medium text-slate-200">{bg.label}</span>
-          <span className="block text-[10px] text-slate-500">
+          <span className="block truncate text-xs font-medium text-[var(--tx)]">{bg.label}</span>
+          <span className="block text-[10px] text-[var(--tx-mute)]">
             后台任务{stateText} · {bg.secs}s · 提交人 {bg.by}
           </span>
         </span>
-        {bg.tail ? <span className="shrink-0 text-[10px] text-slate-500">{open ? '收起 ▲' : '详情 ▼'}</span> : null}
+        {bg.tail ? <span className="shrink-0 text-[10px] text-[var(--tx-mute)]">{open ? '收起 ▲' : '详情 ▼'}</span> : null}
       </button>
       {open && bg.tail ? (
-        <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-2 font-mono text-[10px] leading-relaxed text-slate-400">{bg.tail}</pre>
+        <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[var(--overlay)] p-2 font-mono text-[10px] leading-relaxed text-[var(--tx-dim)]">{bg.tail}</pre>
       ) : null}
     </div>
   )
@@ -298,7 +298,7 @@ export default function MessageItem({ m }: { m: UiMsg }) {
   if (m.senderType === 'system' || m.kind === 'system') {
     if (m.meta?.judgments) return <JudgmentLine m={m} />
     if (m.meta?.bg) return <BgNoticeCard bg={m.meta.bg} />
-    return <div className="py-1 text-center text-xs text-slate-500">{m.content}</div>
+    return <div className="py-1 text-center text-xs text-[var(--tx-mute)]">{m.content}</div>
   }
 
   if (m.senderType === 'user') {
@@ -306,14 +306,14 @@ export default function MessageItem({ m }: { m: UiMsg }) {
     return (
       <div className="flex flex-col items-end">
         {skillName && (
-          <div className="mb-1 flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-300">
+          <div className="mb-1 flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-[var(--warn-tx)]">
             ⚡ 技能 · {skillName}
           </div>
         )}
         <div className="max-w-[80%] break-words rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-white">
           <UserContent text={m.content} />
         </div>
-        <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-600">
+        <div className="mt-1 flex items-center gap-2 text-[10px] text-[var(--tx-faint)]">
           <span>{fmtTime(m.createdAt)}</span>
           <CopyBtn text={m.content} />
         </div>
@@ -326,17 +326,17 @@ export default function MessageItem({ m }: { m: UiMsg }) {
       <div
         {...(isGroup ? avatarLongPress : {})}
         title={isGroup ? '长按：@ 提及 TA' : undefined}
-        className={`flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-white/10 text-base ${isGroup ? 'cursor-pointer active:scale-90' : ''} transition-transform`}
+        className={`flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full bg-[var(--hover2)] text-base ${isGroup ? 'cursor-pointer active:scale-90' : ''} transition-transform`}
       >
         {m.agentAvatar ?? '🤖'}
       </div>
       <div className="min-w-0 max-w-[85%] flex-1">
         <div className="mb-0.5 flex items-baseline gap-2">
-          <span className="text-xs font-medium text-slate-400">{m.agentName ?? '智能体'}</span>
-          <span className="text-[10px] text-slate-600">{fmtTime(m.createdAt)}</span>
+          <span className="text-xs font-medium text-[var(--tx-dim)]">{m.agentName ?? '智能体'}</span>
+          <span className="text-[10px] text-[var(--tx-faint)]">{fmtTime(m.createdAt)}</span>
           {!m.streaming && m.content ? <CopyBtn text={m.content} /> : null}
         </div>
-        <div className="rounded-2xl rounded-tl-sm bg-[#161b24] px-4 py-2.5">
+        <div className="rounded-2xl rounded-tl-sm bg-[var(--bg-pop)] px-4 py-2.5">
           {m.meta?.thinking && <ThinkingCard text={m.meta.thinking} streaming={m.streaming && !m.content} />}
           {m.meta?.toolCalls && <ToolCallsCard calls={m.meta.toolCalls} />}
           {m.streaming && !m.content && !m.meta?.thinking ? (
@@ -362,24 +362,24 @@ export default function MessageItem({ m }: { m: UiMsg }) {
             </div>
           ) : null}
           {m.errorText && (
-            <div className="mt-2 rounded-md bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-red-400">
+            <div className="mt-2 rounded-md bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-[var(--danger-tx)]">
               生成失败：{m.errorText}
               {!m.streaming && (
                 <button
                   onClick={() => useStore.getState().retry()}
-                  className="ml-3 rounded border border-red-400/40 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-500/20"
+                  className="ml-3 rounded border border-red-400/40 px-2 py-0.5 text-[11px] text-[var(--danger-tx)] hover:bg-red-500/20"
                 >
                   重试
                 </button>
               )}
             </div>
           )}
-          {m.meta?.stopped && <div className="mt-1 text-[10px] text-slate-500">（已停止生成）</div>}
+          {m.meta?.stopped && <div className="mt-1 text-[10px] text-[var(--tx-mute)]">（已停止生成）</div>}
         </div>
         {(() => {
           const viaCli = typeof m.meta?.provider === 'string' && String(m.meta.provider).startsWith('cli:')
           const label = viaCli ? m.meta?.model : (m.meta?.provider || m.meta?.model)
-          return label ? <div className="mt-0.5 text-[10px] text-slate-600">{label}</div> : null
+          return label ? <div className="mt-0.5 text-[10px] text-[var(--tx-faint)]">{label}</div> : null
         })()}
       </div>
     </div>

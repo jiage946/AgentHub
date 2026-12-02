@@ -49,9 +49,9 @@ export default function ChatView() {
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-      <header className="flex items-baseline gap-3 border-b border-white/5 bg-[#0d1117] px-5 py-3">
+      <header className="flex items-baseline gap-3 border-b border-[var(--line-soft)] bg-[var(--bg-side)] px-5 py-3">
         <div className="font-semibold">{conv?.title ?? 'Agent Hub'}</div>
-        <div className="truncate text-xs text-slate-500">
+        <div className="truncate text-xs text-[var(--tx-mute)]">
           {conv?.members.map((m) => (m.agentId === USER_MEMBER ? '我' : m.name)).join('、')}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -59,7 +59,7 @@ export default function ChatView() {
           {conv && (
             <a
               href={`/api/conversations/${conv.id}/export`}
-              className="rounded-md border border-white/10 px-2.5 py-1 text-xs text-slate-400 hover:bg-white/5"
+              className="rounded-md border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--tx-dim)] hover:bg-[var(--hover)]"
               title="导出为 Markdown 文件"
             >
               ⬇ 导出
@@ -71,8 +71,8 @@ export default function ChatView() {
               title="群设置"
               className={`rounded-md border px-2.5 py-1 text-xs ${
                 showGroup
-                  ? 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200'
-                  : 'border-white/10 text-slate-400 hover:bg-white/5'
+                  ? 'border-indigo-500/50 bg-indigo-500/20 text-[var(--accent-tx)]'
+                  : 'border-[var(--line)] text-[var(--tx-dim)] hover:bg-[var(--hover)]'
               }`}
             >
               ⚙ 群设置
@@ -82,7 +82,7 @@ export default function ChatView() {
       </header>
 
       {notConfigured && (
-        <div className="flex items-center gap-3 border-b border-amber-500/20 bg-amber-500/10 px-5 py-2.5 text-amber-300">
+        <div className="flex items-center gap-3 border-b border-amber-500/20 bg-amber-500/10 px-5 py-2.5 text-[var(--warn-tx)]">
           <span>还没有配置模型：先添加一个 OpenAI 兼容的提供商（DeepSeek / OpenAI / Ollama 等）并设为默认。</span>
           <button
             onClick={() => setView('settings')}
@@ -95,9 +95,9 @@ export default function ChatView() {
 
       <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 py-5">
         {messages.length === 0 ? (
-          <div className="mx-auto mt-24 max-w-md select-none text-center text-slate-500">
+          <div className="mx-auto mt-24 max-w-md select-none text-center text-[var(--tx-mute)]">
             <div className="text-4xl">👋</div>
-            <div className="mt-3 text-base text-slate-400">开始对话吧</div>
+            <div className="mt-3 text-base text-[var(--tx-dim)]">开始对话吧</div>
             <div className="mt-1 text-xs">配置好模型后即可与智能体流式对话。</div>
           </div>
         ) : (

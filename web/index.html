@@ -10,9 +10,20 @@
     <title>Agent Hub</title>
     <style>
       html {
-        background: #0a0d12;
+        background: var(--bg-app, #0a0d12);
       }
     </style>
+    <script>
+      // 主题引导：在首帧前落 data-theme，避免闪屏（与 src/theme.ts 同一判定）
+      try {
+        var p = localStorage.getItem('ah.theme')
+        if (p !== 'dark' && p !== 'light') p = 'auto'
+        var light = p === 'light' || (p === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches)
+        document.documentElement.dataset.theme = light ? 'light' : 'dark'
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark'
+      }
+    </script>
     <script>
       // 兜底：应用崩溃时不再黑屏，把真实错误显示出来
       function showFatal(msg) {

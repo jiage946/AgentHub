@@ -1,6 +1,61 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
+/* ===== 主题令牌：夜间（默认）与白天 ===== */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-app: #0a0d12;
+  --bg-side: #0d1117;
+  --bg-panel: #10151d;
+  --bg-card: #141a23;
+  --bg-pop: #161b24;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-soft: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --hover: rgba(255, 255, 255, 0.05);
+  --hover2: rgba(255, 255, 255, 0.1);
+  --sunk: rgba(0, 0, 0, 0.2);
+  --overlay: rgba(0, 0, 0, 0.45);
+  --overlay-strong: rgba(0, 0, 0, 0.85);
+  --tx: #e2e8f0;
+  --tx-dim: #94a3b8;
+  --tx-mute: #64748b;
+  --tx-faint: #475569;
+  --accent-tx: #a5b4fc;
+  --ok-tx: #34d399;
+  --warn-tx: #fbbf24;
+  --danger-tx: #f87171;
+  --scroll: rgba(255, 255, 255, 0.14);
+  --scroll-hover: rgba(255, 255, 255, 0.25);
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg-app: #e9edf3;
+  --bg-side: #f7f9fb;
+  --bg-panel: #ffffff;
+  --bg-card: #ffffff;
+  --bg-pop: #ffffff;
+  --line: rgba(15, 23, 42, 0.14);
+  --line-soft: rgba(15, 23, 42, 0.08);
+  --line-strong: rgba(15, 23, 42, 0.28);
+  --hover: rgba(15, 23, 42, 0.05);
+  --hover2: rgba(15, 23, 42, 0.09);
+  --sunk: rgba(15, 23, 42, 0.04);
+  --overlay: rgba(15, 23, 42, 0.35);
+  --overlay-strong: rgba(15, 23, 42, 0.72);
+  --tx: #1e293b;
+  --tx-dim: #475569;
+  --tx-mute: #64748b;
+  --tx-faint: #94a3b8;
+  --accent-tx: #4f46e5;
+  --ok-tx: #047857;
+  --warn-tx: #b45309;
+  --danger-tx: #dc2626;
+  --scroll: rgba(15, 23, 42, 0.2);
+  --scroll-hover: rgba(15, 23, 42, 0.35);
+}
+
 html,
 body,
 #root {
@@ -26,14 +81,34 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--scroll);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--scroll-hover);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* 白天主题下把 prose-invert（markdown 反色排版）翻回深色系 */
+[data-theme='light'] .prose-invert {
+  --tw-prose-body: #334155;
+  --tw-prose-headings: #0f172a;
+  --tw-prose-lead: #475569;
+  --tw-prose-links: #4338ca;
+  --tw-prose-bold: #0f172a;
+  --tw-prose-counters: #64748b;
+  --tw-prose-bullets: #94a3b8;
+  --tw-prose-hr: rgba(15, 23, 42, 0.15);
+  --tw-prose-quotes: #475569;
+  --tw-prose-quote-borders: rgba(15, 23, 42, 0.2);
+  --tw-prose-captions: #64748b;
+  --tw-prose-code: #0f172a;
+  --tw-prose-pre-code: #1e293b;
+  --tw-prose-pre-bg: rgba(15, 23, 42, 0.04);
+  --tw-prose-th-borders: rgba(15, 23, 42, 0.2);
+  --tw-prose-td-borders: rgba(15, 23, 42, 0.12);
 }
 
 /* markdown 内容安全兜底 */

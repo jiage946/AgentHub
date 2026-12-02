@@ -18,14 +18,14 @@ export default function ApprovalCard({ a }: { a: Approval }) {
   const label = LABELS[a.tool] || tools.find((t) => t.id === a.tool)?.name || a.tool
   return (
     <div className="ml-11 max-w-md rounded-xl border border-amber-500/40 bg-amber-500/[0.06] p-3 text-sm">
-      <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+      <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--warn-tx)]">
         🔐 工具审批
-        <span className="font-normal text-amber-200/60">5 分钟内未处理将自动拒绝</span>
+        <span className="font-normal text-[var(--warn-tx)]/60">5 分钟内未处理将自动拒绝</span>
       </div>
-      <div className="text-slate-200">
+      <div className="text-[var(--tx)]">
         <b>{a.agentName}</b> 想要使用「{label}」
       </div>
-      {a.argsBrief && <div className="mt-1 truncate rounded bg-black/30 px-2 py-1 font-mono text-[11px] text-slate-400" title={a.argsBrief}>{a.argsBrief}</div>}
+      {a.argsBrief && <div className="mt-1 truncate rounded bg-[var(--overlay)] px-2 py-1 font-mono text-[11px] text-[var(--tx-dim)]" title={a.argsBrief}>{a.argsBrief}</div>}
       <div className="mt-2.5 flex gap-2">
         <button
           onClick={() => respondApproval(a.approvalId, 'allow')}
@@ -35,14 +35,14 @@ export default function ApprovalCard({ a }: { a: Approval }) {
         </button>
         <button
           onClick={() => respondApproval(a.approvalId, 'always')}
-          className="rounded-lg border border-white/15 px-3 py-1 text-xs text-slate-300 hover:bg-white/5"
+          className="rounded-lg border border-[var(--line)] px-3 py-1 text-xs text-[var(--tx)] hover:bg-[var(--hover)]"
           title="本会话内此工具不再询问（重启服务后失效）"
         >
           本会话总是允许
         </button>
         <button
           onClick={() => respondApproval(a.approvalId, 'deny')}
-          className="rounded-lg border border-red-500/30 px-3 py-1 text-xs text-red-300 hover:bg-red-500/10"
+          className="rounded-lg border border-red-500/30 px-3 py-1 text-xs text-[var(--danger-tx)] hover:bg-red-500/10"
         >
           ✕ 拒绝
         </button>

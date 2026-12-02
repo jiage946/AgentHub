@@ -10,7 +10,7 @@ export default function Lightbox() {
     <div
       onClick={close}
       onWheel={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/85 p-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-[var(--overlay-strong)] p-6 backdrop-blur-sm"
     >
       <img src={url} alt="" className="max-h-full max-w-full" />
     </div>
