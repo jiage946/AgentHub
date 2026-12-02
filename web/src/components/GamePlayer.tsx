@@ -23,7 +23,10 @@ export function GamePlayer() {
     }
   }, [game?.dir])
   if (!game) return null
-  const src = '/games' + encodeURI(game.dir + '/web/index.html') + '?v=' + nonce
+  // iframe 的安全上下文由自身 URL 决定：http 聊天页里也直接内嵌 https 游戏地址 → 站内有声。
+  // （浏览器需已信任自签证书；未信任时 iframe 会空白，用顶栏按钮先开一次 https 授权）
+  const gamePath = '/games' + encodeURI(game.dir + '/web/index.html') + '?v=' + nonce
+  const src = httpsPort > 0 && location.protocol === 'http:' ? `https://${location.hostname}:${httpsPort}${gamePath}` : gamePath
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black">
       <div className="flex items-center gap-2 border-b border-[var(--line)] bg-[var(--bg-card)] px-3 py-2">
@@ -77,8 +80,8 @@ export function GamePlayer() {
         )}
       </div>
       <div className="border-t border-[var(--line-soft)] bg-[var(--bg-card)] px-3 py-1.5 text-center text-[10px] text-[var(--tx-mute)]">
-        {httpsPort > 0
-          ? '🔇 当前经 HTTP 打开，浏览器禁用音频（平台强制静音运行）——点上方「🔊 用 HTTPS 打开」即可有声游玩'
+        {httpsPort > 0 && location.protocol === 'http:'
+          ? '游戏正通过 HTTPS 内嵌运行（音频正常）；若画面空白，先点上方「🔊 用 HTTPS 打开」信任一次证书，再返回点 ↻。画面无响应时点一下画面再用键盘操作'
           : '画面没有响应？点一下画面获得焦点，再用键盘操作（方向键/空格等由游戏定义）'}
       </div>
     </div>

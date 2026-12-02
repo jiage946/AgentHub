@@ -750,3 +750,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 
 - 反馈：加了 https 后游戏仍无声——用户聊天页还开在 8787 http，卡片相对链接继承页面协议 → 游戏还是 http 打开（必静音）。游戏本身有音效（coin/hit/over），智能体已重导出。
 - 实现：/api/health 增 httpsPort；GamePlayer 在 http 页且平台开了 https 时，顶栏显示「🔊 用 HTTPS 打开（有声）」按钮（同路径换协议+端口新标签打开），底栏提示同步说明原因。
+
+## v0.43.2 站内有声：http 聊天页内嵌 https 游戏
+
+- 反馈：新标签有声音了，但 Agent Hub 里面能不能也有声？——能：iframe 的安全上下文由自身 URL 决定，与父页面无关；http 页面引 https 资源不违反混合内容规则。
+- 实现：GamePlayer 在 http 页且 httpsPort 已知时，iframe src 直接拼 `https://<host>:<port>/games/…`。前提：浏览器已信任自签证书（点过一次即可，异常时顶栏按钮即逃生通道，底栏有指引）。
+- 实测：http 聊天页点卡片 → iframe src = https://192.168.3.3:8789/games/…（本测试浏览器未信任证书会空白属预期，用户浏览器已信任）。
