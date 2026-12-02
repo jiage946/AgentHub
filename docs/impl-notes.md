@@ -469,3 +469,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 
 - Dockerfile apt 层加 ffmpeg（5.1.9，bookworm）；seedBasicSkills 增加「媒体处理 🎬」：先 ffprobe 探测、能 -c copy 不重编码、重编码默认 H.264+AAC+faststart、不覆盖原文件、绝对路径卡片交付、>1min 转码走后台任务、抽帧/提音轨一行命令示例。
 - 技能名幂等播种，老库自动补种。实测：容器内 ffmpeg -version 正常；技能列表出现 🎬 媒体处理（is_basic=1，全部对话自动注入）。
+
+## v0.35.1 聊天内容宽度默认加倍
+
+- ChatView 消息列表与 Composer（附件条/输入行/快捷键提示）的 max-w-3xl(768px) → max-w-[1536px]；窄屏自然回落全宽，手机不受影响。
+- 实测 1279px 视口内容 999px（侧栏外全部占满）、输入区同宽对齐；1991px 屏可达 1536px。

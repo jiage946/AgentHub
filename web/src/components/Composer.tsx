@@ -213,12 +213,12 @@ export default function Composer() {
   return (
     <div className="relative border-t border-white/5 bg-[#0d1117] px-4 py-3">
       {isParentDm && conv && (
-        <div className="mx-auto mb-1.5 flex max-w-3xl justify-start">
+        <div className="mx-auto mb-1.5 flex max-w-[1536px] justify-start">
           <RunModeChip conv={conv} />
         </div>
       )}
       {attachments.length > 0 && (
-        <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2">
+        <div className="mx-auto mb-2 flex max-w-[1536px] flex-wrap gap-2">
           {attachments.map((a, i) => (
             <div key={a.url} className="relative flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 py-1 pl-1 pr-7">
               <img src={a.url} alt={a.name} className="h-12 w-12 rounded object-cover" />
@@ -234,7 +234,7 @@ export default function Composer() {
           ))}
         </div>
       )}
-      <div className="mx-auto flex max-w-3xl items-end gap-2">
+      <div className="mx-auto flex max-w-[1536px] items-end gap-2">
         <button
           onClick={() => activeId && void newSessionLike(activeId)}
           disabled={!activeId || !connected}
@@ -385,7 +385,7 @@ export default function Composer() {
         </div>
       </div>
       {connected && !configured && (
-        <div className="mx-auto mt-1.5 max-w-3xl text-right text-[10px] text-amber-400/80">
+        <div className="mx-auto mt-1.5 max-w-[1536px] text-right text-[10px] text-amber-400/80">
           先在「设置」中配置提供商与默认模型
         </div>
       )}

@@ -101,7 +101,7 @@ export default function ChatView() {
             <div className="mt-1 text-xs">配置好模型后即可与智能体流式对话。</div>
           </div>
         ) : (
-          <div className="mx-auto flex max-w-3xl flex-col gap-4">
+          <div className="mx-auto flex max-w-[1536px] flex-col gap-4">
             {messages.map((m) => {
               const pending = Object.values(approvals).filter((a) => a.messageId === m.id)
               return (
