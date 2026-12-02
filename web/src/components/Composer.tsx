@@ -14,6 +14,7 @@ export default function Composer() {
   const [uploading, setUploading] = useState(false)
   const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([])
   const ta = useRef<HTMLTextAreaElement>(null)
+  const slashMenu = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const send = useStore((s) => s.send)
   const connected = useStore((s) => s.connected)
@@ -53,6 +54,12 @@ export default function Composer() {
     return skills.filter((s) => !s.isBasic && (s.name.toLowerCase().startsWith(q) || s.description.toLowerCase().includes(q))).slice(0, 8)
   }, [slashCtx, skills, activeId])
   const slashOpen = skillMatches.length > 0
+  // 键盘上下选择时，高亮项自动滚入可视区（否则长列表滚到底进度条不动）
+  useEffect(() => {
+    if (!slashOpen) return
+    const el = slashMenu.current?.querySelectorAll('button')[idx] as HTMLElement | undefined
+    el?.scrollIntoView({ block: 'nearest' })
+  }, [idx, slashOpen])
 
   const pickSkill = (name: string) => {
     const ctx = slashCtx
@@ -261,7 +268,7 @@ export default function Composer() {
         </button>
         <div className="relative flex-1">
           {slashOpen && (
-            <div className="absolute bottom-full left-0 z-30 mb-2 max-h-72 w-80 overflow-y-auto rounded-lg border border-white/10 bg-[#161b24] py-1 shadow-2xl">
+            <div ref={slashMenu} className="absolute bottom-full left-0 z-30 mb-2 max-h-72 w-80 overflow-y-auto rounded-lg border border-white/10 bg-[#161b24] py-1 shadow-2xl">
               <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-slate-500">技能</div>
               {skillMatches.map((s, i) => (
                 <button
