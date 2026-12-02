@@ -29,10 +29,20 @@ export const KIND_ICON: Record<FileKind, string> = { image: '🖼️', video: '�
 
 /** 把容器/工作区路径映射成可访问 URL */
 export function fileUrl(absPath: string): string {
-  if (absPath.startsWith('/app/server/data/uploads/')) return '/uploads/' + encodeURIComponent(absPath.slice('/app/server/data/uploads/'.length))
-  if (absPath.startsWith('/uploads/')) return encodeURI(absPath)
-  if (absPath.startsWith('/workspaces/')) return '/ws-view' + encodeURI(absPath)
-  return encodeURI(absPath)
+  let p = absPath
+  if (!p.startsWith('/')) {
+    // 裸文件名/相对路径：按当前会话的工作区解析（智能体常在输出里只写文件名）
+    const st = useStore.getState()
+    const conv = st.conversations.find((c) => c.id === st.activeId)
+    const ws = conv?.cliWorkspace ?? ''
+    if (ws.startsWith('/workspaces/')) p = ws.replace(/\/+$/, '') + '/' + p
+    else return ''
+  }
+  if (p.startsWith('/app/server/data/uploads/')) return '/uploads/' + encodeURIComponent(p.slice('/app/server/data/uploads/'.length))
+  if (p.startsWith('/uploads/')) return encodeURI(p)
+  if (p.startsWith('/workspaces/')) return '/ws-view' + encodeURI(p)
+  if (p.startsWith('/tmp/')) return '/ws-tmp' + encodeURI(p)
+  return ''
 }
 
 const RAW_RE = /(?<!\]\()(?<![\w/:])\/(?:workspaces|uploads)\/[^\s`'\"()\[\]<>，。；：！？、（）【】{}|]+|(?<![\w/:])\/app\/server\/data\/uploads\/[^\s`'\"()\[\]<>，。；：！？、（）【】{}|]+/g
@@ -80,6 +90,16 @@ export function SmartAnchor({ href, children, ...rest }: any) {
     }
     return <FileChip absPath={p} />
   }
+  // 指向本机文件区的普通链接（/workspaces/… /uploads/… /tmp/…）→ 同样渲染为预览卡片
+  if (typeof href === 'string' && /^(\/workspaces\/|\/uploads\/|\/tmp\/|\/app\/server\/data\/uploads\/)/.test(href)) {
+    let p2 = href
+    try {
+      p2 = decodeURI(p2)
+    } catch {
+      /* keep */
+    }
+    return <FileChip absPath={p2} />
+  }
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
       {children}
@@ -93,7 +113,11 @@ export function FileChip({ absPath }: { absPath: string }) {
   const name = absPath.split('/').pop() || absPath
   return (
     <button
-      onClick={() => openViewer(fileUrl(absPath), name)}
+      onClick={() => {
+      const u = fileUrl(absPath)
+      if (!u) return
+      openViewer(u, name)
+    }}
       title={absPath + '\n点击在侧栏预览'}
       className="mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/10 px-2 py-1 align-middle text-xs text-indigo-200 transition-colors hover:border-indigo-400/60 hover:bg-indigo-500/20"
     >

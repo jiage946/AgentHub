@@ -113,7 +113,9 @@ export async function runCliTurn(opts: {
     if (!fs.statSync(workspace).isDirectory()) {
       throw Object.assign(new Error(`工作区不是目录：${workspace}`), { code: 'CLI_WORKSPACE' })
     }
-    const sessionId = store.getCliSession(conversationId, agent.id)
+    // Codex 的 resume 会沿用会话创建时的沙箱策略：权限档位变化必须重开线程（dsh 的 resume 支持改档，不受限）
+    const permKey = backend.kind === 'codex' ? permission : null
+    const sessionId = store.getCliSession(conversationId, agent.id, permKey)
     let prompt = buildPrompt(agent, sessionId, userText, skill, store.injectedSkillText(conversationId))
     if (permission !== 'full-access') {
       prompt += `\n\n【沙箱提醒】本会话运行在「${permission === 'read-only' ? '只读' : '工作区可写'}」受限模式：超出范围的读写与需要授权的操作会被**自动拒绝**——无头模式没有人工审批通道，不会弹出确认。需要更大权限时，请明确告诉用户：点击输入框左侧的运行模式徽标切换到「完全访问」后再继续；不要反复重试已被拒绝的操作来浪费回合。`
@@ -171,7 +173,7 @@ export async function runCliTurn(opts: {
     const handleEvent = (ev: CliParsedEvent) => {
       switch (ev.type) {
         case 'session':
-          store.saveCliSession(conversationId, agent.id, ev.sessionId)
+          store.saveCliSession(conversationId, agent.id, ev.sessionId, permKey)
           break
         case 'thinking': {
           if (typeof ev.text === 'string' && ev.text) {

@@ -170,6 +170,24 @@ export function registerApi(app: FastifyInstance) {
     '.woff': 'font/woff', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.xml': 'text/xml; charset=utf-8',
     '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
   }
+  // /tmp 下的临时文件也允许查看（CLI 智能体常把中间产物放这）
+  app.get('/ws-tmp/*', (req, reply) => {
+    const rel = decodeURIComponent(String((req.params as any)['*'] ?? ''))
+    const norm = path.normalize('/tmp/' + rel)
+    if (!norm.startsWith('/tmp/')) {
+      reply.code(403)
+      return { error: 'forbidden' }
+    }
+    if (!fs.existsSync(norm) || !fs.statSync(norm).isFile()) {
+      reply.code(404)
+      return { error: 'not found' }
+    }
+    const mime = VIEW_MIME[path.extname(norm).toLowerCase()]
+    reply.header('content-type', mime ?? 'application/octet-stream')
+    reply.header('cache-control', 'no-cache')
+    return reply.send(fs.createReadStream(norm))
+  })
+
   app.get('/ws-view/*', (req, reply) => {
     const rel = decodeURIComponent(String((req.params as any)['*'] ?? ''))
     const norm = path.normalize('/' + rel)

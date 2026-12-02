@@ -128,6 +128,7 @@ function migrate() {
     'ALTER TABLE conversations ADD COLUMN cli_permission TEXT',
     'ALTER TABLE agents ADD COLUMN cli_model TEXT',
     'ALTER TABLE cli_sessions ADD COLUMN context_upto INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE cli_sessions ADD COLUMN perm TEXT',
     'ALTER TABLE skills ADD COLUMN is_basic INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE providers ADD COLUMN vision INTEGER NOT NULL DEFAULT 1',
     'ALTER TABLE agents ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0',

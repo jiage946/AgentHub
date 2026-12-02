@@ -451,3 +451,16 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 原固定 grid-cols-2 + 外层 max-w-3xl(768px)：宽屏上卡片巨大、右侧全空。
 - 改：列表 grid → repeat(auto-fill,minmax(290px,1fr))；页面容器 max-w-3xl → max-w-[1440px]（两处要一起改，只改 grid 会被外层宽度卡死——实测教训）。
 - 实测：1279px 视口 3 列、620px 容器 2 列、手机 1 列、2053px 宽屏 4 列。编辑弹窗内的两列小表单不受影响。
+
+## v0.34.0 技能句中调用
+
+- 客户端：slashQuery 从"整条消息以 / 开头"改为**基于光标位置**——光标前形如 `(空白或行首)/词` 即出菜单；选中后就地替换该 /词 片段并把光标放回其后；textarea 挂 onSelect/onKeyUp/onClick 跟踪光标。
+- 服务端 parseSkill：`(?:^|\s)\/name(?=\s|$)` 任意位置匹配（`[^\s/]+` 避免吃掉路径），命中标记从正文移除、其余保留。
+- 实测：输入"帮我把这段改正式一点 /翻译…"→菜单弹出；消息落库 skill=翻译、正文去掉标记、内容完整。
+
+## v0.34.1 文件链接可预览性修复（Codex 会话暴露）
+
+- 症状：Codex 输出 `[xxx.png](/workspaces/…)` 是普通链接，点击 404；用户以为"图片样式变了看不了"。
+- SmartAnchor：站内绝对路径（/workspaces /uploads /tmp /app/server/data/uploads）→ 渲染 FileChip；fileUrl 对**裸文件名**按当前会话 cliWorkspace 解析；新增 GET /ws-tmp/*（jail=/tmp）。
+- Codex 沙箱"全权限却说 rm 被拒"：codex exec resume 沿用线程创建时的沙箱，切档不生效。cli_sessions 加 perm 列；Codex 后端取会话时权限不匹配（含旧记录无标记）→ 删映射重开线程；dsh 的 --permission-mode 支持 resume 时改档，不受影响。
+- 实测：原事故消息里的 00120 图变卡片、点开原图 2208px 正常加载。

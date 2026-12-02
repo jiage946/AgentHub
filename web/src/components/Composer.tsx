@@ -39,20 +39,38 @@ export default function Composer() {
   // 允许生成中继续发送：消息进服务端队列按序处理
   const canSend = Boolean(activeId) && connected && configured
 
-  // 技能：消息以 / 开头且未输入空格时列出匹配技能（服务端解析注入）
-  const slashQuery = useMemo(() => {
-    const m = /^\/([^\s]*)$/.exec(value)
-    return m ? m[1] : null
-  }, [value])
+  // 技能：光标前正在输入「/词」时列出匹配技能——不限于句首，句中随时可调
+  const [caret, setCaret] = useState(0)
+  const slashCtx = useMemo(() => {
+    const pos = Math.min(caret, value.length)
+    const m = /(?:^|\s)\/([^\s]*)$/.exec(value.slice(0, pos))
+    if (!m) return null
+    return { query: m[1].toLowerCase(), start: pos - m[1].length - 1, end: pos }
+  }, [value, caret])
   const skillMatches = useMemo(() => {
-    if (slashQuery === null || !activeId) return []
-    const q = slashQuery.toLowerCase()
+    if (!slashCtx || !activeId) return []
+    const q = slashCtx.query
     return skills.filter((s) => !s.isBasic && (s.name.toLowerCase().startsWith(q) || s.description.toLowerCase().includes(q))).slice(0, 8)
-  }, [slashQuery, skills, activeId])
+  }, [slashCtx, skills, activeId])
   const slashOpen = skillMatches.length > 0
 
   const pickSkill = (name: string) => {
-    setValue('/' + name + ' ')
+    const ctx = slashCtx
+    if (ctx) {
+      const next = value.slice(0, ctx.start) + '/' + name + ' ' + value.slice(ctx.end)
+      setValue(next)
+      const p = ctx.start + name.length + 2
+      requestAnimationFrame(() => {
+        const el = ta.current
+        if (el) {
+          el.focus()
+          el.setSelectionRange(p, p)
+          setCaret(p)
+        }
+      })
+    } else {
+      setValue('/' + name + ' ')
+    }
     setIdx(0)
     requestAnimationFrame(() => {
       autoResize()
@@ -287,9 +305,13 @@ export default function Composer() {
             rows={1}
             onChange={(e) => {
               setValue(e.target.value)
+              setCaret(e.target.selectionStart ?? 0)
               setIdx(0)
               autoResize()
             }}
+            onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
+            onKeyUp={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
+            onClick={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
             onKeyDown={(e) => {
               if (slashOpen) {
                 if (e.key === 'ArrowDown') {

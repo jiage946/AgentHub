@@ -509,17 +509,23 @@ export function archiveAgent(id: string) {
 }
 
 // ---------------- CLI 会话映射 ----------------
-export function getCliSession(conversationId: string, agentId: string): string | null {
-  const r = db.prepare('SELECT session_id FROM cli_sessions WHERE conversation_id = ? AND agent_id = ?').get(conversationId, agentId)
-  const v = r ? String((r as Row).session_id) : ''
-  return v || null // 简报水位可能先建行占位，空串视为无会话
+export function getCliSession(conversationId: string, agentId: string, perm?: string | null): string | null {
+  const r = db.prepare('SELECT session_id, perm FROM cli_sessions WHERE conversation_id = ? AND agent_id = ?').get(conversationId, agentId) as Row | undefined
+  const v = r ? String(r.session_id) : ''
+  if (!v) return null // 简报水位可能先建行占位，空串视为无会话
+  // 权限档位变了必须重开：resume 会沿用会话创建时的沙箱策略（Codex 实测如此）
+  if (perm && String(r!.perm ?? '') !== perm) {
+    db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ? AND agent_id = ?').run(conversationId, agentId)
+    return null
+  }
+  return v
 }
 
-export function saveCliSession(conversationId: string, agentId: string, sessionId: string) {
+export function saveCliSession(conversationId: string, agentId: string, sessionId: string, perm?: string | null) {
   db.prepare(
-    `INSERT INTO cli_sessions (conversation_id, agent_id, session_id, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(conversation_id, agent_id) DO UPDATE SET session_id = excluded.session_id, updated_at = excluded.updated_at`,
-  ).run(conversationId, agentId, sessionId, now())
+    `INSERT INTO cli_sessions (conversation_id, agent_id, session_id, perm, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(conversation_id, agent_id) DO UPDATE SET session_id = excluded.session_id, perm = COALESCE(excluded.perm, cli_sessions.perm), updated_at = excluded.updated_at`,
+  ).run(conversationId, agentId, sessionId, perm ?? null, now())
 }
 
 /** 本轮触发文本：最近一条非本智能体发出的可见消息（用户消息或接力/@ 它的智能体消息） */
@@ -1158,12 +1164,14 @@ export function deleteSkill(id: string) {
 }
 
 /** 解析消息开头的 /技能名：命中则返回 { skill, rest }，否则 { skill: null, rest: 原文 } */
+/** 解析 /技能名 调用——允许出现在消息任意位置（前须为空白或行首），命中的标记从正文中移除 */
 export function parseSkill(text: string): { skill: SkillDto | null; rest: string } {
-  const m = /^\s*\/([^\s/]+)(?:\s+([\s\S]*))?$/.exec(text)
+  const m = /(?:^|\s)\/([^\s/]+)(?=\s|$)/.exec(text)
   if (!m) return { skill: null, rest: text }
   const skill = getSkillByName(m[1])
   if (!skill) return { skill: null, rest: text }
-  return { skill, rest: String(m[2] ?? '').trim() }
+  const rest = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).trim()
+  return { skill, rest }
 }
 
 // ---------------- 工作区元数据（别名） ----------------
