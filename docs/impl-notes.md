@@ -731,3 +731,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 
 - 反馈：dodge-blocks 交付没有卡片——技能正文写了约定但智能体跑的是旧版技能（zip 更新≠DB 技能行更新），且老会话首轮已注入旧角色。
 - 实现：卡片约定加入 prompts.ts 功能地图·技能节（新部署自带）；线上 agent-parent.system_prompt 即时 PATCH（同 v0.40.14 做法）。CLI 角色在**新会话首轮**注入——已开会话让智能体按格式补发一条消息即可。
+
+## v0.42.3 游戏卡片三修（真机反馈）
+
+- ①点卡片进去黑屏玩不了：智能体写的链接是 /games/workspaces/…（无工程路径前导斜杠），SmartAnchor 分支未归一化 → iframe src 拼成 /gamesworkspaces%2F…（404）。修复：GameCard 统一补前导斜杠（两个入口共用）。实测 iframe 正确加载 dodge-blocks（本测试浏览器仅剩 WebGL2 缺失属环境限制）。
+- ②卡片颜色不跟主题：写死 text-emerald-300/200 在浅色主题近乎不可见。修复：标题/按钮改 var(--ok-tx)（浅色=深绿 rgb(4,120,87)，深色=浅绿），底色半透明渐变两主题通用。
+- ③「任务执行」卡一会开一会关：<details open={!allDone}> 是受控属性，流式更新中 React 反复覆写用户手动开合。修复：onToggle 记录 manual 状态，用户操作后不再受控（进行中自动展开、完成自动收起的初始行为保留）。

@@ -173,8 +173,10 @@ export function FileChip({ absPath, name: nameProp, onBubble }: { absPath: strin
 }
 
 /** 🎮 游戏卡片：消息里的 /games/ 链接渲染而成，点击全屏进入试玩 */
-export function GameCard({ dir, name }: { dir: string; name: string }) {
+export function GameCard({ dir: dirProp, name }: { dir: string; name: string }) {
   const openGame = useStore((s) => s.openGame)
+  // 链接里工程路径可能省略前导斜杠（/games/workspaces/…），统一补齐
+  const dir = dirProp.startsWith('/') ? dirProp : '/' + dirProp
   return (
     <button
       onClick={() => openGame(dir, name)}
@@ -183,10 +185,10 @@ export function GameCard({ dir, name }: { dir: string; name: string }) {
     >
       <span className="text-2xl">🎮</span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-emerald-300">{name}</span>
+        <span className="block truncate text-sm font-semibold text-[var(--ok-tx)]">{name}</span>
         <span className="block truncate font-mono text-[10px] text-[var(--tx-faint)]">{dir}</span>
       </span>
-      <span className="shrink-0 rounded-lg bg-emerald-500/25 px-2.5 py-1 text-xs font-medium text-emerald-200">▶ 开始游戏</span>
+      <span className="shrink-0 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-[var(--ok-tx)]">▶ 开始游戏</span>
     </button>
   )
 }

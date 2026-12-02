@@ -15,10 +15,16 @@ function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/p
   const openConv = useStore((s) => s.openConv)
   const setView = useStore((s) => s.setView)
   const newDm = useStore((s) => s.newDm)
+  // 进行中自动展开、完成自动收起；用户一旦手动开合，就不再被流式更新来回翻转
+  const [manual, setManual] = useState<boolean | null>(null)
   if (!calls?.length) return null
   const allDone = calls.every((c) => c.state !== 'running')
   return (
-    <details className={`mb-2 rounded-lg border px-3 py-2 text-xs ${allDone ? 'border-[var(--line)] bg-[var(--sunk)]' : 'border-indigo-500/30 bg-indigo-500/5'}`} open={!allDone}>
+    <details
+      className={`mb-2 rounded-lg border px-3 py-2 text-xs ${allDone ? 'border-[var(--line)] bg-[var(--sunk)]' : 'border-indigo-500/30 bg-indigo-500/5'}`}
+      open={manual ?? !allDone}
+      onToggle={(e) => setManual((e.target as HTMLDetailsElement).open)}
+    >
       <summary className="cursor-pointer select-none text-[var(--tx-dim)]">
         🔧 任务执行 · {calls.length} 步{!allDone && '（进行中…）'}
       </summary>
