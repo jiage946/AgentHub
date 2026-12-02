@@ -301,3 +301,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - CLI 模式：沙箱看不到 /uploads 路由 → cliImageNote 把图片引用翻译成"容器内绝对路径请直接打开"提示（dsh/codex 自己能读文件）。
 - lastTriggerWithSkill 附带 meta.attachments（预留）。
 - 实测：四色象限 PNG（红绿蓝黄）→ 书生经 strata 网关完全答对。
+
+## v0.26.0 智能体广场（基本技能）
+
+- 问题：CLI 模式主智能体没有 list_agents 管理员工具（那套工具只在模型路径注入），首prompt 也无名册 → "看不到其他智能体"。
+- 方案演进：先做了"代码注入名册到 CLI 首轮"，与用户讨论后改为**基本技能「🏪 智能体广场」**——不写死名单，教方法：`curl -s http://127.0.0.1:8787/api/agents`（模型对话用 web_fetch 同地址），过滤 archived。代码注入已回退。优点：用户可编辑、模型/CLI 通吃、名册永远实时。
+- 镜像：apt 层加 curl（CLI 智能体常用；此前只有 wget 都没有）。
+- 实测：DSH 模式主智能体被问"除了你还有哪些智能体"→ 自行 curl → 完整列出 15 个成员。
