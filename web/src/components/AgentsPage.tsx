@@ -344,7 +344,7 @@ export default function AgentsPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => set({ backend: 'cli' })}
+                      onClick={() => set({ backend: 'cli', cliKind: draft.cliKind || (cliBackends ?? []).find((b) => b.available)?.kind || 'dsh' })}
                       className={`rounded-lg border p-2.5 text-left text-xs transition ${draft.backend === 'cli' ? 'border-emerald-500 bg-emerald-500/10' : 'border-white/10 hover:bg-white/5'}`}
                     >
                       <div className="font-medium text-slate-200">⌨ CLI 编程智能体</div>
@@ -376,7 +376,7 @@ export default function AgentsPage() {
                     {cliBackends?.find((b) => b.kind === draft.cliKind)?.hint ?? '工作区是一个本机目录：CLI 在其中读写文件、执行命令；每个会话自动续接同一个 CLI 任务。'}
                   </p>
                   <div className="mt-2">
-                    <label className={labelCls}>工作区路径 *（容器内路径，如 /workspaces/项目；对应宿主机 /data/docker/pro/agent-hub/workspaces/）</label>
+                    <label className={labelCls}>工作区路径 *（如 /workspaces/项目）</label>
                     <input
                       className={`${inputCls} font-mono text-xs`}
                       value={draft.workspace}
@@ -535,6 +535,16 @@ export default function AgentsPage() {
                 <button onClick={() => setDraft(null)} className={btnGhost}>
                   取消
                 </button>
+                {!saving &&
+                  (!draft.name.trim()
+                    ? <span className="self-center text-[10px] text-amber-400">请先填写名称</span>
+                    : draft.backend === 'cli' && !draft.cliKind
+                      ? <span className="self-center text-[10px] text-amber-400">请先选择 CLI 后端</span>
+                      : draft.backend === 'cli' && !draft.workspace.trim()
+                        ? <span className="self-center text-[10px] text-amber-400">请填写或浏览选择工作区路径</span>
+                        : draft.backend !== 'cli' && !draft.systemPrompt.trim()
+                          ? <span className="self-center text-[10px] text-amber-400">请填写系统设定</span>
+                          : null)}
               </div>
             </div>
           </div>

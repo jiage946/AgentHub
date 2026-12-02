@@ -383,3 +383,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 
 - 用户问"要不要加 /home/dsh/ 前缀"——不需要：智能体在 agent-hub 容器内运行，表单/选择器面对的都是容器路径（/workspaces ↔ 宿主机 /data/docker/pro/agent-hub/workspaces）；/home/dsh 是 deepseek-harness 容器的路径体系，那里根本没有。
 - 表单 label 改为明确说明容器路径与宿主对应关系。
+
+## v0.30.5 修复：新建 CLI 智能体"无法保存"
+
+- 复现：点「CLI 编程智能体」卡片只设 backend=cli，不选具体后端时 cliKind 为空 → 保存按钮禁用且无任何提示，用户以为坏了。
+- 修复：①点 CLI 卡片自动选中第一个可用后端（探测未返回时兜底 dsh）；②保存按钮禁用时在旁边显示琥珀色原因提示（缺名称/后端/工作区/系统设定）。
+- 实测：只点 CLI 卡片 → DeepSeek Harness 自动高亮、填工作区后保存直接成功。
