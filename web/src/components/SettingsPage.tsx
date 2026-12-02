@@ -36,6 +36,7 @@ export default function SettingsPage() {
   const [fetching, setFetching] = useState(false)
   const [testResults, setTestResults] = useState<Record<string, TestResult | 'loading'>>({})
   const [defaultDraft, setDefaultDraft] = useState({ providerId: '', model: '' })
+  const [tab, setTab] = useState<'models' | 'cli' | 'skills' | 'usage'>('models')
 
   useEffect(() => {
     setDefaultDraft({ providerId: settings.defaultProviderId ?? '', model: settings.defaultModelId ?? '' })
@@ -176,9 +177,23 @@ export default function SettingsPage() {
         </button>
       </header>
 
+      <div className="flex gap-1 border-b border-white/5 bg-[#0d1117] px-3">
+        {([['models', '🧠 模型'], ['cli', '⚙️ 工作区'], ['skills', '⚡ 技能'], ['usage', '📊 用量']] as const).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`relative px-4 py-2.5 text-xs transition ${tab === k ? 'font-medium text-slate-100' : 'text-slate-500 hover:text-slate-300'}`}
+          >
+            {label}
+            {tab === k && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-indigo-500" />}
+          </button>
+        ))}
+      </div>
+
       <div className="flex-1 overflow-y-auto p-6">
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           {/* 全局默认模型 */}
+{tab === 'models' && (<>
           <section className={cardCls}>
             <h2 className="mb-1 font-semibold">全局默认模型</h2>
             <p className="mb-4 text-xs text-slate-500">
@@ -241,8 +256,10 @@ export default function SettingsPage() {
               )}
             </div>
           </section>
+          </>)}
 
           {/* CLI 工作区默认权限 */}
+{tab === 'cli' && (<>
           <section className={cardCls}>
             <h2 className="mb-1 font-semibold">CLI 工作区默认权限</h2>
             <p className="mb-4 text-xs text-slate-500">
@@ -271,7 +288,9 @@ export default function SettingsPage() {
               的「工作区可写」通过权限模式与工具白名单实现。注意：受限模式是**自动拒绝**而非弹窗询问（CLI 无头通道没有人工审批）——主智能体容器本身就是隔离环境，日常建议用「完全访问」；受限档位适合你有意收紧时使用。
             </p>
           </section>
+          </>)}
 
+{tab === 'cli' && (<>
           <section className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
             <h2 className="mb-1 font-semibold">工具审批</h2>
             <p className="mb-3 text-xs text-slate-500">
@@ -294,8 +313,10 @@ export default function SettingsPage() {
               工具调用需要我批准
             </label>
           </section>
+          </>)}
 
           {/* 提供商 */}
+{tab === 'models' && (<>
           <section className={cardCls}>
             <div className="mb-1 flex items-center">
               <h2 className="font-semibold">提供商</h2>
@@ -465,13 +486,12 @@ export default function SettingsPage() {
               </div>
             )}
           </section>
+          </>)}
 
-          <SkillsSection />
+{tab === 'skills' && <SkillsSection />}
 
-          <p className="pb-2 text-center text-[10px] text-slate-600">
-            Agent Hub · M1–M5 —— 完整功能版
-          </p>
-          <UsageCard />
+
+{tab === 'usage' && <UsageCard />}
         </div>
       </div>
     </div>

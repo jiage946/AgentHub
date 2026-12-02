@@ -403,3 +403,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - store.deleteAgentHard：主智能体拒绝；dm 成员关系 → 整段会话删除（复用 deleteConversation）；群成员 → 仅移除成员行；cli_sessions 清理；删 agents 行。API DELETE /api/agents/:id 从 archiveAgent 改指向 deleteAgentHard（archiveAgent 保留给管理员工具）。
 - 前端确认文案写明后果（单聊含消息、群身份一并移除，不可恢复）。
 - 实测：建测试智能体+单聊 → DELETE → 智能体与会话均不存在。
+
+## v0.31.2 设置页 Tab 化 + DSH 模型选择器解锁
+
+- SettingsPage 顶部加四个 tab（models/cli/skills/usage），六个区块按主题归组条件渲染：模型=全局默认模型+提供商；工作区=CLI默认权限+工具审批；技能=SkillsSection；用量=UsageCard。删除"M1–M5"脚注。
+- 遗留修复：智能体表单的模型下拉此前条件 `cliKind !== 'dsh'`（DSH 不支持网关时代的限制），v0.19 起 dsh 也能走 Agent Hub 供应商——条件放开为所有 CLI 后端统一显示（跟随全局/指定供应商/self）。
+- 实测：四个 tab 各自只显示归组区块；新建 CLI 智能体（含 DSH）能看到模型下拉。

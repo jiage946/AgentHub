@@ -415,7 +415,7 @@ export default function AgentsPage() {
                       ))}
                     </div>
                   </div>
-                  {draft.cliKind && draft.cliKind !== 'dsh' && (
+                  {draft.cliKind && (
                     <div className="mt-3">
                       <label className={labelCls}>模型</label>
                       <select
@@ -435,9 +435,6 @@ export default function AgentsPage() {
                       </select>
                       <p className="mt-1 text-[10px] text-slate-500">选「Agent Hub」即用设置页配置好的供应商与密钥驱动该 CLI（Codex 走 OpenAI 兼容、Claude Code 走 Anthropic 兼容端点）。</p>
                     </div>
-                  )}
-                  {draft.cliKind === 'dsh' && (
-                    <p className="mt-3 text-[10px] text-slate-500">DeepSeek Harness 使用它自己的配置（凭据与模型在 dsh 配置里），不在此处指定。</p>
                   )}
                   <p className="mt-2 text-[10px] text-slate-500">
                     系统设定将作为角色说明注入首轮任务；修改 CLI 或工作区会重置各会话与该 CLI 的续接关系。
