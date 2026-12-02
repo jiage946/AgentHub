@@ -110,6 +110,21 @@ export function splitWithChips(text: string): React.ReactNode[] {
 
 /** react-markdown 的 a 组件：file: → 预览卡片；普通链接 → 新标签 */
 export function SmartAnchor({ href, children, ...rest }: any) {
+  // 游戏构建链接（/games/<工程>/web/index.html）→ 渲染为可点的游戏卡片，点开即玩
+  if (typeof href === 'string' && href.startsWith('/games/')) {
+    let p = href.split('?')[0]
+    try {
+      p = decodeURI(p)
+    } catch {
+      /* keep */
+    }
+    const m = p.match(/^\/games\/(.+?)\/web\/.*$/)
+    if (m) {
+      const dir = m[1]
+      const label = (typeof children === 'string' && children.trim()) || dir.split('/').pop() || '游戏'
+      return <GameCard dir={dir} name={label} />
+    }
+  }
   if (typeof href === 'string' && href.startsWith('file:')) {
     let p = href.slice(5).replace(/^\/+/, '/')
     try {
@@ -153,6 +168,25 @@ export function FileChip({ absPath, name: nameProp, onBubble }: { absPath: strin
       <span className="shrink-0">{KIND_ICON[kind]}</span>
       <span className="truncate font-mono">{name}</span>
       <span className="shrink-0 text-[10px] opacity-60">预览 ›</span>
+    </button>
+  )
+}
+
+/** 🎮 游戏卡片：消息里的 /games/ 链接渲染而成，点击全屏进入试玩 */
+export function GameCard({ dir, name }: { dir: string; name: string }) {
+  const openGame = useStore((s) => s.openGame)
+  return (
+    <button
+      onClick={() => openGame(dir, name)}
+      title={dir + '\n点击开始游戏'}
+      className="my-1 flex w-full max-w-sm items-center gap-3 rounded-xl border border-emerald-500/40 bg-gradient-to-br from-emerald-500/15 to-teal-500/10 px-4 py-3 text-left transition-colors hover:border-emerald-400/70 hover:from-emerald-500/25"
+    >
+      <span className="text-2xl">🎮</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-emerald-300">{name}</span>
+        <span className="block truncate font-mono text-[10px] text-[var(--tx-faint)]">{dir}</span>
+      </span>
+      <span className="shrink-0 rounded-lg bg-emerald-500/25 px-2.5 py-1 text-xs font-medium text-emerald-200">▶ 开始游戏</span>
     </button>
   )
 }

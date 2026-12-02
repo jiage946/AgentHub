@@ -47,10 +47,13 @@ interface State {
   wsKnown: string[]
   themePref: ThemePref
   viewer: { url: string; name: string; path?: string } | null
+  game: { dir: string; name: string } | null
 
   renameWorkspace: (path: string, alias: string) => Promise<void>
   openViewer: (url: string, name: string, path?: string) => void
   closeViewer: () => void
+  openGame: (dir: string, name: string) => void
+  closeGame: () => void
   refreshBgTasks: (conversationId: string) => Promise<void>
   dismissBgTask: (id: string) => void
   respondApproval: (approvalId: string, decision: 'allow' | 'always' | 'deny') => void
@@ -130,6 +133,7 @@ export const useStore = create<State>((set, get) => ({
   wsKnown: [],
   themePref: getThemePref(),
   viewer: null,
+  game: null,
 
   setView: (view) => set({ view }),
 
@@ -407,6 +411,8 @@ export const useStore = create<State>((set, get) => ({
 
   openViewer: (url, name, path) => set({ viewer: { url, name, path } }),
   closeViewer: () => set({ viewer: null }),
+  openGame: (dir, name) => set({ game: { dir, name } }),
+  closeGame: () => set({ game: null }),
 
   refreshBgTasks: async (conversationId) => {
     try {

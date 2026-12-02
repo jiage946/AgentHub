@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
+import { useStore } from '../store.ts'
 
 interface GameEntry {
   dir: string
@@ -22,12 +23,74 @@ function fmtTime(ts: number): string {
   return `${d.getMonth() + 1}-${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+/** 全局游戏播放器：由 store.game 驱动（消息卡片 / 游戏列表点击打开） */
+export function GamePlayer() {
+  const game = useStore((s) => s.game)
+  const closeGame = useStore((s) => s.closeGame)
+  const [nonce, setNonce] = useState(0)
+  const [loading, setLoading] = useState(false)
+  useEffect(() => {
+    if (game) {
+      setNonce(Date.now())
+      setLoading(true)
+    }
+  }, [game?.dir])
+  if (!game) return null
+  const src = '/games' + encodeURI(game.dir + '/web/index.html') + '?v=' + nonce
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-black">
+      <div className="flex items-center gap-2 border-b border-[var(--line)] bg-[var(--bg-card)] px-3 py-2">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-[var(--tx)]">🎮 {game.name}</span>
+          <span className="block truncate font-mono text-[10px] text-[var(--tx-faint)]">{game.dir}/web</span>
+        </span>
+        <button
+          onClick={() => {
+            setNonce(Date.now())
+            setLoading(true)
+          }}
+          title="重新加载"
+          className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]"
+        >
+          ↻
+        </button>
+        <button
+          onClick={() => window.open(src, '_blank', 'noopener')}
+          title="在新标签页打开"
+          className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]"
+        >
+          ↗
+        </button>
+        <button onClick={closeGame} className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]">
+          ✕ 关闭
+        </button>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <iframe
+          key={nonce}
+          src={src}
+          title={game.name}
+          className="h-full w-full border-0"
+          allow="autoplay; fullscreen; gamepad"
+          onLoad={() => setLoading(false)}
+        />
+        {loading && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-white/70">
+            游戏加载中…（首次加载 wasm 可能要几秒）
+          </div>
+        )}
+      </div>
+      <div className="border-t border-[var(--line-soft)] bg-[var(--bg-card)] px-3 py-1.5 text-center text-[10px] text-[var(--tx-mute)]">
+        画面没有响应？点一下画面获得焦点，再用键盘操作（方向键/空格等由游戏定义）
+      </div>
+    </div>
+  )
+}
+
 export default function GamesModal({ onClose }: { onClose: () => void }) {
   const [list, setList] = useState<GameEntry[] | null>(null)
   const [err, setErr] = useState('')
-  const [playing, setPlaying] = useState<GameEntry | null>(null)
-  const [nonce, setNonce] = useState(0)
-  const [loading, setLoading] = useState(false)
+  const openGame = useStore((s) => s.openGame)
 
   const load = () => {
     setList(null)
@@ -39,69 +102,6 @@ export default function GamesModal({ onClose }: { onClose: () => void }) {
   }
   useEffect(load, [])
 
-  const play = (g: GameEntry) => {
-    setLoading(true)
-    setNonce(Date.now())
-    setPlaying(g)
-  }
-
-  // —— 播放模式：整屏 iframe（手机上全屏） ——
-  if (playing) {
-    const src = '/games' + encodeURI(playing.dir + '/web/index.html') + '?v=' + nonce
-    return (
-      <div className="fixed inset-0 z-40 flex flex-col bg-black">
-        <div className="flex items-center gap-2 border-b border-[var(--line)] bg-[var(--bg-card)] px-3 py-2">
-          <button
-            onClick={() => setPlaying(null)}
-            className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]"
-          >
-            ← 列表
-          </button>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-[var(--tx)]">🎮 {playing.name}</span>
-            <span className="block truncate font-mono text-[10px] text-[var(--tx-faint)]">{playing.dir}/web</span>
-          </span>
-          <button
-            onClick={() => play(playing)}
-            title="重新加载"
-            className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]"
-          >
-            ↻
-          </button>
-          <button
-            onClick={() => window.open(src, '_blank', 'noopener')}
-            title="在新标签页打开"
-            className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]"
-          >
-            ↗
-          </button>
-          <button onClick={onClose} className="rounded-md border border-[var(--line)] px-2 py-1 text-[11px] text-[var(--tx-dim)] hover:bg-[var(--hover)]">
-            关闭
-          </button>
-        </div>
-        <div className="relative min-h-0 flex-1">
-          <iframe
-            key={nonce}
-            src={src}
-            title={playing.name}
-            className="h-full w-full border-0"
-            allow="autoplay; fullscreen; gamepad"
-            onLoad={() => setLoading(false)}
-          />
-          {loading && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-white/70">
-              游戏加载中…（首次加载 wasm 可能要几秒）
-            </div>
-          )}
-        </div>
-        <div className="border-t border-[var(--line-soft)] bg-[var(--bg-card)] px-3 py-1.5 text-center text-[10px] text-[var(--tx-mute)]">
-          画面没有响应？点一下画面获得焦点，再用键盘操作（方向键/空格等由游戏定义）
-        </div>
-      </div>
-    )
-  }
-
-  // —— 列表模式 ——
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[var(--overlay)] p-4" onClick={onClose}>
       <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl border border-[var(--line)] bg-[var(--bg-card)]" onClick={(e) => e.stopPropagation()}>
@@ -128,7 +128,7 @@ export default function GamesModal({ onClose }: { onClose: () => void }) {
           {(list ?? []).map((g) => (
             <button
               key={g.dir}
-              onClick={() => play(g)}
+              onClick={() => openGame(g.dir, g.name)}
               className="mb-1 flex w-full items-center gap-3 rounded-lg border border-[var(--line-soft)] bg-[var(--sunk)] px-3 py-2 text-left hover:border-indigo-500/40 hover:bg-[var(--hover)]"
             >
               <span className="shrink-0 text-lg">🕹️</span>

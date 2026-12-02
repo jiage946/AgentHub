@@ -714,3 +714,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
   ①AudioWorklet 同为 secure-context API——http 下 ctx.audioWorklet=undefined，引擎音频初始化即崩（Cannot read 'addModule'）。修复：非安全上下文给 Engine 构造参数注入 --audio-driver Dummy（游戏静音运行；https/localhost 不受影响）。
   ②大坑：godot.js 的 Engine 以**全局词法绑定**导出（SafeEngine，官方防原型污染包装），`window.Engine = 子类`会被词法绑定遮蔽而完全无效——只有改对象方法（getMissingFeatures）生效。修复：服务端直接改写 index.html 内联脚本的 `new Engine(GODOT_CONFIG)` 调用（带 window.isSecureContext 运行时三元）。
   ③排查教训：无头测试浏览器无 WebGL2 且无 serviceWorker API，音频/渲染终测必须借用户真机；"改了没生效"先验证注入是否到达执行路径（本例用 evaluate 读 engine.config.args 实证）。
+
+## v0.42.0 游戏卡片：消息里的 /games/ 链接 → 🎮 点开即玩
+
+- 反馈：游戏入口埋得太深，"让做好游戏后显示游戏卡片，点击后进入游戏"。
+- 实现：①约定——智能体交付时发消息附 `[游戏名](/games/<工程绝对路径>/web/index.html)`；②前端 SmartAnchor（assistant markdown）与 UserContent.renderRest（用户气泡）识别 /games/ 链接 → GameCard 卡片（绿渐变+▶开始游戏），点击 → store.openGame；③播放器抽为全局 GamePlayer（App 挂载，store.game 驱动），GamesModal 列表点击同走 openGame，侧栏入口保留（玩旧游戏的兜底）；④godot/game-dev 技能正文与交付文档模板写入卡片约定，两个 zip 已重打。
+- 实测：临时会话发含链接消息 → 卡片渲染 → 点击 → iframe src 正确 → 关闭正常；测试会话已删。
