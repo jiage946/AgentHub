@@ -348,3 +348,7 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - FileViewerPanel 左边缘 2.5px 手柄（cursor-col-resize、touch-none 兼容触屏）；pointerdown 后跟踪 window pointermove：width=innerWidth-clientX，clamp [300, innerWidth-60]，上限 96vw。
 - 松手存 localStorage(ah.viewerW)，下次打开恢复；默认 min(640, 92vw)。
 - 实测：拖拽 640→888px 即时生效并持久化。
+
+## v0.28.3 预览抽屉移除"在新标签打开"按钮
+
+- 按用户要求去掉头部 ↗，只留名称 + ✕ 关闭（浏览器系统菜单里仍可打开）。实测按钮消失、关闭正常。

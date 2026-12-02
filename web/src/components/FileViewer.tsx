@@ -179,9 +179,6 @@ export function FileViewerPanel() {
           <span className="min-w-0 flex-1 truncate text-sm font-medium" title={viewer.url}>
             {viewer.name}
           </span>
-          <a href={viewer.url} target="_blank" rel="noopener" title="在新标签打开" className="rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5">
-            ↗
-          </a>
           <button onClick={closeViewer} className="rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5">
             ✕ 关闭
           </button>
