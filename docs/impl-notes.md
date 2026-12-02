@@ -431,3 +431,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 根因两层：①linkifyFiles 的裸路径正则把 `file:///workspaces/…` 里的路径段又匹配一次，替换后产生嵌套坏 markdown，`)` 被卷进文件名 → 扩展名识别失败；②SmartAnchor 对 `file://` 只 slice(5)，留下 `//workspaces` 双斜杠，URL 映射失效。
 - 修复：RAW_RE 两个分支加 `(?<![\w/:])` 前视（路径前是单词字符/斜杠/冒号即处于 URL 内，跳过）；SmartAnchor 去协议后 `replace(/^\/+/,'/')` 归一为单斜杠绝对路径。
 - 实测（原始事故消息）：无尾括号、抽屉标题正确、图片真实渲染（naturalWidth>0）。
+
+## v0.33.0 输入框粘贴图片
+
+- textarea onPaste：clipboardData.files 里的 image/* → 走既有 onPickFile（上传→附件条缩略图→随消息发送，模型侧 toMultimodal 看图）。
+- 无名/默认名（image.png 等）自动改名为 粘贴图片_HHMMSS[_n].png；支持一次多张；纯文本粘贴不受影响（无 image 文件时不 preventDefault）。
+- 手机端长按粘贴同样生效（走同一 paste 事件）。
+- 实测：合成 ClipboardEvent（canvas 生成 PNG）→ 附件条出现缩略图、命名规则正确。

@@ -169,6 +169,20 @@ export default function Composer() {
     }
   }
 
+  /** 粘贴图片（截图/他处复制）：与 📎 上传同管线 */
+  const onPasteImages = (e: React.ClipboardEvent) => {
+    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'))
+    if (!files.length) return
+    e.preventDefault()
+    const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '')
+    files.forEach((f, i) => {
+      const named = f.name && !/^(image|file)(\.[a-z0-9]+)?$/i.test(f.name)
+        ? f
+        : new File([f], `粘贴图片_${stamp}${files.length > 1 ? '_' + (i + 1) : ''}.png`, { type: f.type || 'image/png' })
+      void onPickFile(named)
+    })
+  }
+
   const doSend = () => {
     const text = [...attachments.map((a) => `![${a.name}](${a.url})`), value.trim()].filter(Boolean).join('\n')
     if (!text.trim() || !canSend) return
@@ -267,6 +281,7 @@ export default function Composer() {
             </div>
           )}
           <textarea
+            onPaste={onPasteImages}
             ref={ta}
             value={value}
             rows={1}
