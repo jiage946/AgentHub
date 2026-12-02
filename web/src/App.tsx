@@ -5,7 +5,7 @@ import ChatView from './components/ChatView.tsx'
 import SettingsPage from './components/SettingsPage.tsx'
 import AgentsPage from './components/AgentsPage.tsx'
 import Lightbox from './components/Lightbox.tsx'
-import { GamePlayer } from './components/GamesModal.tsx'
+import { GamePlayer } from './components/GamePlayer.tsx'
 
 export default function App() {
   const view = useStore((s) => s.view)

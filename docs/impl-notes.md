@@ -720,3 +720,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 反馈：游戏入口埋得太深，"让做好游戏后显示游戏卡片，点击后进入游戏"。
 - 实现：①约定——智能体交付时发消息附 `[游戏名](/games/<工程绝对路径>/web/index.html)`；②前端 SmartAnchor（assistant markdown）与 UserContent.renderRest（用户气泡）识别 /games/ 链接 → GameCard 卡片（绿渐变+▶开始游戏），点击 → store.openGame；③播放器抽为全局 GamePlayer（App 挂载，store.game 驱动），GamesModal 列表点击同走 openGame，侧栏入口保留（玩旧游戏的兜底）；④godot/game-dev 技能正文与交付文档模板写入卡片约定，两个 zip 已重打。
 - 实测：临时会话发含链接消息 → 卡片渲染 → 点击 → iframe src 正确 → 关闭正常；测试会话已删。
+
+## v0.42.1 移除侧栏「🎮 游戏」入口
+
+- 反馈：卡片成为唯一入口，侧栏那个太深也没必要。
+- 实现：Sidebar 去按钮；GamesModal 列表组件删除，播放器独立成 GamePlayer.tsx（store.game 驱动，行为不变）。/api/games 保留（无害，将来可复用）。
+- 实测：侧栏只剩 智能体/设置/打赏；消息卡片渲染与点击播放不受影响。

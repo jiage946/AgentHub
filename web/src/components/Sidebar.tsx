@@ -3,7 +3,6 @@ import { useStore } from '../store.ts'
 import { USER_MEMBER, type AgentDto, type ConversationDto } from '../../../shared/protocol.ts'
 import NewGroupDialog from './NewGroupDialog.tsx'
 import TipModal from './TipModal.tsx'
-import GamesModal from './GamesModal.tsx'
 
 function timeAgo(ts?: number | null): string {
   if (!ts) return ''
@@ -48,7 +47,6 @@ export default function Sidebar() {
   const [wsMenu, setWsMenu] = useState<string | null>(null)
   const [showNewGroup, setShowNewGroup] = useState(false)
   const [showTip, setShowTip] = useState(false)
-  const [showGames, setShowGames] = useState(false)
   const [collapsed, setCollapsed] = useState<{ chat: boolean; ws: boolean; groups: Record<string, boolean> }>({ chat: false, ws: false, groups: {} })
 
   // 工作区会话按目录路径分组；普通聊天为其余会话
@@ -256,19 +254,12 @@ export default function Sidebar() {
         >
           ⚙️ 设置
         </button>
-        <button
-          onClick={() => setShowGames(true)}
-          className="mb-1 w-full rounded-lg px-3 py-2 text-left hover:bg-[var(--hover)]"
-        >
-          🎮 游戏
-        </button>
         <button onClick={() => setShowTip(true)} className="w-full rounded-lg px-3 py-2 text-left hover:bg-[var(--hover)]">
           ☕ 打赏
         </button>
       </div>
       {showNewGroup && <NewGroupDialog onClose={() => setShowNewGroup(false)} />}
       {showTip && <TipModal onClose={() => setShowTip(false)} />}
-      {showGames && <GamesModal onClose={() => setShowGames(false)} />}
     </aside>
   )
 }
