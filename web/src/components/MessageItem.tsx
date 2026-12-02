@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useStore } from '../store.ts'
 import { useLongPress, mentionAgent } from '../useLongPress.ts'
-import { linkifyFiles, splitWithChips, SmartAnchor, FileViewerPanel } from './FileViewer.tsx'
+import { linkifyFiles, splitWithChips, SmartAnchor, FileViewerPanel, copyText } from './FileViewer.tsx'
 import type { UiMsg } from '../store.ts'
 
 const fmtTime = (ts: number) =>
@@ -215,35 +215,6 @@ function JudgmentLine({ m }: { m: UiMsg }) {
       {fallback && <span className="ml-1.5 text-amber-400/80">→ 由「{fallback}」兜底</span>}
     </div>
   )
-}
-
-/** 复制到剪贴板（http 非安全上下文 navigator.clipboard 不可用，退回 execCommand） */
-async function copyText(t: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(t)
-      return true
-    }
-  } catch {
-    /* fallthrough */
-  }
-  try {
-    const ta = document.createElement('textarea')
-    ta.value = t
-    ta.setAttribute('readonly', '')
-    ta.style.cssText = 'position:fixed;top:0;left:0;border:0;padding:8px;background:#fff;color:#000;'
-    document.body.appendChild(ta)
-    ta.focus()
-    ta.setSelectionRange(0, t.length)
-    const ok = document.execCommand('copy')
-    document.body.removeChild(ta)
-    if (ok) return true
-  } catch {
-    /* fallthrough */
-  }
-  // 最后兜底：弹窗里展示文本，用户长按/全选手动复制
-  window.prompt('自动复制不可用——长按选择后复制：', t)
-  return true
 }
 
 /** 代码块：带边框 + 右上角复制按钮 */

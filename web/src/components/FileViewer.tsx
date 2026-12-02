@@ -62,6 +62,35 @@ export function linkifyFiles(md: string): string {
   })
 }
 
+/** 复制到剪贴板（http 非安全上下文 navigator.clipboard 不可用，退回 execCommand） */
+export async function copyText(t: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(t)
+      return true
+    }
+  } catch {
+    /* fallthrough */
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = t
+    ta.setAttribute('readonly', '')
+    ta.style.cssText = 'position:fixed;top:0;left:0;border:0;padding:8px;background:#fff;color:#000;'
+    document.body.appendChild(ta)
+    ta.focus()
+    ta.setSelectionRange(0, t.length)
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    if (ok) return true
+  } catch {
+    /* fallthrough */
+  }
+  // 最后兜底：弹窗里展示文本，用户长按/全选手动复制
+  window.prompt('自动复制不可用——长按选择后复制：', t)
+  return true
+}
+
 /** 纯文本 → 片段+卡片（用户气泡用，不做 markdown 渲染，保真） */
 export function splitWithChips(text: string): React.ReactNode[] {
   const out: React.ReactNode[] = []
@@ -116,7 +145,7 @@ export function FileChip({ absPath }: { absPath: string }) {
       onClick={() => {
       const u = fileUrl(absPath)
       if (!u) return
-      openViewer(u, name)
+      openViewer(u, name, absPath)
     }}
       title={absPath + '\n点击在侧栏预览'}
       className="mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/10 px-2 py-1 align-middle text-xs text-indigo-200 transition-colors hover:border-indigo-400/60 hover:bg-indigo-500/20"
@@ -129,6 +158,21 @@ export function FileChip({ absPath }: { absPath: string }) {
 }
 
 const WKEY = 'ah.viewerW'
+
+/** URL → 容器内完整路径 的兜底反解（FileChip 打开时优先用传入的原始路径） */
+function pathFromUrl(u: string): string {
+  let p = u.split('?')[0].split('#')[0]
+  try {
+    p = decodeURI(p)
+  } catch {
+    /* keep */
+  }
+  if (p.startsWith('/ws-view/')) return p.slice('/ws-view'.length)
+  if (p.startsWith('/ws-tmp/')) return '/tmp' + p.slice('/ws-tmp'.length)
+  if (p.startsWith('/uploads/')) return '/app/server/data' + p
+  return p
+}
+
 const clampW = (w: number) => Math.min(Math.max(w, 300), Math.max(320, window.innerWidth - 60))
 
 /** 右侧预览抽屉（左边缘可拖拽调宽，宽度记住） */
@@ -136,6 +180,8 @@ export function FileViewerPanel() {
   const viewer = useStore((s) => s.viewer)
   const closeViewer = useStore((s) => s.closeViewer)
   const openLightbox = useStore((s) => s.openLightbox)
+  const showToast = useStore((s) => s.showToast)
+  const [copied, setCopied] = useState(false)
   const [text, setText] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [prev, setPrev] = useState<string | null>(null)
@@ -200,10 +246,25 @@ export function FileViewerPanel() {
         />
         <div className="flex items-center gap-2 border-b border-white/5 px-4 py-3">
           <span>{KIND_ICON[kind]}</span>
-          <span className="min-w-0 flex-1 truncate text-sm font-medium" title={viewer.url}>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium" title={viewer.path || pathFromUrl(viewer.url)}>
             {viewer.name}
           </span>
-          <button onClick={closeViewer} className="rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5">
+          <button
+            onClick={() => {
+              const p = viewer.path || pathFromUrl(viewer.url)
+              void copyText(p).then((ok) => {
+                if (!ok) return
+                showToast('已复制完整路径', 'info')
+                setCopied(true)
+                setTimeout(() => setCopied(false), 1500)
+              })
+            }}
+            title="复制完整路径"
+            className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5"
+          >
+            {copied ? '✓ 已复制' : '📋 路径'}
+          </button>
+          <button onClick={closeViewer} className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-xs text-slate-400 hover:bg-white/5">
             ✕ 关闭
           </button>
         </div>

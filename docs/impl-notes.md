@@ -505,3 +505,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 附件缩略图条移入卡片内部顶端；技能/提及浮层挂在输入区上方，行为不变（句中 `/`、@ 补全、方向键滚动、粘贴图片均验证）。
 - 顺带修了旧布局的 5px 基线错位（textarea inline 元素撑出容器基线空隙——改 block 后按钮与输入框对齐，本次重排天然消除）。
 - README 主截图同步更新为新版界面。
+
+## v0.36.1 预览抽屉一键复制完整路径
+
+- 需求：文件预览侧栏标题栏加按钮，一键复制文件完整路径（便于粘贴给智能体或外部使用）。
+- 实现：store.viewer 增加可选 path 字段，FileChip 打开抽屉时把原始容器路径（/workspaces/…、/tmp/…）一并传入；标题栏「📋 路径」按钮复制该路径并 toast 提示。无 path 时按 URL 反解兜底（/ws-view→原路径、/ws-tmp→/tmp、/uploads→/app/server/data/uploads）。
+- copyText 从 MessageItem 移到 FileViewer 导出共用（避免循环依赖：MessageItem 本就依赖 FileViewer）。
+- 实测：点灯塔图卡片→抽屉→复制捕获到 `/workspaces/工作区/comfyui_out/20261202_175936/写实风景-黄昏灯塔/minimax_h3_image_t2i_00121_.png`，toast「已复制完整路径」✓（http 非安全上下文走 execCommand 兜底路径）。

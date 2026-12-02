@@ -43,10 +43,10 @@ interface State {
   approvals: Record<string, { approvalId: string; conversationId: string; messageId: string; agentName: string; tool: string; argsBrief: string }>
   bgTasks: Record<string, BgTaskDto>
   wsAliases: Record<string, string>
-  viewer: { url: string; name: string } | null
+  viewer: { url: string; name: string; path?: string } | null
 
   renameWorkspace: (path: string, alias: string) => Promise<void>
-  openViewer: (url: string, name: string) => void
+  openViewer: (url: string, name: string, path?: string) => void
   closeViewer: () => void
   refreshBgTasks: (conversationId: string) => Promise<void>
   dismissBgTask: (id: string) => void
@@ -354,7 +354,7 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  openViewer: (url, name) => set({ viewer: { url, name } }),
+  openViewer: (url, name, path) => set({ viewer: { url, name, path } }),
   closeViewer: () => set({ viewer: null }),
 
   refreshBgTasks: async (conversationId) => {
