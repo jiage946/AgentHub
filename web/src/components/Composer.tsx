@@ -5,7 +5,6 @@ import RunModeChip from './RunModeChip.tsx'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
 
 const TEXTUAL = /\.(txt|md|markdown|json|jsonl|csv|tsv|ya?ml|log|ini|conf|toml|html|htm|css|sql|c|h|cpp|hpp|java|kt|py|js|ts|tsx|jsx|go|rs|sh|bat|ps1|php|rb|vue|svelte|xml|yaml)$/i
-const IMG = /\.(png|jpe?g|gif|webp|bmp)$/i
 
 export default function Composer() {
   const [value, setValue] = useState('')
@@ -13,7 +12,7 @@ export default function Composer() {
   const [idx, setIdx] = useState(0)
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
-  const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([])
+  const [attachments, setAttachments] = useState<{ name: string; url: string; isImage: boolean }[]>([])
   const ta = useRef<HTMLTextAreaElement>(null)
   const slashMenu = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -183,12 +182,13 @@ export default function Composer() {
     try {
       const { url } = await api.upload(file)
       if (file.type.startsWith('image/')) {
-        setAttachments((a) => [...a, { name: file.name, url }])
+        // 图片附件：自己气泡里显示缩略图，后端 toMultimodal 也会让支持看图的模型真正"看到"
+        setAttachments((a) => [...a, { name: file.name, url, isImage: true }])
         ta.current?.focus()
       } else {
-        // 图片用 markdown 图片语法插入：自己气泡里直接显示缩略图，
-        // 后端 toMultimodal 也会把它转成 image_url 让支持看图的模型真正"看到"
-        insertText(IMG.test(file.name) ? `![${file.name}](${url})` : `📎 附件：[${file.name}](${url})`)
+        // 其他文件：附件卡片（发送后消息里是可点击的文件卡片，CLI 智能体可按路径读取）
+        setAttachments((a) => [...a, { name: file.name, url, isImage: false }])
+        ta.current?.focus()
       }
     } catch (e: any) {
       showToast(e?.message ?? '上传失败', 'error')
@@ -234,7 +234,7 @@ export default function Composer() {
   }
 
   const doSend = () => {
-    const text = [...attachments.map((a) => `![${a.name}](${a.url})`), value.trim()].filter(Boolean).join('\n')
+    const text = [...attachments.map((a) => (a.isImage ? `![${a.name}](${a.url})` : `[${a.name}](${a.url})`)), value.trim()].filter(Boolean).join('\n')
     if (!text.trim() || !canSend) return
     send(text)
     setValue('')
@@ -272,7 +272,11 @@ export default function Composer() {
             <div className="flex flex-wrap gap-2 px-3 pt-3">
               {attachments.map((a, i) => (
                 <div key={a.url} className="relative flex items-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--hover)] py-1 pl-1 pr-7">
-                  <img src={a.url} alt={a.name} className="h-12 w-12 rounded object-cover" />
+                  {a.isImage ? (
+                    <img src={a.url} alt={a.name} className="h-12 w-12 rounded object-cover" />
+                  ) : (
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-[var(--inset)] text-xl">📄</span>
+                  )}
                   <span className="max-w-[160px] truncate text-xs text-[var(--tx)]">{a.name}</span>
                   <button
                     title="移除"
