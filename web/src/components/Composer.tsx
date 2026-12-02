@@ -219,183 +219,189 @@ export default function Composer() {
 
   return (
     <div className="relative border-t border-white/5 bg-[#0d1117] px-4 py-3">
-      {isParentDm && conv && (
-        <div className="mx-auto mb-1.5 flex max-w-[1536px] justify-start">
-          <RunModeChip conv={conv} />
-        </div>
-      )}
-      {attachments.length > 0 && (
-        <div className="mx-auto mb-2 flex max-w-[1536px] flex-wrap gap-2">
-          {attachments.map((a, i) => (
-            <div key={a.url} className="relative flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 py-1 pl-1 pr-7">
-              <img src={a.url} alt={a.name} className="h-12 w-12 rounded object-cover" />
-              <span className="max-w-[160px] truncate text-xs text-slate-300">{a.name}</span>
-              <button
-                title="移除"
-                onClick={() => setAttachments((list) => list.filter((_, j) => j !== i))}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-red-400"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="mx-auto flex max-w-[1536px] items-end gap-2">
-        <button
-          onClick={() => activeId && void newSessionLike(activeId)}
-          disabled={!activeId || !connected}
-          title="开一个新会话：群成员/智能体与工作区配置保持不变；新会话未开始，模式仍可调整"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-lg text-slate-400 hover:bg-white/5 disabled:opacity-40"
-        >
-          ＋
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          className="hidden"
-          onChange={(e) => {
-            void onPickFile(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />        <button
-          onClick={() => fileInput.current?.click()}
-          disabled={uploading}
-          title={uploading ? '上传中…' : '发送文件（文本类内联引用；图片/其他将上传为链接）'}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-lg text-slate-400 hover:bg-white/5 disabled:opacity-40"
-        >
-          {uploading ? '⏳' : '📎'}
-        </button>
-        <div className="relative flex-1">
-          {slashOpen && (
-            <div ref={slashMenu} className="absolute bottom-full left-0 z-30 mb-2 max-h-72 w-80 overflow-y-auto rounded-lg border border-white/10 bg-[#161b24] py-1 shadow-2xl">
-              <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-slate-500">技能</div>
-              {skillMatches.map((s, i) => (
-                <button
-                  key={s.id}
-                  onMouseDown={(e) => {
-                    e.preventDefault()
-                    pickSkill(s.name)
-                  }}
-                  className={`flex w-full items-start gap-2.5 px-3 py-2 text-left ${i === idx ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
-                >
-                  <span className="select-none pt-0.5 text-base">{s.emoji}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{s.favorite ? "★ " : ""}/{s.name}</span>
-                    {s.description && <span className="block truncate text-xs text-slate-500">{s.description}</span>}
-                  </span>
-                </button>
+      <div className="mx-auto max-w-[1536px]">
+        {isParentDm && conv && (
+          <div className="mb-1.5">
+            <RunModeChip conv={conv} />
+          </div>
+        )}
+        <div className="rounded-2xl border border-white/10 bg-[#121722] transition-colors focus-within:border-indigo-400/40">
+          {attachments.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-3 pt-3">
+              {attachments.map((a, i) => (
+                <div key={a.url} className="relative flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 py-1 pl-1 pr-7">
+                  <img src={a.url} alt={a.name} className="h-12 w-12 rounded object-cover" />
+                  <span className="max-w-[160px] truncate text-xs text-slate-300">{a.name}</span>
+                  <button
+                    title="移除"
+                    onClick={() => setAttachments((list) => list.filter((_, j) => j !== i))}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-red-400"
+                  >
+                    ✕
+                  </button>
+                </div>
               ))}
             </div>
           )}
-          {open && (
-            <div className="absolute bottom-full left-0 z-30 mb-2 w-64 overflow-hidden rounded-lg border border-white/10 bg-[#161b24] shadow-xl">
-              {suggestions.map((m, i) => (
-                <button
-                  key={m.agentId}
-                  onMouseDown={(e) => {
+          <div className="relative">
+            {slashOpen && (
+              <div ref={slashMenu} className="absolute bottom-full left-2 z-30 mb-2 max-h-72 w-80 overflow-y-auto rounded-lg border border-white/10 bg-[#161b24] py-1 shadow-2xl">
+                <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-slate-500">技能</div>
+                {skillMatches.map((sk, k) => (
+                  <button
+                    key={sk.id}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      pickSkill(sk.name)
+                    }}
+                    className={`flex w-full items-start gap-2.5 px-3 py-2 text-left ${k === idx ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
+                  >
+                    <span className="select-none pt-0.5 text-base">{sk.emoji}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{sk.favorite ? '★ ' : ''}/{sk.name}</span>
+                      {sk.description && <span className="block truncate text-xs text-slate-500">{sk.description}</span>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {open && (
+              <div className="absolute bottom-full left-2 z-30 mb-2 w-64 overflow-hidden rounded-lg border border-white/10 bg-[#161b24] shadow-xl">
+                {suggestions.map((m, k) => (
+                  <button
+                    key={m.agentId}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      pick(m.name)
+                    }}
+                    className={`flex w-full items-center gap-2 px-3 py-2 text-left ${k === idx ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
+                  >
+                    <span className="select-none">{m.avatar}</span>
+                    <span className="truncate">{m.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <textarea
+              onPaste={onPasteImages}
+              ref={ta}
+              value={value}
+              rows={1}
+              onChange={(e) => {
+                setValue(e.target.value)
+                setCaret(e.target.selectionStart ?? 0)
+                setIdx(0)
+                autoResize()
+              }}
+              onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
+              onKeyUp={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
+              onClick={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
+              onKeyDown={(e) => {
+                if (slashOpen) {
+                  if (e.key === 'ArrowDown') {
                     e.preventDefault()
-                    pick(m.name)
-                  }}
-                  className={`flex w-full items-center gap-2 px-3 py-2 text-left ${i === idx ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
-                >
-                  <span className="select-none">{m.avatar}</span>
-                  <span className="truncate">{m.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          <textarea
-            onPaste={onPasteImages}
-            ref={ta}
-            value={value}
-            rows={1}
-            onChange={(e) => {
-              setValue(e.target.value)
-              setCaret(e.target.selectionStart ?? 0)
-              setIdx(0)
-              autoResize()
-            }}
-            onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
-            onKeyUp={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
-            onClick={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
-            onKeyDown={(e) => {
-              if (slashOpen) {
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  setIdx((i) => (i + 1) % skillMatches.length)
-                  return
+                    setIdx((v2) => (v2 + 1) % skillMatches.length)
+                    return
+                  }
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    setIdx((v2) => (v2 - 1 + skillMatches.length) % skillMatches.length)
+                    return
+                  }
+                  if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+                    e.preventDefault()
+                    pickSkill(skillMatches[Math.min(idx, skillMatches.length - 1)].name)
+                    return
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setValue('')
+                    return
+                  }
                 }
-                if (e.key === 'ArrowUp') {
-                  e.preventDefault()
-                  setIdx((i) => (i - 1 + skillMatches.length) % skillMatches.length)
-                  return
+                if (open) {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault()
+                    setIdx((v2) => (v2 + 1) % suggestions.length)
+                    return
+                  }
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    setIdx((v2) => (v2 - 1 + suggestions.length) % suggestions.length)
+                    return
+                  }
+                  if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault()
+                    pick(suggestions[Math.min(idx, suggestions.length - 1)].name)
+                    return
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setDismissedQuery(mentionQuery)
+                    return
+                  }
                 }
-                if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+                if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as { isComposing?: boolean }).isComposing) {
                   e.preventDefault()
-                  pickSkill(skillMatches[Math.min(idx, skillMatches.length - 1)].name)
-                  return
+                  doSend()
                 }
-                if (e.key === 'Escape') {
-                  e.preventDefault()
-                  setValue('')
-                  return
-                }
+              }}
+              placeholder={
+                !connected
+                  ? '正在连接后端…'
+                  : activeId
+                    ? isGroup
+                      ? '输入消息 · @成员名 点名 · / 技能 · Enter 发送'
+                      : '输入消息 · / 使用技能 · Enter 发送 · Shift+Enter 换行'
+                    : '请先在左侧选择或新建一个会话'
               }
-              if (open) {
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  setIdx((i) => (i + 1) % suggestions.length)
-                  return
-                }
-                if (e.key === 'ArrowUp') {
-                  e.preventDefault()
-                  setIdx((i) => (i - 1 + suggestions.length) % suggestions.length)
-                  return
-                }
-                if (e.key === 'Enter' || e.key === 'Tab') {
-                  e.preventDefault()
-                  pick(suggestions[Math.min(idx, suggestions.length - 1)].name)
-                  return
-                }
-                if (e.key === 'Escape') {
-                  e.preventDefault()
-                  setDismissedQuery(mentionQuery)
-                  return
-                }
-              }
-              if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as { isComposing?: boolean }).isComposing) {
-                e.preventDefault()
-                doSend()
-              }
-            }}
-            placeholder={
-              !connected
-                ? '正在连接后端…'
-                : activeId
-                  ? isGroup
-                    ? '输入消息 · @成员名 点名 · / 技能 · Enter 发送'
-                    : '输入消息 · / 使用技能 · Enter 发送 · Shift+Enter 换行'
-                  : '请先在左侧选择或新建一个会话'
-            }
-            className="max-h-40 min-h-[44px] w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 outline-none placeholder:text-slate-600 focus:border-indigo-500/50"
-          />
+              className="block max-h-48 min-h-[52px] w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-sm leading-relaxed outline-none placeholder:text-slate-600"
+            />
+          </div>
+          <div className="flex items-center gap-1 px-2 pb-2">
+            <button
+              onClick={() => activeId && void newSessionLike(activeId)}
+              disabled={!activeId || !connected}
+              title="开一个新会话：群成员/智能体与工作区配置保持不变；新会话未开始，模式仍可调整"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-lg text-slate-400 hover:bg-white/5 disabled:opacity-40"
+            >
+              ＋
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              className="hidden"
+              onChange={(e) => {
+                void onPickFile(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <button
+              onClick={() => fileInput.current?.click()}
+              disabled={uploading}
+              title={uploading ? '上传中…' : '发送文件 / 图片（也可直接粘贴图片）'}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-base text-slate-400 hover:bg-white/5 disabled:opacity-40"
+            >
+              {uploading ? '⏳' : '📎'}
+            </button>
+            <span className="ml-1 hidden select-none text-[10px] text-slate-600 md:block">Enter 发送 · Shift+Enter 换行 · / 技能</span>
+            <div className="flex-1" />
+            <button
+              onClick={doSend}
+              disabled={!canSend || (!value.trim() && attachments.length === 0)}
+              title="发送"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white transition enabled:hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={doSend}
-            disabled={!canSend || (!value.trim() && attachments.length === 0)}
-            className="h-11 rounded-xl bg-indigo-600 px-4 font-medium text-white enabled:hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            发送
-          </button>
-        </div>
+        {connected && !configured && (
+          <div className="mt-1.5 text-right text-[10px] text-amber-400/80">先在「设置」中配置提供商与默认模型</div>
+        )}
       </div>
-      {connected && !configured && (
-        <div className="mx-auto mt-1.5 max-w-[1536px] text-right text-[10px] text-amber-400/80">
-          先在「设置」中配置提供商与默认模型
-        </div>
-      )}
     </div>
   )
 }
