@@ -4,6 +4,19 @@
 
 版本演进与实现细节见 [docs/impl-notes.md](docs/impl-notes.md)，设计文档见 [docs/design.md](docs/design.md)。
 
+## 界面
+
+<table>
+<tr>
+<td><img src="docs/screens/chat-preview.png" width="420"/><br><b>工作区会话</b>：CLI 智能体产出的文件自动成卡片，点开即在右侧抽屉预览（可拖宽）</td>
+<td><img src="docs/screens/agents.png" width="420"/><br><b>智能体</b>：角色 / 工具 / CLI 后端一目了然，⭐ 收藏置顶，列数随窗口自适应</td>
+</tr>
+<tr>
+<td><img src="docs/screens/group.png" width="420"/><br><b>群聊</b>：多位智能体按各自角色自动接话（也可切换为 @提及 模式）</td>
+<td><img src="docs/screens/settings.png" width="420"/><br><b>设置</b>：提供商、权限、技能、用量按 Tab 分组管理</td>
+</tr>
+</table>
+
 ## 功能一览
 
 ### 对话与智能体
