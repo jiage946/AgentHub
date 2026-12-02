@@ -167,7 +167,7 @@ export default function AgentsPage() {
       </header>
 
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="mx-auto max-w-3xl">
+        <div className="mx-auto max-w-[1440px]">
           {/* 分类 tab */}
           {(() => {
             const visible = agents.filter((a) => !a.isParent)
@@ -196,7 +196,7 @@ export default function AgentsPage() {
             )
           })()}
           {/* 列表 */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(290px,1fr))]">
             {agents
               .filter((a) => !a.isParent)
               .filter((a) =>

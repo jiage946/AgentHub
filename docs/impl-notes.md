@@ -445,3 +445,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 尝试：llm-deepseek.modelOverrides.<id>.inputModalities —— patch 应用但运行时不生效（modelOverrides 只叠加目录内已知模型）；models: 显式声明整条模型 —— 生效，能准确描述图片。
 - 实现：resolveCliModel 返回 provider.vision 与按模型配置的 contextWindow；dsh 适配器写 patch 时追加 `- id: llm-deepseek config.models[-id/name/contextWindow?/inputModalities:[text,image]|text]`。
 - E2E：DSH 会话发含 /uploads 图片的消息 → 主智能体准确描述图中内容（猫耳 Coser）✓。
+
+## v0.33.2 智能体列表列数随页面宽度自适应
+
+- 原固定 grid-cols-2 + 外层 max-w-3xl(768px)：宽屏上卡片巨大、右侧全空。
+- 改：列表 grid → repeat(auto-fill,minmax(290px,1fr))；页面容器 max-w-3xl → max-w-[1440px]（两处要一起改，只改 grid 会被外层宽度卡死——实测教训）。
+- 实测：1279px 视口 3 列、620px 容器 2 列、手机 1 列、2053px 宽屏 4 列。编辑弹窗内的两列小表单不受影响。
