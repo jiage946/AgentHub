@@ -35,10 +35,36 @@ export function abortConversationRuns(conversationId: string) {
   hubSingleton?.abortConversation(conversationId)
 }
 
-export function pushSystemMessage(conversationId: string, content: string, meta?: MessageMeta) {
+export function pushSystemMessage(conversationId: string, content: string, meta?: MessageMeta): string {
   const id = store.insertMessage({ conversationId, senderType: 'system', kind: 'system', content, meta: meta ?? null })
   const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as Row
   hubSingleton?.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
+  return id
+}
+
+/**
+ * CLI/HTTP 平台能力审批闸门：「工具审批」开启时，先留一条系统消息、挂审批卡，等用户决定。
+ * always 视为放行并在本进程记住（同会话+同类操作不再询问；重启后恢复询问，安全默认）。
+ * 仅在调用方确认 settings.requireToolApproval 为真时调用。
+ */
+const gateAlways = new Set<string>()
+export async function gatePlatformCall(
+  conversationId: string,
+  agentName: string,
+  action: string,
+  detail: string,
+): Promise<{ ok: boolean; asked: boolean; reason?: string }> {
+  const key = `${conversationId}::${action}`
+  if (gateAlways.has(key)) return { ok: true, asked: false }
+  if (!hubSingleton) return { ok: true, asked: false }
+  const msgId = pushSystemMessage(conversationId, `🛡️ ${agentName} 请求执行「${action}」：${detail}`)
+  const d = await hubSingleton.requestApproval({ conversationId, messageId: msgId, agentName, tool: action, argsBrief: detail })
+  if (d === 'always') {
+    gateAlways.add(key)
+    return { ok: true, asked: true }
+  }
+  if (d === 'allow') return { ok: true, asked: true }
+  return { ok: false, asked: true, reason: '用户未批准（拒绝或超时）' }
 }
 
 /** 消息是否明显在找人/求互动（用于全员沉默时的兜底应答判定） */

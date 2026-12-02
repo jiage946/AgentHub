@@ -793,3 +793,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 修复：cliAgents/codex.ts 的 args 固定追加 `-c sandbox_workspace_write.network_access=true -c sandbox_read_only.network_access=true`（danger-full-access 本就有网）。安全边界不变：文件/写权限仍由沙箱管制，仅网络可达性放开；容器内可达的对外服务本就有限。
 - 验证：经真实管线（WS chat.send → cliRunner 注入模型网关）让主智能体在默认权限下 curl /api/health，确认返回 200。
 - 附注：手工在容器里裸跑 codex exec 验证会卡住——没带 AH provider 配置时它去连 api.openai.com（无外网），验证必须走应用管线或自带 -c 模型参数。
+
+## v0.46.0 CLI 平台调用审批闸门（设置「工具审批」对 CLI 生效）
+- 背景：用户开启「工具审批」后发现主智能体建定时任务没出审批卡——原审批只覆盖模型后端 tool_calls；CLI 经 HTTP 调平台能力（创建定时任务/提交后台任务）不经过审批，设置描述与实际不符。用户拍板：加闸门。
+- hub.ts：pushSystemMessage 改为返回消息 id；新增 gatePlatformCall(conversationId, agentName, action, detail)——先落一条「🛡️ XX 请求执行…」系统消息，用其 id 挂 🔐 审批卡（前端卡片按 messageId 定位），await requestApproval（5 分钟超时自动拒绝）；always 在本进程记忆（Map: 会话::动作），重启恢复询问（安全默认）。
+- api.ts：POST /api/schedules 与 POST /api/bg-run 在 settings.requireToolApproval 开启时过闸门——先做参数校验（无效任务不打扰用户）、再审批、通过才落库/提交；批准执行后补一条「✅ 已按批准创建…」系统消息（防止发起方的 CLI 命令早已超时收不到响应，用户在会话里能看到结果）。拒绝/超时返回 403 DENIED。查看/删除/停用不需要审批。
+- index.ts：Fastify requestTimeout 放宽到 6 分钟（默认 300s 与审批 5 分钟上限冲突）。
+- 文案：设置页「工具审批」描述改为如实说明 CLI 创建类调用同样过闸；schedule 基本技能种子追加「返回 403/DENIED 时如实转告、不要重试轰炸」，线上已存在的技能行经 API PATCH 同步（种子按名幂等，不会自动更新旧行）。
+- 验证：WS 模拟审批——allow：出卡→允许→HTTP 201 创建+✅留痕；deny：出卡→拒绝→HTTP 403 未创建。测试任务已删除。

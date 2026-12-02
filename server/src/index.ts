@@ -15,7 +15,8 @@ initDb()
 fs.mkdirSync(UPLOADS_DIR, { recursive: true })
 if (store.autoSetDefaultIfUnset()) console.log('[agent-hub] 已自动将全局默认模型设为第一个可用提供商')
 
-const app = Fastify({ logger: { level: (process.env.AH_LOG as any) ?? 'info' } })
+// requestTimeout 放宽到 6 分钟：审批闸门（工具审批开启时）会让 API 请求挂起等待用户决定，上限 5 分钟
+const app = Fastify({ logger: { level: (process.env.AH_LOG as any) ?? 'info' }, requestTimeout: 360_000 })
 await app.register(cors, { origin: true })
 registerApi(app)
 

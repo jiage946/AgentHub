@@ -294,7 +294,7 @@ export default function SettingsPage() {
           <section className="rounded-xl border border-[var(--line-soft)] bg-[var(--raise)] p-5">
             <h2 className="mb-1 font-semibold">工具审批</h2>
             <p className="mb-3 text-xs text-[var(--tx-mute)]">
-              智能体使用敏感工具（联网抓取、读写工作区、创建智能体/群、后台任务）前会先请你批准——消息里出现 🔐 审批卡片，允许后才会执行，5 分钟未处理自动拒绝。另：当工作区权限不是「完全访问」时，后台任务命令若引用了本会话工作区之外的路径，无论此开关是否开启都会先请你审批。CLI 智能体的文件操作不受此项影响（由工作区权限档位约束）。
+              智能体使用敏感工具（联网抓取、读写工作区、创建智能体/群、后台任务）前会先请你批准——消息里出现 🔐 审批卡片，允许后才会执行，5 分钟未处理自动拒绝。另：当工作区权限不是「完全访问」时，后台任务命令若引用了本会话工作区之外的路径，无论此开关是否开启都会先请你审批。开启时，CLI 智能体经平台接口<b>创建定时任务、提交后台任务</b>同样会出审批卡（查看、删除、停用不需要批准）；CLI 的文件与 shell 操作仍只受工作区权限档位约束，不经过此项。
             </p>
             <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
               <input

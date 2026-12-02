@@ -9,7 +9,7 @@ import { listBgTasks, runBgTool } from './tools/runBg.ts'
 import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, HTTPS_PORT, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
-import { pushSystemMessage, broadcastEvent, abortConversationRuns } from './hub.ts'
+import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall } from './hub.ts'
 
 export function registerApi(app: FastifyInstance) {
   // 原始二进制请求体（文件上传，放宽到 20MB）
@@ -311,7 +311,7 @@ export function registerApi(app: FastifyInstance) {
   })
 
   // CLI 模式提交后台任务：无头进程自己挂的后台任务会随回合退出而死掉，改走这里由 hub 托管
-  app.post('/api/bg-run', (req) => {
+  app.post('/api/bg-run', async (req) => {
     const q = (req.query ?? {}) as Record<string, string | undefined>
     const body = (req.body ?? {}) as Record<string, unknown>
     const conversationId = String(body.conversationId ?? q.conv ?? '')
@@ -330,6 +330,12 @@ export function registerApi(app: FastifyInstance) {
       } catch {
         agentId = null
       }
+    }
+    // 「工具审批」开启时：CLI 提交后台任务需用户批准（与模型后端的 run_bg 同等对待）
+    if (store.getSettings().requireToolApproval) {
+      const g = await gatePlatformCall(conversationId, agentName, '提交后台任务', `${label ? label + '：' : ''}${command.slice(0, 120)}`)
+      if (!g.ok) throw new AppError('DENIED', `${g.reason ?? '未获批准'}，后台任务未提交`, 403)
+      if (g.asked) pushSystemMessage(conversationId, `✅ 后台任务已按批准提交：${label ?? command.slice(0, 80)}`)
     }
     return runBgTool('run_bg', JSON.stringify({ command, label }), { conversationId, agentName, agentId, cwd })
   })
@@ -354,7 +360,7 @@ export function registerApi(app: FastifyInstance) {
     const conv = String(q.conversationId ?? q.conv ?? '')
     return store.listSchedules(conv || undefined)
   })
-  app.post('/api/schedules', (req, reply) => {
+  app.post('/api/schedules', async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, string | undefined>
     const body = (req.body ?? {}) as Record<string, unknown>
     const conversationId = String(body.conversationId ?? q.conv ?? '')
@@ -362,6 +368,11 @@ export function registerApi(app: FastifyInstance) {
     const at = body.at != null ? String(body.at).trim() : ''
     if (cron && at) throw badRequest('cron（周期）与 at（一次性）只能给一个')
     if (!cron && !at) throw badRequest('需要 cron（5 段周期）或 at（一次性 ISO 本地时间）之一')
+    const spec = cron || at
+    const specType = cron ? 'cron' : 'once'
+    const content = String(body.content ?? '')
+    // 先做参数校验（无效任务不该打扰用户审批）
+    store.computeFirstRun(specType, spec)
     // 创建者归属：显式 agentName > 会话首个应答者（与 bg-run 一致的尽力解析）
     let agentName = String(body.agentName ?? q.agent ?? '').trim() || null
     if (!agentName) {
@@ -371,13 +382,18 @@ export function registerApi(app: FastifyInstance) {
         /* 会话异常交给 createSchedule 报错 */
       }
     }
-    const s = store.createSchedule({
-      conversationId,
-      content: String(body.content ?? ''),
-      specType: cron ? 'cron' : 'once',
-      spec: cron || at,
-      createdBy: agentName,
-    })
+    // 「工具审批」开启时：CLI 创建定时任务需用户批准（查看/删除/停用不需要）
+    let asked = false
+    if (store.getSettings().requireToolApproval) {
+      const g = await gatePlatformCall(conversationId, agentName ?? 'CLI 智能体', '创建定时任务', `${specType === 'cron' ? 'cron ' + spec : '一次性 ' + spec}：${content.slice(0, 100)}`)
+      if (!g.ok) throw new AppError('DENIED', `${g.reason ?? '未获批准'}，定时任务未创建`, 403)
+      asked = g.asked
+    }
+    const s = store.createSchedule({ conversationId, content, specType, spec, createdBy: agentName })
+    if (asked) {
+      const next = s.nextRun ? new Date(s.nextRun).toLocaleString('zh-CN', { hour12: false }) : '—'
+      pushSystemMessage(conversationId, `✅ 定时任务已按批准创建：${content.slice(0, 100)}\n规则：${specType === 'cron' ? 'cron ' + spec : '一次性 ' + spec}｜下次触发：${next}`)
+    }
     reply.code(201)
     return s
   })
