@@ -681,3 +681,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 反馈：自己消息里的文件卡片"看不清"——indigo 低透明底+主题色文字叠在 indigo-600 气泡上对比度不足。
 - 实现：FileChip 加 onBubble 变体（白/20 底、白字、白/40 边），仅 UserContent 的气泡内链接使用；对方消息保持原配色。
 - 实测：气泡内卡片计算样式 color=rgb(255,255,255)、bg=white/20 ✓。
+
+## v0.40.13 /opt/ah-tools 持久化挂载约定（技能工具跨重建不丢）
+
+- 反馈：用户要把个人工具也从自己机器清掉、从干净实例经技能包重装——发现"装进 /opt 的工具重建镜像就没了"。
+- 实现：compose 把 ./agent-hub/opt-tools 挂到 /opt/ah-tools（卷，跨重建持久）；Dockerfile ENV PATH 前置 /opt/ah-tools/bin 作为通用扩展点（放进去的可执行文件直接可用）。README 更新"个人环境"一节；五个技能包 README 重写工具安装指引（godot→/opt/ah-tools/bin，comfyui-pro→/opt/ah-tools/comfyui-pro，注明持久与所需"完全访问"模式）。
+- 用户侧变更：个人覆盖层镜像已下线（备份在 mypc:/root/agent-hub-local.bak），compose 直接跑仓库镜像 pro-agent-hub。
+- 实测：写入 /opt/ah-tools 标记 → 重建镜像+重建容器 → 标记仍在 ✓；/opt/ah-tools/bin/demo-tool 直接按名调用 ✓（测试文件已清）。

@@ -30,7 +30,8 @@ RUN npm run build
 ENV AH_HOST=0.0.0.0 \
     AH_PORT=8787 \
     AH_DATA_DIR=/app/server/data \
-    NODE_ENV=production
+    NODE_ENV=production \
+    PATH="/opt/ah-tools/bin:${PATH}"
 
 EXPOSE 8787
 
