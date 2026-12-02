@@ -492,3 +492,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 症状：「生成失败：CLI 进程退出（code 1）：--dangerously-skip-permissions cannot be used with root/sudo privileges」。Claude Code 拒绝以 root 使用免审批旗标。
 - 修复：claude 适配器子进程 env 注入 IS_SANDBOX=1（官方声明"已在沙箱内"的后门；本应用工作区本就跑在容器里，属实）。
 - 实测：与 Claude 新建 full-access 工作区会话，写 /tmp/hello.txt 并读回 ✓。
+
+## v0.35.5 句中技能不再吞字
+
+- 症状：发"用 /comfyui-pro 生成两种图片试试"，气泡里变成"用  生成两种图片试试"——v0.34 的 parseSkill 把标记从**存储正文**里也剥掉了。
+- 修复：hub 落库改用用户原文（含 /技能 标记，meta.skill 照常记录）；剥离后的文本仅作为本轮队列触发。模型上下文本就带技能系统注记，正文保留标记无害且更忠实。
+- 实测：发"用 /翻译 hello world 这句话"→ 存储 content 原文完整、skill=翻译 ✓。

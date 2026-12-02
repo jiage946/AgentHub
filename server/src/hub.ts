@@ -113,7 +113,8 @@ export class Hub implements TurnEvents {
       const userMsgId = store.insertMessage({
         conversationId,
         senderType: 'user',
-        content: bodyText,
+        // 存用户原文（含 /技能 标记）——句中调用时正文不应缺字；模型侧由 queue 传剥离后的触发文本
+        content,
         meta: parsed.skill ? { skill: parsed.skill.name } : null,
       })
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
