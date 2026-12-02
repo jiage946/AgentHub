@@ -359,3 +359,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 决策：容器本身就是隔离边界，受限档位在容器内只会造成"默默失败"。默认档位 workspace-write → **full-access**（store 默认、cliRunner 回退、RunModeChip 回退、设置页显示回退、线上设置已改）。档位保留可选手动收紧。
 - 补偿：受限模式下每轮任务追加【沙箱提醒】——越界会被自动拒绝、没有人工审批，需要权限时明确引导用户点运行模式切「完全访问」，不要反复重试。设置页说明同步更新。
 - 实测：新 DSH 会话读 /root/.bashrc（旧默认下必被拒）→ 成功读取并复述内容。
+
+## v0.30.0 CLI 模式的后台任务改走 HTTP 通道
+
+- 症状：主智能体（DSH CLI）"提交后台任务 bash ah-…"后石沉大海。根因：Agent Hub 的 CLI 是一轮一个 dsh headless 进程，进程自带的后台任务随进程退出被杀、通知无人送达。run_bg 工具只存在于模型路径。
+- 方案：POST /api/bg-run?conv=<id> {command,label} —— hub 侧复用 runBgTool（同引擎：30min 超时/输出尾/系统通知），cwd 取会话工作区；agentName 默认"主智能体（CLI）"。
+- 注入：cliRunner spawn 时给子进程 env 加 AH_API=http://127.0.0.1:8787、AH_CONV_ID=会话id；「后台任务」基本技能（种子+线上）改写：CLI 模式禁用自身进程后台任务，改用 curl -X POST "$AH_API/api/bg-run?conv=$AH_CONV_ID"。
+- 实测：DSH 会话"把 sleep 6 && echo 后台通道OK 放后台"→ 立即回执 bg-mx5s1o5n-3mi3 → 6 秒后系统通知 ✅ 含输出尾部。

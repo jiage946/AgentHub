@@ -5,7 +5,7 @@ import crypto from 'node:crypto'
 import * as store from './store.ts'
 import { mapLlmError, testChat } from './llm.ts'
 import { toolInfoList } from './tools/registry.ts'
-import { listBgTasks } from './tools/runBg.ts'
+import { listBgTasks, runBgTool } from './tools/runBg.ts'
 import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
@@ -200,6 +200,20 @@ export function registerApi(app: FastifyInstance) {
   app.patch('/api/workspaces/meta', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     return store.setWorkspaceAlias(String(body.path ?? ''), String(body.alias ?? ''))
+  })
+
+  // CLI 模式提交后台任务：无头进程自己挂的后台任务会随回合退出而死掉，改走这里由 hub 托管
+  app.post('/api/bg-run', (req) => {
+    const q = (req.query ?? {}) as Record<string, string | undefined>
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const conversationId = String(body.conversationId ?? q.conv ?? '')
+    const command = String(body.command ?? '').trim()
+    if (!conversationId || !command) throw badRequest('需要 conversationId（或 ?conv=）与 command')
+    const convRow = store.getConversationRaw(conversationId)
+    const cwd = String((convRow as Record<string, unknown>).cli_workspace ?? '') || '/workspaces'
+    const label = String(body.label ?? '').trim() || undefined
+    const agentName = String(body.agentName ?? '').trim() || '主智能体（CLI）'
+    return runBgTool('run_bg', JSON.stringify({ command, label }), { conversationId, agentName, cwd })
   })
 
   app.get('/api/bg-tasks', (req) => {
