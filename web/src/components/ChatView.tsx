@@ -5,6 +5,7 @@ import type { UiMsg } from '../store.ts'
 import MessageItem from './MessageItem.tsx'
 import ApprovalCard from './ApprovalCard.tsx'
 import BgTasksPanel from './BgTasksPanel.tsx'
+import SchedulesPanel from './SchedulesPanel.tsx'
 import { FileViewerPanel } from './FileViewer.tsx'
 import Composer from './Composer.tsx'
 import GroupDrawer from './GroupDrawer.tsx'
@@ -56,6 +57,7 @@ export default function ChatView() {
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {conv && <BgTasksPanel conversationId={conv.id} />}
+          {conv && <SchedulesPanel conversationId={conv.id} />}
           {conv && (
             <a
               href={`/api/conversations/${conv.id}/export`}
