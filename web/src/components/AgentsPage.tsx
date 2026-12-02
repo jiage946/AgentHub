@@ -72,6 +72,7 @@ const cliLabel = (k: CliBackendKind | null | undefined): string =>
 
 export default function AgentsPage() {
   const agents = useStore((s) => s.agents)
+  const toggleAgentFavorite = useStore((s) => s.toggleAgentFavorite)
   const providers = useStore((s) => s.providers)
   const createAgent = useStore((s) => s.createAgent)
   const updateAgent = useStore((s) => s.updateAgent)
@@ -229,6 +230,17 @@ export default function AgentsPage() {
                           ⌨ {cliLabel(a.cliKind)}
                         </span>
                       )}
+                      <button
+                        type="button"
+                        title={a.favorite ? '取消收藏' : '收藏（列表置顶）'}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void toggleAgentFavorite(a)
+                        }}
+                        className={`ml-auto shrink-0 px-1 text-lg leading-none transition-colors ${a.favorite ? 'text-amber-400' : 'text-slate-600 hover:text-amber-300'}`}
+                      >
+                        {a.favorite ? '★' : '☆'}
+                      </button>
                     </div>
                     <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{a.tagline || '（无简介）'}</div>
                     <div className="mt-1.5 text-[10px] text-slate-600">

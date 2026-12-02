@@ -58,11 +58,13 @@ interface State {
   newDm: (agentId?: string | null) => Promise<void>
   deleteConv: (id: string) => Promise<void>
   createAgent: (input: AgentInput) => Promise<AgentDto | null>
+  toggleAgentFavorite: (a: AgentDto) => Promise<void>
   updateAgent: (id: string, patch: AgentInput) => Promise<boolean>
   archiveAgent: (id: string) => Promise<void>
   createGroup: (title: string, agentIds: string[]) => Promise<import('../../shared/protocol.ts').ConversationDto | null>
   inviteMember: (convId: string, agentId: string) => Promise<void>
   kickMember: (convId: string, agentId: string) => Promise<void>
+  toggleSkillFavorite: (sk: SkillDto) => Promise<void>
   updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string; skillIds?: string[] }) => Promise<void>
   newSessionLike: (convId: string) => Promise<void>
   setCliMode: (
@@ -204,6 +206,15 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
+  toggleAgentFavorite: async (a) => {
+    try {
+      await api.agents.fav(a.id, !a.favorite)
+      await get().refreshStatic()
+    } catch (e: any) {
+      get().showToast(e?.message ?? '操作失败', 'error')
+    }
+  },
+
   updateAgent: async (id, patch) => {
     try {
       await api.agents.update(id, patch)
@@ -252,6 +263,15 @@ export const useStore = create<State>((set, get) => ({
       set((st) => ({ conversations: st.conversations.map((c) => (c.id === conv.id ? conv : c)) }))
     } catch (e: any) {
       get().showToast(e?.message ?? '移除失败', 'error')
+    }
+  },
+
+  toggleSkillFavorite: async (sk) => {
+    try {
+      await api.skills.fav(sk.id, !sk.favorite)
+      await get().refreshStatic()
+    } catch (e: any) {
+      get().showToast(e?.message ?? '操作失败', 'error')
     }
   },
 

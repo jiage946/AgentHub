@@ -581,6 +581,7 @@ function SkillsSection() {
   const skills = useStore((s) => s.skills)
   const refresh = useStore((s) => s.refreshStatic)
   const showToast = useStore((s) => s.showToast)
+  const toggleSkillFavorite = useStore((s) => s.toggleSkillFavorite)
   const [editing, setEditing] = useState<{ id: string | null; name: string; emoji: string; description: string; content: string } | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -651,7 +652,14 @@ function SkillsSection() {
                 <div className="mt-0.5 text-xs text-slate-500">{sk.description || '（无简介）'}</div>
                 <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-[10px] text-slate-600">{sk.content}</div>
               </div>
-              <div className="flex shrink-0 gap-1">
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  onClick={() => void toggleSkillFavorite(sk)}
+                  title={sk.favorite ? '取消收藏' : '收藏（/ 菜单与列表置顶）'}
+                  className={`px-1 text-lg leading-none transition-colors ${sk.favorite ? 'text-amber-400' : 'text-slate-600 hover:text-amber-300'}`}
+                >
+                  {sk.favorite ? '★' : '☆'}
+                </button>
                 <button onClick={() => openEdit(sk)} className={`${btnGhost} text-xs`}>编辑</button>
                 <button onClick={() => void del(sk.id, sk.name)} className={`${btnGhost} text-xs text-red-400`}>删除</button>
               </div>

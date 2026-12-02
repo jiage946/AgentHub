@@ -62,6 +62,7 @@ export const api = {
     update: (id: string, patch: AgentInput) =>
       http<AgentDto>(`/api/agents/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
     archive: (id: string) => http<{ ok: boolean }>(`/api/agents/${id}`, { method: 'DELETE' }),
+    fav: (id: string, on: boolean) => http<import('../../shared/protocol.ts').AgentDto>(`/api/agents/${id}/fav`, { method: 'POST', body: JSON.stringify({ on }) }),
   },
 
   tools: {
@@ -74,6 +75,7 @@ export const api = {
       http<import('../../shared/protocol.ts').SkillDto>('/api/skills', { method: 'POST', body: JSON.stringify(input) }),
     update: (id: string, patch: import('../../shared/protocol.ts').SkillInput) =>
       http<import('../../shared/protocol.ts').SkillDto>(`/api/skills/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    fav: (id: string, on: boolean) => http<import('../../shared/protocol.ts').SkillDto>(`/api/skills/${id}/fav`, { method: 'POST', body: JSON.stringify({ on }) }),
     del: (id: string) => http<{ ok: boolean }>(`/api/skills/${id}`, { method: 'DELETE' }),
   },
 

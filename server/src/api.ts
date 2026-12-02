@@ -216,6 +216,15 @@ export function registerApi(app: FastifyInstance) {
     return runBgTool('run_bg', JSON.stringify({ command, label }), { conversationId, agentName, cwd })
   })
 
+  app.post('/api/agents/:id/fav', (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    return store.setAgentFavorite((req.params as any).id, !!body.on)
+  })
+  app.post('/api/skills/:id/fav', (req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    return store.setSkillFavorite((req.params as any).id, !!body.on)
+  })
+
   app.get('/api/bg-tasks', (req) => {
     const q = (req.query ?? {}) as Record<string, string>
     return listBgTasks(String(q.conversationId ?? ''))

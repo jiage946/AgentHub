@@ -242,7 +242,7 @@ export default function Composer() {
                 >
                   <span className="select-none pt-0.5 text-base">{s.emoji}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">/{s.name}</span>
+                    <span className="block truncate text-sm font-medium">{s.favorite ? "★ " : ""}/{s.name}</span>
                     {s.description && <span className="block truncate text-xs text-slate-500">{s.description}</span>}
                   </span>
                 </button>

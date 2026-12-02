@@ -51,6 +51,8 @@ export interface AgentDto {
   tools: string[]
   isParent: boolean
   archived: boolean
+  /** 收藏：列表置顶 */
+  favorite: boolean
   createdAt: number
   /** provider=模型 API（默认）| cli=本机 CLI 编程智能体（带工作区） */
   backend: 'provider' | 'cli'
@@ -231,6 +233,8 @@ export interface SkillDto {
   builtin: boolean
   /** 基本技能：每个会话自动注入、随时生效（区别于 / 调用的普通技能） */
   isBasic: boolean
+  /** 收藏：/ 菜单与列表置顶 */
+  favorite: boolean
   createdAt: number
 }
 

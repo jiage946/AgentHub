@@ -389,3 +389,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 复现：点「CLI 编程智能体」卡片只设 backend=cli，不选具体后端时 cliKind 为空 → 保存按钮禁用且无任何提示，用户以为坏了。
 - 修复：①点 CLI 卡片自动选中第一个可用后端（探测未返回时兜底 dsh）；②保存按钮禁用时在旁边显示琥珀色原因提示（缺名称/后端/工作区/系统设定）。
 - 实测：只点 CLI 卡片 → DeepSeek Harness 自动高亮、填工作区后保存直接成功。
+
+## v0.31.0 收藏（智能体 + 技能）
+
+- agents/skills 各加 favorite 列；listAgents 排序 is_parent DESC, favorite DESC, created_at；listSkills 排序 is_basic DESC, favorite DESC, created_at。
+- 端点：POST /api/agents/:id/fav、/api/skills/:id/fav {on}（store.setAgentFavorite/setSkillFavorite）。
+- UI：智能体卡片名字行右侧 ☆/★（ml-auto）；技能条目按钮组前置 ☆/★；/ 菜单收藏项名字带 ★ 前缀（顺序由服务端保证）。前端 toggleAgentFavorite/toggleSkillFavorite → API → refreshStatic。
+- 实测：收藏末位智能体→置顶带实心星→还原；收藏 /翻译 → 技能区第一位 → 还原。

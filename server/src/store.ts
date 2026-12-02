@@ -222,6 +222,7 @@ export interface AgentRaw {
   tools: string[]
   isParent: boolean
   archived: boolean
+  favorite: boolean
   createdAt: number
   backend: 'provider' | 'cli'
   cliKind: CliBackendKind | null
@@ -274,6 +275,7 @@ function rowToAgent(r: Row): AgentRaw {
     tools: jsonParse<string[]>(r.tools, []),
     isParent: b(r.is_parent),
     archived: b(r.archived),
+    favorite: b(r.favorite),
     createdAt: Number(r.created_at),
     backend: (r.backend === 'cli' ? 'cli' : 'provider') as 'provider' | 'cli',
     cliKind: (r.cli_kind === 'dsh' || r.cli_kind === 'codex' || r.cli_kind === 'claude' ? r.cli_kind : null) as CliBackendKind | null,
@@ -297,6 +299,7 @@ export function agentToDto(a: AgentRaw): AgentDto {
     tools: a.tools,
     isParent: a.isParent,
     archived: a.archived,
+    favorite: a.favorite,
     createdAt: a.createdAt,
     backend: a.backend,
     cliKind: a.cliKind,
@@ -304,6 +307,21 @@ export function agentToDto(a: AgentRaw): AgentDto {
     cliPermission: a.cliPermission,
     cliModel: a.cliModel,
   }
+}
+
+/** 收藏开关（智能体/技能） */
+export function setAgentFavorite(id: string, on: boolean): AgentDto {
+  const r = db.prepare('SELECT id FROM agents WHERE id = ?').get(id)
+  if (!r) throw notFound('智能体')
+  db.prepare('UPDATE agents SET favorite = ? WHERE id = ?').run(on ? 1 : 0, id)
+  return agentToDto(getAgentRaw(id))
+}
+
+export function setSkillFavorite(id: string, on: boolean): SkillDto {
+  const r = db.prepare('SELECT id FROM skills WHERE id = ?').get(id)
+  if (!r) throw notFound('技能')
+  db.prepare('UPDATE skills SET favorite = ? WHERE id = ?').run(on ? 1 : 0, id)
+  return rowToSkill(db.prepare('SELECT * FROM skills WHERE id = ?').get(id) as Row)
 }
 
 export function getAgentRaw(id: string): AgentRaw {
@@ -319,7 +337,7 @@ export function getParentAgent(): AgentRaw {
 }
 
 export function listAgents(): AgentDto[] {
-  const rows = db.prepare('SELECT * FROM agents WHERE archived = 0 ORDER BY is_parent DESC, created_at').all() as Row[]
+  const rows = db.prepare('SELECT * FROM agents WHERE archived = 0 ORDER BY is_parent DESC, favorite DESC, created_at').all() as Row[]
   return rows.map((r) => agentToDto(rowToAgent(r)))
 }
 
@@ -1052,12 +1070,13 @@ function rowToSkill(r: Row): SkillDto {
     content: String(r.content ?? ''),
     builtin: b(r.builtin),
     isBasic: b(r.is_basic),
+    favorite: b(r.favorite),
     createdAt: Number(r.created_at),
   }
 }
 
 export function listSkills(): SkillDto[] {
-  const rows = db.prepare('SELECT * FROM skills ORDER BY is_basic DESC, created_at').all() as Row[]
+  const rows = db.prepare('SELECT * FROM skills ORDER BY is_basic DESC, favorite DESC, created_at').all() as Row[]
   return rows.map(rowToSkill)
 }
 
