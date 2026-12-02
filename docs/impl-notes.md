@@ -787,3 +787,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 前端：MessageItem 用户气泡上方渲染 ⏰ 定时任务徽标（title 显示规则与创建者），与技能徽标并列。管理入口走对话（"有哪些定时任务"→ 技能 curl 列表），未加独立面板，保持界面简洁。
 - 验证：cron 解析单测 9 例全过（含 7=周日、双受限 OR、越界/4 段拒绝）；部署后 once 任务 35s 准点注入 → 主智能体回复"定时任务链路 OK" → 任务自动停用 run_count=1；cron "0 9 * * 1-5" nextRun=今日（周四）09:00 正确；createdBy 回退解析为主智能体正确；测试数据已清理。
 - 已知边界：once 触发后保留行（enabled=0）作历史；调度精度=15s tick（对"提醒"场景足够）；provider 后端智能体无 shell 不能直接 curl（主用户场景是 CLI 后端，后续可加 run_tool 型 schedule_add）。
+
+## v0.45.1 Codex 受限沙箱放行网络（定时任务实际使用中发现）
+- 现象：用户在 Codex CLI 会话里说"20分钟后提醒我喝水"，主智能体按技能 curl $AH_API/api/schedules 得到 000（127.0.0.1/localhost/站点地址全部连不上），降级成本回合 sleep 20 才提示。根因：Codex CLI 的 workspace-write / read-only 沙箱**默认禁用网络**，而 $AH_API 是本容器的 8787 回环端口——定时任务、后台任务等所有平台能力都从这道墙过不去。
+- 修复：cliAgents/codex.ts 的 args 固定追加 `-c sandbox_workspace_write.network_access=true -c sandbox_read_only.network_access=true`（danger-full-access 本就有网）。安全边界不变：文件/写权限仍由沙箱管制，仅网络可达性放开；容器内可达的对外服务本就有限。
+- 验证：经真实管线（WS chat.send → cliRunner 注入模型网关）让主智能体在默认权限下 curl /api/health，确认返回 200。
+- 附注：手工在容器里裸跑 codex exec 验证会卡住——没带 AH provider 配置时它去连 api.openai.com（无外网），验证必须走应用管线或自带 -c 模型参数。

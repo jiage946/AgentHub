@@ -11,7 +11,21 @@ export const codexBackend: CliBackendDef = {
   hint: 'codex exec --json，沙箱 workspace-write；自动接入 Agent Hub 配置的模型，无需登录',
   build({ prompt, sessionId, permission, model }) {
     const sandbox = permission === 'read-only' ? 'read-only' : permission === 'full-access' ? 'danger-full-access' : 'workspace-write'
-    const args = ['exec', '--json', '--sandbox', sandbox, '--skip-git-repo-check', '-c', 'approval_policy="never"']
+    // 沙箱默认断网，但 $AH_API（本容器 127.0.0.1:8787）是平台能力的入口：
+    // 定时任务/后台任务等基本技能全靠它，受限沙箱也须放行网络（仅本机回环可用，技能层面自行约束）。
+    const args = [
+      'exec',
+      '--json',
+      '--sandbox',
+      sandbox,
+      '--skip-git-repo-check',
+      '-c',
+      'approval_policy="never"',
+      '-c',
+      'sandbox_workspace_write.network_access=true',
+      '-c',
+      'sandbox_read_only.network_access=true',
+    ]
     let env: Record<string, string> | undefined
     if (model) {
       // 走 Agent Hub 配置的 OpenAI 兼容网关：注入临时 provider（key 经 env_key 传递，不落命令行）
