@@ -625,3 +625,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 根因：v0.37.0 的回填在**每次服务启动**都执行，把 agents/conversations/workspace_meta 里仍被引用的目录重新写回 known_workspaces——部署=重启=复活。
 - 修复：回填仅在全新安装（known_workspaces 为空表）时执行一次；此后目录的增减只由"使用即登记 / 手动移除"驱动，移除后不会复活（再次被智能体/会话使用时自然回归）。
 - 实测：移除菜菜与两个测试目录 → docker restart → known 不再包含 ✓。
+
+## v0.40.4 通用镜像去个人化：LOCAL_TOOLS 构建开关 + 个人技能导出技能包
+
+- 反馈：项目会被别人克隆部署，Dockerfile 里不该硬编码"我"的 godot/comfyui 配套；用户决定自建技能不随仓库走，改为技能包按需安装。
+- 实现：
+  - Dockerfile：基础层只留 curl/ffmpeg（🎬 媒体处理基本技能需要）；openssh-client/python3 与 godot 三命令改由 `ARG LOCAL_TOOLS=0` 控制（compose build.args 开启），tools/ 目录注明可整体删除。godot 密钥仍走挂载不进镜像。
+  - 技能包：导出线上 5 个自建技能（godot/game-dev/comfyui-pro/connect-my-pc/头脑风暴会）为 my-skills-pack（skills/*.json 含 favorite + install.mjs 幂等安装器：同名 PATCH、缺失 POST、fav 恢复 + README 前置条件表）。
+  - 线上删除这 5 个技能，实例回到"9 基本 + 4 内置示例"干净态；技能包放到 /workspaces/工作区/（tgz 与解包目录各一份）。
+- 实测：全新临时实例（空 AH_DATA_DIR）= 干净 13 技能；容器内跑 install.mjs → 5 个全部"新建"成功 ✓。compose 已加 LOCAL_TOOLS=1 并重建，godot 三命令/python3/ssh 在位 ✓。

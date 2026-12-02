@@ -68,7 +68,17 @@ npm run dev:server   # 后端 :8787
 npm run dev:web      # 前端 http://localhost:5175（自动代理 API/WS）
 ```
 
-Docker 部署（本仓库实际运行方式）：容器基于 `node:24-bookworm-slim`，附带 `ffmpeg / python3 / openssh-client`；数据卷挂 `/app/server/data`（SQLite、加密密钥、上传文件），工作区挂 `/workspaces`。
+Docker 部署（本仓库实际运行方式）：容器基于 `node:24-bookworm-slim`，默认附带 `ffmpeg`（🎬 媒体处理基本技能需要）；数据卷挂 `/app/server/data`（SQLite、加密密钥、上传文件），工作区挂 `/workspaces`。全新部署开箱即为干净状态：主智能体 + 内置基本技能 + 4 条内置示例技能（翻译/总结/润色/代码审查），不含任何个人环境的东西。
+
+**可选本地技能工具**：`tools/` 目录是维护者个人的技能配套（godot 三转发命令、comfyui-pro 编排脚本与工作流库），**默认不装**。需要时在构建时打开开关：
+
+```bash
+docker build --build-arg LOCAL_TOOLS=1 .        # compose: build.args.LOCAL_TOOLS: "1"
+```
+
+开启后会加装 `openssh-client / python3` 并把 `godot / godot-shot / godot-export` 放进 PATH。不使用 personal 工具的话，`tools/` 目录连同 Dockerfile 里那一段可直接删除。
+
+**技能包（个人环境迁移）**：自建技能可在设置页逐条复制，或按 `my-skills-pack` 的格式打包分发——目录内含 `skills/*.json`（name/emoji/description/content/favorite）与 `install.mjs`（幂等安装器：`node install.mjs [baseURL]`，同名更新、缺失新建、收藏恢复）。把压缩包放进任意工作区，对主智能体说"帮我安装这个技能包"即可。
 
 ## 第一次使用
 
@@ -88,6 +98,7 @@ agent-hub/
 │  ├─ cliAgents/  DSH / Codex / Claude Code 三个 CLI 适配器
 │  └─ tools/      run_bg 后台任务、管理工具、注册表
 ├─ web/           React 19 + Vite + Tailwind 4
+├─ tools/         （可选）维护者个人的技能配套脚本，构建开关 LOCAL_TOOLS
 └─ docs/          design.md 设计文档 · impl-notes.md 版本实现记录
 ```
 

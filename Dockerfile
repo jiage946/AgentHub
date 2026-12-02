@@ -2,16 +2,25 @@
 # 数据持久化：挂载 /app/server/data（SQLite、.master.key、uploads）
 FROM node:24-bookworm-slim
 
-# 技能工具依赖：openssh-client（godot 转发到 godot 容器）、python3（comfyui-pro 编排脚本）
+# 基础运行时：curl（调试）、ffmpeg（🎬 媒体处理基本技能需要）
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssh-client python3 curl ffmpeg \
+  && apt-get install -y --no-install-recommends curl ffmpeg \
   && rm -rf /var/lib/apt/lists/*
 
-# 技能随镜像分发：godot 三命令 + comfyui-pro 脚本与工作流库
-# godot 访问密钥经 compose 挂载到 /opt/ah-secrets/godot_key（不进镜像、不进 git）
+# ===== 可选：本地个人技能工具（默认关闭）=====
+# 部署者自有环境的技能配套（示例：/godot /game-dev 转发 godot 容器需 openssh-client；/comfyui-pro 编排脚本需 python3）。
+# 开启：docker build --build-arg LOCAL_TOOLS=1（compose: build.args.LOCAL_TOOLS: "1"）。
+# 脚本在 tools/ 目录（含 godot 三转发 + comfyui-pro 脚本与工作流库），不使用可直接删除目录并去掉下面 COPY。
+# godot 访问密钥经 compose 挂载到 /opt/ah-secrets/godot_key（不进镜像、不进 git）。
+ARG LOCAL_TOOLS=0
 COPY tools/ /opt/ah-tools/
-RUN cp /opt/ah-tools/godot /opt/ah-tools/godot-shot /opt/ah-tools/godot-export /usr/local/bin/ \
-  && chmod +x /usr/local/bin/godot /usr/local/bin/godot-shot /usr/local/bin/godot-export
+RUN if [ "$LOCAL_TOOLS" = "1" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends openssh-client python3 \
+      && rm -rf /var/lib/apt/lists/* \
+      && cp /opt/ah-tools/godot /opt/ah-tools/godot-shot /opt/ah-tools/godot-export /usr/local/bin/ \
+      && chmod +x /usr/local/bin/godot /usr/local/bin/godot-shot /usr/local/bin/godot-export; \
+    fi
 
 WORKDIR /app
 
