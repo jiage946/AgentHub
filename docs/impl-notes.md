@@ -634,3 +634,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
   - 技能包：导出线上 5 个自建技能（godot/game-dev/comfyui-pro/connect-my-pc/头脑风暴会）为 my-skills-pack（skills/*.json 含 favorite + install.mjs 幂等安装器：同名 PATCH、缺失 POST、fav 恢复 + README 前置条件表）。
   - 线上删除这 5 个技能，实例回到"9 基本 + 4 内置示例"干净态；技能包放到 /workspaces/工作区/（tgz 与解包目录各一份）。
 - 实测：全新临时实例（空 AH_DATA_DIR）= 干净 13 技能；容器内跑 install.mjs → 5 个全部"新建"成功 ✓。compose 已加 LOCAL_TOOLS=1 并重建，godot 三命令/python3/ssh 在位 ✓。
+
+## v0.40.6 部署提速：镜像层重排 + 基础层通用工具
+
+- 反馈：每次部署等半天；希望镜像里带 git/python3 等必备环境。
+- 根因：`npm i -g`（Codex/Claude/DSH 三个大 CLI）原写在"拷贝源码"之后——任何代码改动都击穿缓存，每次部署重装数百 MB。apt 层本身有缓存，不是瓶颈。
+- 实现：Dockerfile 层序重排为 稳定→易变（基础 apt → npm ci → 全局 CLI → 源码 → 构建）；基础层加装 git/python3/openssh-client（智能体通用工具箱，别人也用得上）；个人 godot 工具移到服务器仓库外覆盖层 agent-hub-local/（compose：agent-hub-base 仅 profiles:["build"] 构建，agent-hub 运行 agent-hub-local 镜像）。
+- 实测：重排后首次构建 3m24s（一次性重装）；此后**改代码部署全程 6.2s**（容器内文件核对为新码）；godot/dsh/codex/claude/git/python3 全部在位 ✓。
