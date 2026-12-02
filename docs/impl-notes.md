@@ -512,3 +512,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 实现：store.viewer 增加可选 path 字段，FileChip 打开抽屉时把原始容器路径（/workspaces/…、/tmp/…）一并传入；标题栏「📋 路径」按钮复制该路径并 toast 提示。无 path 时按 URL 反解兜底（/ws-view→原路径、/ws-tmp→/tmp、/uploads→/app/server/data/uploads）。
 - copyText 从 MessageItem 移到 FileViewer 导出共用（避免循环依赖：MessageItem 本就依赖 FileViewer）。
 - 实测：点灯塔图卡片→抽屉→复制捕获到 `/workspaces/工作区/comfyui_out/20261202_175936/写实风景-黄昏灯塔/minimax_h3_image_t2i_00121_.png`，toast「已复制完整路径」✓（http 非安全上下文走 execCommand 兜底路径）。
+
+## v0.36.2 工作群自动建群名子目录
+
+- 需求：建工作群聊时，实际工作区 = 所选路径 + "/" + 群名称（如选 /workspaces/工作区、群名"点子群"→ /workspaces/工作区/点子群），各群文件互不干扰。
+- 实现：NewGroupDialog 计算 finalWs（群名中的 / 与非法字符替换为 -；路径已以群名结尾则不重复拼接），setCliMode 用 finalWs；表单实时预览"保存后实际使用的工作区"。目录无需预建（cliRunner 启动时 mkdirSync recursive）。
+- 实测：对话框建"点子群"→预览与落库均为 /workspaces/工作区/点子群 ✓（测试群已删）。

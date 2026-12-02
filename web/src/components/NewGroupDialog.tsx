@@ -55,10 +55,18 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   const wsValid = workspace.trim().startsWith('/') && workspace.trim().length > 1
 
   const parentSelected = !!parent && selected.has(parent.id)
+  /** 工作群实际工作区 = 所选路径/群名称（每群独立子目录，互不混文件；不存在时 CLI 启动自动创建） */
+  const finalWs = (() => {
+    const base = workspace.trim().replace(/\/+$/, '')
+    const name = title.trim().replace(/[\\/\u0000-\u001f]/g, '-').replace(/^\.+$/, '')
+    if (!base.startsWith('/') || base.length < 2 || !name) return ''
+    if (base === '/' + name || base.endsWith('/' + name)) return base // 已手动带上了，不重复拼
+    return base + '/' + name
+  })()
   const submit = async () => {
     if (selected.size === 0) return
     const conv = await createGroup(title, [...selected])
-    if (conv && work) await setCliMode(conv.id, cliKind, workspace.trim(), permission || null)
+    if (conv && work) await setCliMode(conv.id, cliKind, finalWs || workspace.trim(), permission || null)
     onClose()
   }
 
@@ -158,6 +166,12 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
                       {w}
                     </button>
                   ))}
+                </div>
+              )}
+              {work && (
+                <div className="mt-1.5 text-[10px] text-slate-500">
+                  保存后实际使用的工作区：<span className={`font-mono ${finalWs ? 'text-emerald-400/90' : 'text-slate-600'}`}>{finalWs || '（请先填写群名称与路径）'}</span>
+                  <span className="text-slate-600"> · 自动按群名建子目录，各群文件互不干扰</span>
                 </div>
               )}
               {browse && (
