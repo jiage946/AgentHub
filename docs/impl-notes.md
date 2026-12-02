@@ -438,3 +438,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 无名/默认名（image.png 等）自动改名为 粘贴图片_HHMMSS[_n].png；支持一次多张；纯文本粘贴不受影响（无 image 文件时不 preventDefault）。
 - 手机端长按粘贴同样生效（走同一 paste 事件）。
 - 实测：合成 ClipboardEvent（canvas 生成 PNG）→ 附件条出现缩略图、命名规则正确。
+
+## v0.33.1 DSH 工作区模式支持看图（模型能力声明）
+
+- 现象：主智能体（dsh）收到图片路径后回答"模型不声明图像输入"。排查：strata 网关 /health images:true，且直接用 OpenAI 协议带 image_url 问同一模型——能正确描述图片。**能力在，声明缺**：dsh 的内置模型目录没有自托管模型，缺省按 text-only（node_modules/@deepseek-ai/dsh-llm-deepseek 类型：DeepSeekCatalogModel.inputModalities）。
+- 尝试：llm-deepseek.modelOverrides.<id>.inputModalities —— patch 应用但运行时不生效（modelOverrides 只叠加目录内已知模型）；models: 显式声明整条模型 —— 生效，能准确描述图片。
+- 实现：resolveCliModel 返回 provider.vision 与按模型配置的 contextWindow；dsh 适配器写 patch 时追加 `- id: llm-deepseek config.models[-id/name/contextWindow?/inputModalities:[text,image]|text]`。
+- E2E：DSH 会话发含 /uploads 图片的消息 → 主智能体准确描述图中内容（猫耳 Coser）✓。

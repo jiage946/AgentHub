@@ -30,7 +30,7 @@ export interface CliBuildOpts {
   workspace: string
   permission: CliPermission
   /** 使用 Agent Hub 配置的模型（OpenAI/Anthropic 兼容网关）；null = CLI 自身账号 */
-  model?: { baseUrl: string; apiKey: string; model: string } | null
+  model?: { baseUrl: string; apiKey: string; model: string; providerName?: string; vision?: boolean; contextWindow?: number | null } | null
 }
 
 export interface CliBackendDef {

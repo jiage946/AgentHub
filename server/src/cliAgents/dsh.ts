@@ -27,7 +27,14 @@ export const dshBackend: CliBackendDef = {
       try {
         // 模型 id 需要 profile patch 覆盖（provider 路由不变，仅换 model）
         const patchPath = `/tmp/ah-dsh-${crypto.createHash('sha1').update(model.model).digest('hex').slice(0, 10)}.yml`
-        fs.writeFileSync(patchPath, `- id: agent-default-model\n  config:\n    provider: deepseek-official\n    model: ${model.model}\n`)
+        // dsh 内置目录没有自托管模型——显式声明它（含视觉能力），否则 dsh 一律按纯文本拒绝图片
+        const caps = model.vision ? '[text, image]' : '[text]'
+        const ctx = model.contextWindow ? `\n        contextWindow: ${model.contextWindow}` : ''
+        fs.writeFileSync(
+          patchPath,
+          `- id: agent-default-model\n  config:\n    provider: deepseek-official\n    model: ${model.model}\n` +
+            `- id: llm-deepseek\n  config:\n    models:\n      - id: ${model.model}\n        name: ${model.providerName || 'Agent Hub'} / ${model.model}${ctx}\n        inputModalities: ${caps}\n`,
+        )
         dshArgs = ['headless', '--patch', patchPath, ...args.slice(1)] // --patch 必须在 profile 名之后
       } catch {
         /* 写不了 patch 就用 dsh 默认模型，仍能跑 */

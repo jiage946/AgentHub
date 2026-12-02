@@ -251,13 +251,22 @@ function parseCliModel(v: unknown, _cliKind?: CliBackendKind | null): string | n
 }
 
 /** 把 "providerId::modelId" 解成 CLI 可用的连接参数；引用失效时返回 null（回退 CLI 自身账号） */
-export function resolveCliModel(ref: string | null): { baseUrl: string; apiKey: string; model: string; providerName: string } | null {
+export function resolveCliModel(ref: string | null): { baseUrl: string; apiKey: string; model: string; providerName: string; vision: boolean; contextWindow: number | null } | null {
   if (!ref) return null
   const i = ref.indexOf('::')
   if (i <= 0) return null
   const p = db.prepare('SELECT * FROM providers WHERE id = ?').get(ref.slice(0, i)) as Row | undefined
   if (!p) return null
-  return { baseUrl: String(p.base_url ?? ''), apiKey: decryptSecret(String(p.api_key_enc ?? '')), model: ref.slice(i + 2), providerName: String(p.name ?? '') }
+  const model = ref.slice(i + 2)
+  const ctxMap = jsonParse<Record<string, number>>((p as Row).model_ctx, {})
+  return {
+    baseUrl: String(p.base_url ?? ''),
+    apiKey: decryptSecret(String(p.api_key_enc ?? '')),
+    model,
+    providerName: String(p.name ?? ''),
+    vision: b((p as Row).vision),
+    contextWindow: Number(ctxMap?.[model]) > 0 ? Number(ctxMap[model]) : null,
+  }
 }
 
 function rowToAgent(r: Row): AgentRaw {
