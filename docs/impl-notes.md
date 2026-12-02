@@ -701,3 +701,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 根因：Codex/Claude 的会话存档在容器内 ~/.codex / ~/.claude——此前只挂载了 DSH 的 /root/.dsh，重建容器后其存档清空，库里记录的 thread id 续接不上。
 - 实现：①compose 增挂 ./agent-hub/home/.codex:/root/.codex 与 .claude（治以后）；②cliRunner 自愈：续接场景下进程以非 0 退出且本轮零产出（无文本/思考/工具）→ 清除会话指针、删除空壳消息（广播 message.deleted）、自动开新会话重跑一次（__resumeRetried 防死循环），用户无感；③store 增 clearCliSession/deleteMessageRow。
 - 实测：向植入了死亡 thread id 的 Codex/DSH 会话发消息——Codex 与 DSH 均直接回复成功（对彻底未知 id 静默开新线程），错误不再出现；曾存在过的存档丢失场景由 ②兜底。测试 DM 已清理。
+
+## v0.41.0 侧边栏「🎮 游戏」：Web 构建即点即玩
+
+- 反馈：godot-serve 讨论延伸——"能不能把项目映射进来、直接在 Agent Hub 侧边栏运行？"可以：工程本就在共享 /workspaces；把 godot-export 的 Web 产物由服务端自己供出来即可（同源、端口在自己手里，不用宿主机起服务）。
+- 实现：①/api/games 扫 /workspaces（深度≤4、跳过 node_modules 等），命中"project.godot + web/index.html"即登记（名/路径/mtime/wasm 大小），50 条封顶；②/games/* 静态路由：限 /workspaces 内且路径含 /web/，MIME 复用 VIEW_MIME（wasm→application/wasm），带 COOP:same-origin + COEP:credentialless；③前端 GamesModal：列表（时间/体积）→ 整屏 iframe 播放（← 列表/↻ 重载/↗ 新标签），加载提示与键盘焦点提示；侧栏底部入口「🎮 游戏」。
+- 关键坑：URL 必须保留路径斜杠（客户端用 encodeURI，别把 /workspaces/... 编成单段 %2F——相对资源 index.js 会解析错位）。
+- Secure Context 放宽：Godot 模板对**非线程构建**也硬性拦截 "Secure Context"，而局域网 http 访问是常态——/games 供 index.html 时注入一行 shim，仅过滤该项（WebGL2、跨源隔离等其余检查不动）。真实浏览器（有 WebGL2）即可直接运行。
+- 实测：/api/games 正确列出 godot-smoke（37.7MB wasm）；响应头/MIME/403 守卫全过；侧栏→列表→播放页 iframe 加载到 Godot 引擎特性检查，本测试浏览器仅缺 WebGL2（无头环境限制），错误框按预期显示且不再提 Secure Context。待用户真机浏览器验证画面。

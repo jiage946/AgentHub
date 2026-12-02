@@ -216,6 +216,77 @@ export function registerApi(app: FastifyInstance) {
     return reply.send(fs.createReadStream(norm))
   })
 
+  // ---------- Godot Web 构建：扫描 + 侧边栏试玩 ----------
+  // 「游戏」= /workspaces 下同时有 project.godot 与 web/index.html 的目录（godot-export 的产物）
+  app.get('/api/games', () => {
+    const root = '/workspaces'
+    const out: Array<{ dir: string; name: string; mtime: number; wasm: number }> = []
+    let budget = 6000
+    const walk = (dir: string, depth: number) => {
+      if (budget-- <= 0 || depth > 4) return
+      let entries: import('node:fs').Dirent[]
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true })
+      } catch {
+        return
+      }
+      const sub: string[] = []
+      for (const e of entries) {
+        if (budget-- <= 0) return
+        if (!e.isDirectory()) continue
+        if (e.name.startsWith('.') || WS_HTML_SKIP.has(e.name)) continue
+        const full = dir + '/' + e.name
+        if (e.name === 'web') {
+          try {
+            if (fs.existsSync(dir + '/project.godot') && fs.statSync(full + '/index.html').isFile()) {
+              let wasm = 0
+              try { wasm = fs.statSync(full + '/index.wasm').size } catch { /* 非标准产物也没关系 */ }
+              out.push({ dir, name: path.basename(dir), mtime: fs.statSync(full + '/index.html').mtimeMs, wasm })
+              return // 已是一个工程，不再深入
+            }
+          } catch { /* 无 index.html，继续找 */ }
+        }
+        sub.push(full)
+      }
+      for (const d of sub) walk(d, depth + 1)
+    }
+    walk(root, 0)
+    out.sort((a, b) => b.mtime - a.mtime)
+    return out.slice(0, 50)
+  })
+
+  // /games/<工程绝对路径>/web/… —— 游戏构建产物的静态服务。
+  // 带 Godot Web 所需的跨源隔离头；路径必须在 /workspaces 下的 web/ 目录内。
+  app.get('/games/*', (req, reply) => {
+    const rel = decodeURIComponent(String((req.params as any)['*'] ?? ''))
+    const norm = path.normalize('/' + rel)
+    if (!norm.startsWith('/workspaces/') || !norm.includes('/web/')) {
+      reply.code(403)
+      return { error: 'forbidden' }
+    }
+    if (!fs.existsSync(norm) || !fs.statSync(norm).isFile()) {
+      reply.code(404)
+      return { error: 'not found' }
+    }
+    const mime = VIEW_MIME[path.extname(norm).toLowerCase()] ?? 'application/octet-stream'
+    reply.header('content-type', mime)
+    reply.header('cache-control', 'no-cache')
+    reply.header('cross-origin-opener-policy', 'same-origin')
+    reply.header('cross-origin-embedder-policy', 'credentialless')
+    // Godot 模板对非线程构建也硬性拦截 "Secure Context"；局域网 http 下其实能跑，
+    // 仅放宽这一项（WebGL2 / Cross-Origin Isolation 等其余检查保持原样）。
+    if (mime.startsWith('text/html')) {
+      let html = fs.readFileSync(norm, 'utf8')
+      const shim = '<script>(()=>{if(window.isSecureContext)return;const g=Engine.getMissingFeatures;Engine.getMissingFeatures=(o)=>g(o).filter((m)=>!String(m).startsWith("Secure Context"));})();</script>'
+      if (!html.includes('AgentHub-GameShim') && html.includes('<script src="index.js"></script>')) {
+        html = html.replace('<script src="index.js"></script>', '<script src="index.js"></script><!-- AgentHub-GameShim -->' + shim)
+        reply.header('content-length', Buffer.byteLength(html))
+        return reply.send(html)
+      }
+    }
+    return reply.send(fs.createReadStream(norm))
+  })
+
   app.get('/api/workspaces/meta', () => ({ aliases: store.listWorkspaceMeta(), known: store.listKnownWorkspaces() }))
   app.patch('/api/workspaces/meta', (req) => {
     const body = (req.body ?? {}) as Record<string, unknown>

@@ -80,6 +80,7 @@ export const api = {
   },
 
   wsHtml: () => http<Array<{ path: string; name: string; dir: string; mtime: number; size: number }>>('/api/ws-html'),
+  games: () => http<Array<{ dir: string; name: string; mtime: number; wasm: number }>>('/api/games'),
   workspaceMeta: () => http<{ aliases: Record<string, string>; known?: string[] }>('/api/workspaces/meta'),
   setWorkspaceAlias: (path: string, alias: string) =>
     http<{ path: string; alias: string }>('/api/workspaces/meta', { method: 'PATCH', body: JSON.stringify({ path, alias }) }),
