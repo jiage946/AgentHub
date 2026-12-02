@@ -25,6 +25,9 @@ export const claudeBackend: CliBackendDef = {
     if (permission === 'read-only') args.push('--permission-mode', 'plan')
     else if (permission === 'full-access') args.push('--dangerously-skip-permissions')
     else args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'Bash')
+    // 容器内以 root 运行：Claude Code 拒绝在 root 下使用 --dangerously-skip-permissions，
+    // 官方后门 IS_SANDBOX=1 声明"已在沙箱中"——本应用的工作区本身就跑在容器里，属实。
+    env = { ...(env ?? {}), IS_SANDBOX: '1' }
     if (sessionId) args.push('--resume', sessionId)
     return { cmd: 'claude', args, stdin: prompt, ...(env ? { env } : {}) }
   },

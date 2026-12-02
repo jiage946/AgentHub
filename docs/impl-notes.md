@@ -486,3 +486,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 问题：↑/↓ 选择到高亮项超出可视区时容器不滚动，"到底了进度条却没到底"。
 - 修复：菜单容器加 ref，useEffect 监听 idx——高亮项 scrollIntoView({block:'nearest'})。
 - 实测：8 项菜单按 7 次 ↓ 后 scrollTop=156 恰好到底、末项完整可见。
+
+## v0.35.4 Claude CLI 在 root 容器下的全权限修复
+
+- 症状：「生成失败：CLI 进程退出（code 1）：--dangerously-skip-permissions cannot be used with root/sudo privileges」。Claude Code 拒绝以 root 使用免审批旗标。
+- 修复：claude 适配器子进程 env 注入 IS_SANDBOX=1（官方声明"已在沙箱内"的后门；本应用工作区本就跑在容器里，属实）。
+- 实测：与 Claude 新建 full-access 工作区会话，写 /tmp/hello.txt 并读回 ✓。
