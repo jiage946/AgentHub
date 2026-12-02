@@ -709,3 +709,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 关键坑：URL 必须保留路径斜杠（客户端用 encodeURI，别把 /workspaces/... 编成单段 %2F——相对资源 index.js 会解析错位）。
 - Secure Context 放宽：Godot 模板对**非线程构建**也硬性拦截 "Secure Context"，而局域网 http 访问是常态——/games 供 index.html 时注入一行 shim，仅过滤该项（WebGL2、跨源隔离等其余检查不动）。真实浏览器（有 WebGL2）即可直接运行。
 - 实测：/api/games 正确列出 godot-smoke（37.7MB wasm）；响应头/MIME/403 守卫全过；侧栏→列表→播放页 iframe 加载到 Godot 引擎特性检查，本测试浏览器仅缺 WebGL2（无头环境限制），错误框按预期显示且不再提 Secure Context。待用户真机浏览器验证画面。
+
+- v0.41.0 追加修复（真机反馈 addModule 崩溃）：
+  ①AudioWorklet 同为 secure-context API——http 下 ctx.audioWorklet=undefined，引擎音频初始化即崩（Cannot read 'addModule'）。修复：非安全上下文给 Engine 构造参数注入 --audio-driver Dummy（游戏静音运行；https/localhost 不受影响）。
+  ②大坑：godot.js 的 Engine 以**全局词法绑定**导出（SafeEngine，官方防原型污染包装），`window.Engine = 子类`会被词法绑定遮蔽而完全无效——只有改对象方法（getMissingFeatures）生效。修复：服务端直接改写 index.html 内联脚本的 `new Engine(GODOT_CONFIG)` 调用（带 window.isSecureContext 运行时三元）。
+  ③排查教训：无头测试浏览器无 WebGL2 且无 serviceWorker API，音频/渲染终测必须借用户真机；"改了没生效"先验证注入是否到达执行路径（本例用 evaluate 读 engine.config.args 实证）。

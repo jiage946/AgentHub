@@ -277,11 +277,22 @@ export function registerApi(app: FastifyInstance) {
     // 仅放宽这一项（WebGL2 / Cross-Origin Isolation 等其余检查保持原样）。
     if (mime.startsWith('text/html')) {
       let html = fs.readFileSync(norm, 'utf8')
-      const shim = '<script>(()=>{if(window.isSecureContext)return;const g=Engine.getMissingFeatures;Engine.getMissingFeatures=(o)=>g(o).filter((m)=>!String(m).startsWith("Secure Context"));})();</script>'
-      if (!html.includes('AgentHub-GameShim') && html.includes('<script src="index.js"></script>')) {
-        html = html.replace('<script src="index.js"></script>', '<script src="index.js"></script><!-- AgentHub-GameShim -->' + shim)
-        reply.header('content-length', Buffer.byteLength(html))
-        return reply.send(html)
+      // 非安全上下文（局域网 http）放宽两项，https/localhost 下都不生效：
+      // ①模板对非线程构建也硬拦 "Secure Context"——仅过滤该项（WebGL2 等其余检查不动）；
+      //   注意 godot.js 以全局词法绑定导出 Engine，覆盖 window.Engine 无效，
+      //   getMissingFeatures 是对象方法（共享引用）所以可改。
+      // ②AudioWorklet 也是 secure-context API（http 下 undefined，引擎初始化即崩 addModule），
+      //   给构造参数直接加 --audio-driver Dummy：游戏静音运行。同样因词法绑定，改启动脚本本身。
+      const shim = `<script>(()=>{if(window.isSecureContext)return;const g=Engine.getMissingFeatures;Engine.getMissingFeatures=(o)=>g(o).filter((m)=>!String(m).startsWith("Secure Context"));})();</script>`
+      if (!html.includes('AgentHub-GameShim')) {
+        if (html.includes('<script src="index.js"></script>')) {
+          html = html.replace('<script src="index.js"></script>', '<script src="index.js"></script><!-- AgentHub-GameShim -->' + shim)
+        }
+        html = html.replace(/new Engine\((\w+)\)/g, 'new Engine(Object.assign({},$1,window.isSecureContext?{}:{args:["--audio-driver","Dummy"].concat(($1&&$1.args)||[])}))')
+        if (html.includes('AgentHub-GameShim')) {
+          reply.header('content-length', Buffer.byteLength(html))
+          return reply.send(html)
+        }
       }
     }
     return reply.send(fs.createReadStream(norm))
