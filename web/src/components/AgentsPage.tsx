@@ -236,7 +236,7 @@ export default function AgentsPage() {
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 flex gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                <div className="mt-3 flex gap-2">
                   <button onClick={() => void chatWith(a)} className={`${btnPrimary} flex-1 text-xs`}>
                     💬 聊天
                   </button>

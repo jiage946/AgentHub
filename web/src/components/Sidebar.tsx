@@ -91,7 +91,7 @@ export default function Sidebar() {
             e.stopPropagation()
             if (window.confirm('删除该会话及其全部消息？此操作不可恢复。')) void deleteConv(c.id)
           }}
-          className="hidden text-slate-500 hover:text-red-400 group-hover:block"
+          className="text-slate-500 hover:text-red-400"
         >
           ✕
         </button>

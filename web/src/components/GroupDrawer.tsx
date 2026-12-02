@@ -115,7 +115,7 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
                     onClick={() => {
                       if (window.confirm(`把「${m.name}」移出群聊？`)) void kickMember(conv.id, m.agentId)
                     }}
-                    className="hidden text-slate-500 hover:text-red-400 group-hover:block"
+                    className="text-slate-500 hover:text-red-400"
                   >
                     ✕
                   </button>
