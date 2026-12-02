@@ -564,3 +564,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 
 - 反馈：Codex/Claude 卡片提示"需已登录或 OPENAI_API_KEY/ANTHROPIC_API_KEY"——实际本部署通过 Agent Hub 配置的模型网关运行（codex 注入临时 model_provider、claude 注入 ANTHROPIC_BASE_URL/AUTH_TOKEN），无需登录。
 - 修复：两处 hint 改为"自动接入 Agent Hub 配置的模型，无需登录"。GET /api/cli-backends 实测返回新文案 ✓。
+
+## v0.39.3 智能体编辑弹窗：保存键常驻可见
+
+- 反馈：编辑弹窗太长，手机上要滑到底才能点保存——要求不滑动即可点到。
+- 实现：弹窗改三段式布局（flex column，max-h 92dvh）：标题固定顶部，表单区 min-h-0 flex-1 overflow-y-auto 独立滚动，底部操作栏（保存/取消/校验提示）border-t 常驻不滚动。系统设定 textarea min-h 176→96。
+- 实测：CDP 模拟 390×844 手机视口，打开主智能体编辑——保存按钮 top 807 < 视口 889（直接可点），中间区可滚动 ✓。

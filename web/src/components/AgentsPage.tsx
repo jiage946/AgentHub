@@ -278,12 +278,12 @@ export default function AgentsPage() {
       {/* 编辑器弹窗：仅「取消/保存」可关闭，点遮罩不关（防误触丢失填写内容） */}
       {draft && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[var(--overlay)] p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--bg-card)] p-5">
-            <h3 className="mb-4 text-base font-semibold">
+          <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg-card)]">
+            <h3 className="shrink-0 px-5 pb-3 pt-5 text-base font-semibold">
               {draft.id ? `编辑「${draftTarget?.name ?? ''}」` : '新建智能体'}
             </h3>
 
-            <div className="flex flex-col gap-3">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-4">
               <div className="grid grid-cols-[1fr_1fr] gap-3">
                 <div>
                   <label className={labelCls}>名称 *</label>
@@ -449,7 +449,7 @@ export default function AgentsPage() {
               <div>
                 <label className={labelCls}>系统设定 {draft.backend === 'cli' ? '（可选，注入首轮）' : '*'}</label>
                 <textarea
-                  className={`${inputCls} min-h-44 font-mono text-xs leading-relaxed`}
+                  className={`${inputCls} min-h-24 font-mono text-xs leading-relaxed`}
                   value={draft.systemPrompt}
                   onChange={(e) => set({ systemPrompt: e.target.value })}
                   placeholder="这个角色是谁、擅长什么、怎么说话、有什么边界……"
@@ -525,7 +525,8 @@ export default function AgentsPage() {
                 </div>
               </details>
 
-              <div className="mt-1 flex gap-2">
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--line-soft)] px-5 py-3">
                 <button
                   onClick={() => void save()}
                   disabled={
@@ -552,7 +553,6 @@ export default function AgentsPage() {
                         : draft.backend !== 'cli' && !draft.systemPrompt.trim()
                           ? <span className="self-center text-[10px] text-[var(--warn-tx)]">请填写系统设定</span>
                           : null)}
-              </div>
             </div>
           </div>
         </div>
