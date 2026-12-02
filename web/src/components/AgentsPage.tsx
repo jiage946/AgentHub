@@ -8,7 +8,7 @@ import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
 const AVATAR_CHOICES = ['🤖', '🕷️', '🌦️', '🐟', '🌐', '📝', '🔬', '📊', '🎨', '🍳', '💊', '📚', '🧑‍💻', '🕵️', '🎧', '🐱']
 
 const inputCls =
-  'w-full rounded-lg border border-[var(--line)] bg-[var(--overlay)] px-3 py-2 outline-none placeholder:text-[var(--tx-faint)] focus:border-indigo-500/50'
+  'w-full rounded-lg border border-[var(--line)] bg-[var(--field)] px-3 py-2 outline-none placeholder:text-[var(--tx-faint)] focus:border-indigo-500/50'
 const labelCls = 'mb-1 block text-xs text-[var(--tx-dim)]'
 const btnPrimary = 'rounded-lg bg-indigo-600 px-3.5 py-1.5 text-white hover:bg-indigo-500 disabled:opacity-40'
 const btnGhost = 'rounded-lg border border-[var(--line)] px-3 py-1.5 text-[var(--tx)] hover:bg-[var(--hover)]'
@@ -204,7 +204,7 @@ export default function AgentsPage() {
               .map((a) => (
               <div
                 key={a.id}
-                className="group rounded-xl border border-[var(--line)] bg-[var(--hover)] p-4 transition-colors hover:border-[var(--line)]"
+                className="group rounded-xl border border-[var(--line)] bg-[var(--raise)] p-4 transition-colors hover:border-[var(--line)]"
               >
                 <div className="flex items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 select-none items-center justify-center rounded-full bg-[var(--hover2)] text-xl">

@@ -53,7 +53,7 @@ export default function WorkspacePicker({ value, onPick }: { value: string; onPi
         📂 {open ? '收起选择器' : '浏览选择目录…'}
       </button>
       {open && (
-        <div className="mt-1.5 rounded-lg border border-[var(--line)] bg-[var(--overlay)] p-2">
+        <div className="mt-1.5 rounded-lg border border-[var(--line)] bg-[var(--field)] p-2">
           {recent.length > 0 && (
             <div className="mb-2">
               <div className="mb-1 text-[10px] text-[var(--tx-mute)]">最近使用（点击直接选用）</div>

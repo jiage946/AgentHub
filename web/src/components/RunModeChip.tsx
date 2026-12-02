@@ -253,7 +253,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
               <input
                 value={ws}
                 onChange={(e) => setWs(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--overlay)] px-2 py-1.5 font-mono text-[11px] outline-none focus:border-emerald-500/50"
+                className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--field)] px-2 py-1.5 font-mono text-[11px] outline-none focus:border-emerald-500/50"
               />
               <button
                 disabled={busy}
@@ -325,7 +325,7 @@ export default function RunModeChip({ conv }: { conv: ConversationDto }) {
                 disabled={busy}
                 value={conv.cliModel ?? ''}
                 onChange={(e) => void applyModel(e.target.value || null)}
-                className="w-full rounded-lg border border-[var(--line)] bg-[var(--overlay)] px-2 py-1.5 text-[11px] outline-none focus:border-emerald-500/50"
+                className="w-full rounded-lg border border-[var(--line)] bg-[var(--field)] px-2 py-1.5 text-[11px] outline-none focus:border-emerald-500/50"
               >
                 <option value="">🌐 跟随全局默认{defaultModelLabel ? `（${defaultModelLabel}）` : '（未配置）'}</option>
                 {providers.flatMap((pv) =>

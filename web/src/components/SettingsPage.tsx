@@ -5,9 +5,9 @@ import type { CliPermission, ProviderDto, TestResult } from '../../../shared/pro
 import { CLI_PERMISSION_OPTIONS } from '../../../shared/protocol.ts'
 
 const inputCls =
-  'w-full rounded-lg border border-[var(--line)] bg-[var(--overlay)] px-3 py-2 outline-none placeholder:text-[var(--tx-faint)] focus:border-indigo-500/50'
+  'w-full rounded-lg border border-[var(--line)] bg-[var(--field)] px-3 py-2 outline-none placeholder:text-[var(--tx-faint)] focus:border-indigo-500/50'
 const labelCls = 'mb-1 block text-xs text-[var(--tx-dim)]'
-const cardCls = 'rounded-xl border border-[var(--line)] bg-[var(--hover)] p-5'
+const cardCls = 'rounded-xl border border-[var(--line)] bg-[var(--raise)] p-5'
 const btnPrimary = 'rounded-lg bg-indigo-600 px-3.5 py-1.5 text-white hover:bg-indigo-500 disabled:opacity-40'
 const btnGhost = 'rounded-lg border border-[var(--line)] px-3 py-1.5 text-[var(--tx)] hover:bg-[var(--hover)]'
 
@@ -291,7 +291,7 @@ export default function SettingsPage() {
           </>)}
 
 {tab === 'cli' && (<>
-          <section className="rounded-xl border border-[var(--line-soft)] bg-[var(--hover)] p-5">
+          <section className="rounded-xl border border-[var(--line-soft)] bg-[var(--raise)] p-5">
             <h2 className="mb-1 font-semibold">工具审批</h2>
             <p className="mb-3 text-xs text-[var(--tx-mute)]">
               智能体使用敏感工具（联网抓取、读写工作区、创建智能体/群、后台任务）前会先请你批准——消息里出现 🔐 审批卡片，允许后才会执行，5 分钟未处理自动拒绝。另：当工作区权限不是「完全访问」时，后台任务命令若引用了本会话工作区之外的路径，无论此开关是否开启都会先请你审批。CLI 智能体的文件操作不受此项影响（由工作区权限档位约束）。

@@ -5,7 +5,7 @@ import { USER_MEMBER } from '../../../shared/protocol.ts'
 import type { ConversationDto } from '../../../shared/protocol.ts'
 
 const inputCls =
-  'w-full rounded-md border border-[var(--line)] bg-[var(--overlay)] px-2 py-1.5 text-xs outline-none focus:border-indigo-500/50'
+  'w-full rounded-md border border-[var(--line)] bg-[var(--field)] px-2 py-1.5 text-xs outline-none focus:border-indigo-500/50'
 
 function MemberAvatar({ avatar, name }: { avatar: string; name: string }) {
   const lp = useLongPress(() => mentionAgent(name))

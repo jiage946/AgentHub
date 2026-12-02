@@ -55,7 +55,7 @@ export default function WebPagesModal({ onClose }: { onClose: () => void }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="按文件名或路径过滤…"
-            className="w-full rounded-lg border border-[var(--line)] bg-[var(--overlay)] px-3 py-1.5 text-sm outline-none placeholder:text-[var(--tx-faint)] focus:border-indigo-500/50"
+            className="w-full rounded-lg border border-[var(--line)] bg-[var(--field)] px-3 py-1.5 text-sm outline-none placeholder:text-[var(--tx-faint)] focus:border-indigo-500/50"
           />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">

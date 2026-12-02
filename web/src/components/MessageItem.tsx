@@ -224,7 +224,7 @@ function CodeBlock(props: any) {
   const [done, setDone] = useState(false)
   return (
     <span className="relative my-2 block">
-      <pre {...props} ref={ref} className="overflow-x-auto rounded-lg border border-[var(--line)] bg-[var(--overlay)] p-3 pr-14 text-xs leading-relaxed" />
+      <pre {...props} ref={ref} className="overflow-x-auto rounded-lg border border-[var(--line)] bg-[var(--inset)] p-3 pr-14 text-xs leading-relaxed" />
       <button
         onClick={() => {
           const t = (ref.current?.innerText ?? '').replace(/\n+$/, '')
@@ -237,7 +237,7 @@ function CodeBlock(props: any) {
           })
         }}
         title="复制代码"
-        className="absolute right-1.5 top-1.5 rounded border border-[var(--line)] bg-[var(--overlay)] px-1.5 py-0.5 text-[10px] text-[var(--tx)] hover:bg-[var(--overlay-strong)]"
+        className="absolute right-1.5 top-1.5 rounded border border-[var(--line)] bg-[var(--inset)] px-1.5 py-0.5 text-[10px] text-[var(--tx)] hover:bg-[var(--hover2)]"
       >
         {done ? '✓' : '⧉'}
       </button>
@@ -274,7 +274,7 @@ function BgNoticeCard({ bg }: { bg: NonNullable<import('../../../shared/protocol
   const border = bg.st === 'done' ? 'border-emerald-500/25' : bg.st === 'timeout' ? 'border-amber-500/25' : 'border-red-500/25'
   const iconColor = bg.st === 'done' ? 'text-[var(--ok-tx)]' : bg.st === 'timeout' ? 'text-[var(--warn-tx)]' : 'text-[var(--danger-tx)]'
   return (
-    <div className={`mx-auto my-1.5 w-full max-w-lg rounded-xl border ${border} bg-[var(--hover)] px-3 py-2.5`}>
+    <div className={`mx-auto my-1.5 w-full max-w-lg rounded-xl border ${border} bg-[var(--raise)] px-3 py-2.5`}>
       <button onClick={() => bg.tail && setOpen((v) => !v)} className="flex w-full items-center gap-2 text-left">
         <span className={`shrink-0 text-sm ${iconColor}`}>{icon}</span>
         <span className="min-w-0 flex-1">
@@ -286,7 +286,7 @@ function BgNoticeCard({ bg }: { bg: NonNullable<import('../../../shared/protocol
         {bg.tail ? <span className="shrink-0 text-[10px] text-[var(--tx-mute)]">{open ? '收起 ▲' : '详情 ▼'}</span> : null}
       </button>
       {open && bg.tail ? (
-        <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[var(--overlay)] p-2 font-mono text-[10px] leading-relaxed text-[var(--tx-dim)]">{bg.tail}</pre>
+        <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[var(--inset)] p-2 font-mono text-[10px] leading-relaxed text-[var(--tx-dim)]">{bg.tail}</pre>
       ) : null}
     </div>
   )

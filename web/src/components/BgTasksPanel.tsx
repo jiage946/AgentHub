@@ -100,7 +100,7 @@ export default function BgTasksPanel({ conversationId }: { conversationId: strin
                 </button>
               )}
               {expanded.has(t.id) && t.tail && (
-                <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-[var(--overlay)] p-1.5 font-mono text-[10px] text-[var(--tx-dim)]">
+                <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-[var(--inset)] p-1.5 font-mono text-[10px] text-[var(--tx-dim)]">
                   {t.tail}
                 </pre>
               )}

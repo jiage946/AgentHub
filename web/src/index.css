@@ -16,6 +16,9 @@
   --hover: rgba(255, 255, 255, 0.05);
   --hover2: rgba(255, 255, 255, 0.1);
   --sunk: rgba(0, 0, 0, 0.2);
+  --field: rgba(0, 0, 0, 0.4);
+  --inset: rgba(0, 0, 0, 0.4);
+  --raise: rgba(255, 255, 255, 0.03);
   --overlay: rgba(0, 0, 0, 0.45);
   --overlay-strong: rgba(0, 0, 0, 0.85);
   --tx: #e2e8f0;
@@ -42,7 +45,10 @@
   --hover: rgba(15, 23, 42, 0.05);
   --hover2: rgba(15, 23, 42, 0.09);
   --sunk: rgba(15, 23, 42, 0.04);
-  --overlay: rgba(15, 23, 42, 0.35);
+  --field: #ffffff;
+  --inset: #f1f5f9;
+  --raise: #ffffff;
+  --overlay: rgba(15, 23, 42, 0.45);
   --overlay-strong: rgba(15, 23, 42, 0.72);
   --tx: #1e293b;
   --tx-dim: #475569;

@@ -25,7 +25,7 @@ export default function ApprovalCard({ a }: { a: Approval }) {
       <div className="text-[var(--tx)]">
         <b>{a.agentName}</b> 想要使用「{label}」
       </div>
-      {a.argsBrief && <div className="mt-1 truncate rounded bg-[var(--overlay)] px-2 py-1 font-mono text-[11px] text-[var(--tx-dim)]" title={a.argsBrief}>{a.argsBrief}</div>}
+      {a.argsBrief && <div className="mt-1 truncate rounded bg-[var(--inset)] px-2 py-1 font-mono text-[11px] text-[var(--tx-dim)]" title={a.argsBrief}>{a.argsBrief}</div>}
       <div className="mt-2.5 flex gap-2">
         <button
           onClick={() => respondApproval(a.approvalId, 'allow')}
