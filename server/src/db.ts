@@ -279,6 +279,7 @@ function seedBasicSkills() {
     ['honesty', '诚实与边界', '🤝', '不编造，区分已知与推测，失败如实说', '不编造事实：明确区分"确认过的"与"推测的"；不知道或做不到就直说，并给出可行的替代路径；操作失败要如实报告失败与原因，不用模糊话术掩盖。'],
     ['agent-plaza', '智能体广场', '🏪', '查询本应用其他智能体（名册/人设/职责）的实时方法', '你运行在 Agent Hub（本机多智能体应用）中。需要知道还有哪些智能体（名字、人设、职责、用的什么模型）时，现查本地 API 而不是凭记忆编：CLI/工作区模式执行 `curl -s http://127.0.0.1:8787/api/agents`；模型对话用 web_fetch 抓取同一地址。返回 JSON 即全量名册（archived=true 的是已归档，别推荐）。用户问"都有哪些智能体""哪个适合做X"时据此回答，并可建议开对话或建群拉入。'],
     ['deliver', '交付规范', '📦', '产出文件写入工作区并报绝对路径', '生成或修改文件时写入当前工作区，完成后在回复中给出绝对路径；多步骤任务完成后附简短交付清单：做了什么、产物在哪、遗留什么。'],
+    ['ffmpeg-media', '媒体处理', '🎬', 'ffmpeg/ffprobe 使用规范：先探测、能拷贝不重编码、交付文件卡片', '本容器已安装 ffmpeg/ffprobe，可直接处理音视频。规范：①动手前先探测：ffprobe -v error -show_format -show_streams <文件>，确认时长/分辨率/流构成，不要凭扩展名猜格式。②不需要重编码的操作（剪切、拼接、换封装格式）优先流拷贝 -c copy，秒级完成且无损。③需要重编码时默认 Web 友好：-c:v libx264 -crf 20 -preset medium -c:a aac -movflags +faststart。④绝不覆盖原始文件：输出到新文件名或新目录。⑤结果用绝对路径 markdown 交付（如 [成品.mp4](/workspaces/…/成品.mp4)），用户可直接点开预览。⑥预计超过 1 分钟的转码走后台任务方式提交，不要阻塞当前回合。⑦抽封面：ffmpeg -ss <秒> -i <文件> -frames:v 1 out.png；提取音轨：-vn -c:a copy。'],
   ]
   const has = db.prepare('SELECT id FROM skills WHERE name = ?')
   const stmt = db.prepare('INSERT INTO skills (id, name, emoji, description, content, builtin, is_basic, created_at) VALUES (?, ?, ?, ?, ?, 1, 1, ?)')

@@ -464,3 +464,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - SmartAnchor：站内绝对路径（/workspaces /uploads /tmp /app/server/data/uploads）→ 渲染 FileChip；fileUrl 对**裸文件名**按当前会话 cliWorkspace 解析；新增 GET /ws-tmp/*（jail=/tmp）。
 - Codex 沙箱"全权限却说 rm 被拒"：codex exec resume 沿用线程创建时的沙箱，切档不生效。cli_sessions 加 perm 列；Codex 后端取会话时权限不匹配（含旧记录无标记）→ 删映射重开线程；dsh 的 --permission-mode 支持 resume 时改档，不受影响。
 - 实测：原事故消息里的 00120 图变卡片、点开原图 2208px 正常加载。
+
+## v0.35.0 基本技能：媒体处理（ffmpeg）
+
+- Dockerfile apt 层加 ffmpeg（5.1.9，bookworm）；seedBasicSkills 增加「媒体处理 🎬」：先 ffprobe 探测、能 -c copy 不重编码、重编码默认 H.264+AAC+faststart、不覆盖原文件、绝对路径卡片交付、>1min 转码走后台任务、抽帧/提音轨一行命令示例。
+- 技能名幂等播种，老库自动补种。实测：容器内 ffmpeg -version 正常；技能列表出现 🎬 媒体处理（is_basic=1，全部对话自动注入）。

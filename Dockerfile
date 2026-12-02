@@ -4,7 +4,7 @@ FROM node:24-bookworm-slim
 
 # 技能工具依赖：openssh-client（godot 转发到 godot 容器）、python3（comfyui-pro 编排脚本）
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssh-client python3 curl \
+  && apt-get install -y --no-install-recommends openssh-client python3 curl ffmpeg \
   && rm -rf /var/lib/apt/lists/*
 
 # 技能随镜像分发：godot 三命令 + comfyui-pro 脚本与工作流库
