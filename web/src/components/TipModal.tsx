@@ -4,7 +4,7 @@ export default function TipModal({ onClose }: { onClose: () => void }) {
   const openLightbox = useStore((s) => s.openLightbox)
   const qr = [
     { src: '/tips/alipay.webp', label: '支付宝', color: 'text-sky-300' },
-    { src: '/tips/wechat.webp', label: '微信', color: 'text-emerald-300' },
+    { src: '/tips/wechat.png', label: '微信支付', color: 'text-emerald-300' },
   ]
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
