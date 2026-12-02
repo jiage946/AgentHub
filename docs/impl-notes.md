@@ -737,3 +737,11 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - ①点卡片进去黑屏玩不了：智能体写的链接是 /games/workspaces/…（无工程路径前导斜杠），SmartAnchor 分支未归一化 → iframe src 拼成 /gamesworkspaces%2F…（404）。修复：GameCard 统一补前导斜杠（两个入口共用）。实测 iframe 正确加载 dodge-blocks（本测试浏览器仅剩 WebGL2 缺失属环境限制）。
 - ②卡片颜色不跟主题：写死 text-emerald-300/200 在浅色主题近乎不可见。修复：标题/按钮改 var(--ok-tx)（浅色=深绿 rgb(4,120,87)，深色=浅绿），底色半透明渐变两主题通用。
 - ③「任务执行」卡一会开一会关：<details open={!allDone}> 是受控属性，流式更新中 React 反复覆写用户手动开合。修复：onToggle 记录 manual 状态，用户操作后不再受控（进行中自动展开、完成自动收起的初始行为保留）。
+
+## v0.43.0 HTTPS 支持（双协议同进程）
+
+- 反馈：让 Agent Hub 支持 https（顺带解锁游戏音频/剪贴板等 secure-context 能力）。
+- 方案：保持 8787 http 不变（内部调用/书签/技能包全兼容），新增 **8789 https**：index.ts 在 app.ready() 后把同一组 request 监听器挂到 https.createServer（Fastify v5 的 routing(router,opts) 不能直接当 handler），Hub 新增 attachServer() 让第二个 server 也接受 /ws 升级——两协议共享全部状态与连接。
+- 配置：AH_HTTPS_PORT（compose=8789）+ 证书 /etc/agent-hub/tls/{cert,key}.pem（缺文件自动跳过并告警，不影响 http）。宿主机自签证书 SAN=IP:192.168.3.3,DNS:localhost，十年期，./agent-hub/secrets/tls:ro 挂载；ufw 放行 8789。
+- 前端零改动：ws.ts 早已按 location.protocol 自动选 ws/wss；游戏卡片相对路径自动跟随协议。
+- 实测：https /api/health 200；wss 连接建立 ✓；https 下游戏页正常、音频 shim 不生效（isSecureContext 为真走原逻辑）✓。浏览器首次访问需信任自签证书一次。

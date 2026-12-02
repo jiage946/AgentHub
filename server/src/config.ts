@@ -12,4 +12,8 @@ export const WEB_DIST = path.resolve(ROOT_DIR, '../web/dist')
 
 export const PORT = Number(process.env.AH_PORT ?? 8787)
 export const HOST = process.env.AH_HOST ?? '127.0.0.1'
-export const APP_VERSION = '0.42.3'
+// HTTPS（可选）：AH_HTTPS_PORT>0 且证书存在时启用，与 http 同进程双协议共享状态
+export const HTTPS_PORT = Number(process.env.AH_HTTPS_PORT ?? 0)
+export const TLS_CERT = process.env.AH_TLS_CERT ?? '/etc/agent-hub/tls/cert.pem'
+export const TLS_KEY = process.env.AH_TLS_KEY ?? '/etc/agent-hub/tls/key.pem'
+export const APP_VERSION = '0.43.0'

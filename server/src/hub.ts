@@ -69,6 +69,14 @@ export class Hub implements TurnEvents {
     })
   }
 
+  /** 让额外的 HTTP(S) server 也接受 /ws 升级（https 双协议监听共用同一套连接与状态） */
+  attachServer(server: http.Server | import('node:https').Server) {
+    server.on('upgrade', (req, socket, head) => {
+      if ((req.url || '').split('?')[0] !== '/ws') return
+      this.wss.handleUpgrade(req, socket as import('node:stream').Duplex, head, (ws) => this.wss.emit('connection', ws, req))
+    })
+  }
+
   broadcast(ev: WsServerEvent) {
     const data = JSON.stringify(ev)
     for (const c of this.wss.clients) {

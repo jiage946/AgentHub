@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import https from 'node:https'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import fastifyStatic from '@fastify/static'
-import { APP_VERSION, HOST, PORT, UPLOADS_DIR, WEB_DIST } from './config.ts'
+import { APP_VERSION, HOST, HTTPS_PORT, PORT, TLS_CERT, TLS_KEY, UPLOADS_DIR, WEB_DIST } from './config.ts'
 import { initDb } from './db.ts'
 import * as store from './store.ts'
 import { registerApi } from './api.ts'
@@ -34,3 +35,19 @@ process.on('uncaughtException', (e) => {
 
 await app.listen({ host: HOST, port: PORT })
 app.log.info(`Agent Hub v${APP_VERSION} ready → http://${HOST}:${PORT} (ws: /ws)`)
+
+// HTTPS（可选）：同一 Fastify 路由 + 同一 Hub 挂到第二个 TLS server（游戏音频/剪贴板等需要安全上下文）
+if (HTTPS_PORT > 0) {
+  try {
+    const key = fs.readFileSync(TLS_KEY)
+    const cert = fs.readFileSync(TLS_CERT)
+    await app.ready()
+    const httpsServer = https.createServer({ key, cert })
+    for (const h of app.server.listeners('request')) httpsServer.on('request', h as (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void)
+    hub.attachServer(httpsServer)
+    httpsServer.listen(HTTPS_PORT, HOST)
+    app.log.info(`HTTPS ready → https://${HOST}:${HTTPS_PORT}（自签证书，浏览器首次访问需选择"继续前往"）`)
+  } catch (e: any) {
+    app.log.warn(`HTTPS 未启用（AH_HTTPS_PORT=${HTTPS_PORT}）：${e?.message ?? e}`)
+  }
+}
