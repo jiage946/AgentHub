@@ -316,7 +316,7 @@ export function registerApi(app: FastifyInstance) {
     }
     if (kind === 'group') {
       const agentIds = Array.isArray(body.agentIds) ? body.agentIds.map(String) : []
-      const conv = store.createGroupConversation((body.title as string) ?? null, agentIds)
+      let conv = store.createGroupConversation((body.title as string) ?? null, agentIds)
       const names = agentIds
         .map((id) => {
           try {
@@ -336,8 +336,13 @@ export function registerApi(app: FastifyInstance) {
       )
       reply.code(201)
       broadcastEvent({ type: 'roster.changed', what: 'create_group' })
-      // CLI 经技能建群时带 fromConv：把"去聊天"跳转卡片送回发起会话
+      // CLI 经技能建群时带 fromConv：主智能体自动入群并配好群工作区，再把"去聊天"跳转卡片送回发起会话
       const from = String(body.fromConv ?? '').trim()
+      if (from) {
+        store.joinParentAndSetupWorkspace(conv.id)
+        // 返回入群/配好工作区后的最新状态
+        conv = store.conversationToDto(store.getConversationRaw(conv.id))
+      }
       if (from && from !== conv.id) {
         try {
           pushSystemMessage(from, `🎉 群聊「${title}」已创建，成员已就位。`, { event: true, jump: { kind: 'conversation', id: conv.id, name: title } })

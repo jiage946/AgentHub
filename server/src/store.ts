@@ -759,6 +759,33 @@ export function createDmConversation(agentId?: string | null): ConversationDto {
   return conversationToDto(getConversationRaw(id))
 }
 
+/**
+ * 主智能体自己建的群：自动把它拉进群，并按其默认后端给群配好工作区子目录
+ * （群有了"手"，带落盘动作的技能才有地方写文件；主智能体没配 CLI 默认后端则只入群）。
+ */
+export function joinParentAndSetupWorkspace(convId: string) {
+  const parent = getParentAgent()
+  const exists = db.prepare('SELECT 1 FROM group_members WHERE conversation_id = ? AND agent_id = ?').get(convId, PARENT_AGENT_ID)
+  if (!exists) {
+    try {
+      addMemberToGroup(convId, PARENT_AGENT_ID)
+    } catch {
+      /* 满员等极端情况：不阻塞建群 */
+    }
+  }
+  if (parent.backend === 'cli' && parent.cliKind && String(parent.workspace ?? '').startsWith('/')) {
+    const conv = getConversationRaw(convId)
+    const name = String(conv.title ?? '').trim().replace(/[\\/\u0000-\u001f]/g, '-').replace(/^\.+$/, '')
+    const base = String(parent.workspace).replace(/\/+$/, '')
+    const ws = name ? base + '/' + name : base
+    try {
+      setConversationCli(convId, parent.cliKind, ws, parent.cliPermission, parent.cliModel)
+    } catch {
+      /* 群已有消息等场景锁定模式：保持普通群即可 */
+    }
+  }
+}
+
 export function createGroupConversation(title: string | null | undefined, agentIds: string[], skillIds?: string[]): ConversationDto {
   const seen = new Set(agentIds ?? [])
   const members: AgentRaw[] = []

@@ -165,9 +165,11 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
       const names: string[] = Array.isArray(args.agent_names) ? args.agent_names.map(String) : []
       const ids = [...new Set(names.map((n) => findAgent(n).id))]
       const conv = store.createGroupConversation(args.title, ids)
+      store.joinParentAndSetupWorkspace(conv.id)
       pushSystemMessage(conv.id, `🎉 群聊「${conv.title}」创建了，${ids.map((id) => store.getAgentRaw(id).name).join('、')} 加入了群聊。`, { event: true })
       ctx.onCreated?.({ kind: 'conversation', id: conv.id, name: String(conv.title || args.title || '群聊') })
-      return `已创建群聊「${conv.title}」(id=${conv.id})，成员：${ids.map((id) => '「' + store.getAgentRaw(id).name + '」').join('')}。用户可直接在左侧进入该群。`
+      const wsNow = String(store.getConversationRaw(conv.id).cli_workspace ?? '')
+      return `已创建群聊「${conv.title}」(id=${conv.id})，成员：${ids.map((id) => '「' + store.getAgentRaw(id).name + '」').join('')}。我也已入群${wsNow ? `，群工作区在 ${wsNow}` : ''}。用户可直接在左侧进入该群。`
     }
     case 'invite_to_group': {
       let convId = String(args.conversation_id ?? '').trim()

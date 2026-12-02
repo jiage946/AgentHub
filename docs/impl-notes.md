@@ -612,3 +612,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 实现：SettingsDto 新增 defaultGroupSkillIds（settings 表 JSON）。设置→技能页顶部加「📌 默认群技能」多选区（胶囊勾选，即时保存）。store.createGroupConversation 支持可选 skillIds，未显式指定时套用默认（过滤已删除/基本技能后写入 group_settings）——手动建群、管理工具、HTTP/技能建群全部生效。
 - 顺带修：PUT /api/settings 白名单此前漏转发 requireToolApproval 与 defaultGroupSkillIds（工具审批开关改了不持久，一并修复）。
 - 实测：设默认=头脑风暴会→持久化✓→API 新建群自动带 skillIds✓（测试群已删）；设置页胶囊正确显示勾选态 ✓。当前默认已设为「头脑风暴会」（与用户点子王群一致），可在设置里自行调整。
+
+## v0.40.2 主智能体建的群自动入群并配好群工作区
+
+- 反馈：主智能体经工具/接口建的群它自己不在群里——群工作区依赖主智能体（工作群机制），于是群没有工作区，带落盘的技能（如头脑风暴写 idea-pool.md）无处可写。
+- 实现：store.joinParentAndSetupWorkspace(convId)：主智能体不在群则入群；若其配置了默认 CLI 后端，则按 v0.36.2 规则给群配工作区（默认工作区/群名子目录，权限继承）。调用点：管理工具 create_group、HTTP POST /api/conversations（带 fromConv 即视为智能体代建）。HTTP 返回改为入群配置后的最新 DTO。create_group 工具返回文案同步说明"我也已入群，群工作区在…"；智能体广场技能文档更新。
+- 实测：建群后成员=我,算盘,主智能体 ✓；群 cli=dsh ws=/workspaces/工作区/×× ✓；发起会话跳转卡片 ✓；HTTP 响应含最新成员与工作区 ✓（测试群已清理）。
