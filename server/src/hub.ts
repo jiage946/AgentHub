@@ -10,9 +10,8 @@ import type { MessageMeta, WsClientEvent, WsServerEvent } from '../../shared/pro
 
 const MAX_CONTENT = 32_000
 const MAX_HANDOFF_HOPS = 8
-/** 防刷屏已按用户要求移除：成员可反复接话（接力/返工/自由讨论都不设个人上限）。
- *  仅保留整条连锁的总发言数硬安全网，防两个成员互相 @ 造成无限循环。 */
-const MAX_TURNS_PER_CHAIN = 20
+// 防刷屏与轮数上限均已按用户要求移除：成员间接力（含两人小组互相 @、多轮返工）不设次数限制，
+// 收敛依赖任务群闭环纪律（交接/求决策/明确收尾三选一）与用户随时可用的「停止」。
 
 let hubSingleton: Hub | null = null
 
@@ -464,18 +463,12 @@ export class Hub implements TurnEvents {
    */
   private async runChain(conversationId: string, initial: AgentRaw[], ac: AbortController, handoffAllowed: boolean): Promise<string[]> {
     const spoken: string[] = []
-    let turns = 0
     const queue: { agent: AgentRaw; note: string | null }[] = initial.map((agent) => ({ agent, note: null }))
     let hops = 0
 
     while (queue.length > 0) {
       const { agent, note } = queue.shift()!
       if (ac.signal.aborted) break
-      if (turns >= MAX_TURNS_PER_CHAIN) {
-        this.broadcastSystem(conversationId, '⏸️ 本轮接力已达上限（20 次发言），先停住以免刷屏——需要继续请再说一声。')
-        break
-      }
-      turns++
 
       const otherNames = handoffAllowed
         ? store

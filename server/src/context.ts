@@ -77,7 +77,7 @@ export function composeSystemPrompt(
   if (workspace) {
     p += `\n\n【群工作区】本群绑定了工作区目录 ${workspace}，你可以用只读工具查看它：ws_list（列目录）、ws_read（读文件）、ws_search（搜内容）。适合在别人干活后查看成果、给出点评。你不能写入；要改文件请交给主智能体或 CLI 成员。`
   }
-  p += `\n\n${ASK_PROTOCOL_NOTE}\n\n（今天的日期是 ${today}。）`
+  p += `\n\n【输出格式】回复超过两三行时必须分行组织（每要点一行、列表或空行分隔），不要输出文字墙。\n\n${ASK_PROTOCOL_NOTE}\n\n（今天的日期是 ${today}。）`
   return p
 }
 

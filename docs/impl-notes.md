@@ -885,3 +885,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 由模式同步：selfTalkLoop 不再排除本轮已被显式 @ 的成员（skipFirst 停用），每轮全员重新判定、想接就接；工具成员仍每链至多被 @ 出场一次（toolFired，防工具循环）。
 - 对话中指示：hub 导出 isGenerating(convId)（runs Map）；GET /api/conversations 每条附 running；ConversationDto.running。前端 store 加 generatingConvs（三通道维护：agent 的 message.new 置真、chat.idle/chat.stopped 置假、清单加载/刷新时按 running 合并——刷新页面也能恢复状态）；Sidebar 会话行标题右侧红色脉冲点+"对话中"。
 - 验证：主会话 sleep 20 慢任务——生成中 running=true（含 sleep 期间），完成后自动 false；主智能体回复呈现规范分行（v0.55 格式提醒生效）。
+
+## v0.56.1 去掉 20 轮接力上限；分行要求升级为平台级（所有后端）
+- 用户观点：两人小组工作时就是互相 @，任何次数上限都会掐断真实工作流。MAX_TURNS_PER_CHAIN 与安全网提示全部移除——收敛靠任务群闭环纪律（交接/求决策/明确收尾）与「停止」按钮，用户完全掌控。
+- 分行覆盖：之前模型后端只靠每轮注入的「消息换行」基本技能（可被删），现把要求并入 composeSystemPrompt 平台段【输出格式】（超两三行必须分行/列表，不可移除），与 CLI 侧每轮 footer 对齐——所有智能体、所有会话、每轮生效。
+- 验证：万物生群阿查（模型后端）回复四层验收标准，逐条独立成行、结构清晰。另注：游戏工坊群已被用户删除（历史消息随群清理）。
