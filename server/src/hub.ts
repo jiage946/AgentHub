@@ -493,6 +493,24 @@ export class Hub implements TurnEvents {
           })
         }
       }
+
+      // 智能体正文 @成员 → 隐式指派（并行生效，让"群里分工"真正触发到人）：
+      // 只匹配显式成员名（不展开@所有人，避免总结误触发）；与 handoff 共用跳数上限、同轮去重（visited），不会雪崩。
+      if (handoffAllowed && res.content && hops < MAX_HANDOFF_HOPS && !ac.signal.aborted) {
+        const text = String(res.content)
+        const targets = store
+          .responderAgentsFor(conversationId)
+          .filter((a) => a.name && text.includes('@' + a.name) && !visited.has(a.id))
+        if (targets.length) {
+          hops++
+          for (const t of targets.slice(0, 4)) {
+            queue.push({
+              agent: t,
+              note: `【@指派】${agent.name} 在刚才的发言中 @ 了你、给你安排了工作。请阅读上下文确认属于你的部分，完成后把结果直接发到群里；若与你无关（只是被提及），简短说明即可，不要展开。`,
+            })
+          }
+        }
+      }
     }
     return spoken
   }
