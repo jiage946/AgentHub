@@ -75,7 +75,7 @@ export async function runCliTurn(opts: {
   const toolCallsMeta: NonNullable<MessageMeta['toolCalls']> = []
   let thinkingAcc = ''
   const openTool = new Map<string, number>() // callId → toolCallsMeta 下标
-  const usage = { promptTokens: 0, completionTokens: 0 }
+  const usage: { promptTokens: number; completionTokens: number; maxPromptTokens?: number } = { promptTokens: 0, completionTokens: 0 }
 
   const finishAborted = (): TurnResult => {
     const meta: MessageMeta = { ...metaSeed, stopped: true }
@@ -225,6 +225,8 @@ export async function runCliTurn(opts: {
         case 'usage':
           usage.promptTokens += ev.promptTokens
           usage.completionTokens += ev.completionTokens
+          // 最近一次调用的输入 = 当前上下文规模（CLI 一轮内多次调用，累计值会虚高几十倍）
+          usage.maxPromptTokens = Math.max(usage.maxPromptTokens ?? 0, ev.promptTokens)
           break
         case 'error':
           throw new Error(ev.message)

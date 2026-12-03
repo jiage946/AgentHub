@@ -621,8 +621,8 @@ export function registerApi(app: FastifyInstance) {
     let backend = ''
     for (let i = msgs.length - 1; i >= 0; i--) {
       const meta = (msgs[i].meta ?? {}) as Record<string, any>
-      if (meta.usage?.promptTokens) {
-        used = Number(meta.usage.promptTokens)
+      if (meta.usage?.promptTokens || meta.usage?.maxPromptTokens) {
+        used = Number(meta.usage.maxPromptTokens ?? meta.usage.promptTokens)
         model = String(meta.model ?? '')
         backend = String(meta.provider ?? '')
         break

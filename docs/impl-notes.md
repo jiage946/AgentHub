@@ -911,3 +911,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 前端：LanePanel（主智能体 DM 右上角 🤝 任务 N，进行中红点，行=成员+最后回复预览+挂的技能，点击 openConv 进入 lane 全程普通聊天视图）。
 - 提示词：功能地图 + 主智能体线上 systemPrompt 追加【任务线】用法段（curl $AH_API/api/lanes 模板）。修一处闸门 bug：lanes 审批通过后曾提前 return 不执行派活（schedules/bg-run 无此问题）。
 - 验证：两次派活全链路通——首次建 lane+阿查执行；二次 reused=true 复用，阿查 1s 回复，主智能体自动复核"任务线复用正常"。
+
+## v0.59.1 上下文用量修正：单次输入 ≠ 累计计费
+- 现象（用户截图）：显示 17430K/524K=100%——17.4M 是把一轮里几十次 API 调用的输入**累加**了（每次调用都带全上下文，计费口径），不是上下文规模。
+- 修正：llm.ts/cliRunner 在累计之外记录 maxPromptTokens（单次请求的最大输入=当前上下文规模，协议 usage 字段同步）；/api/conversations/:id/context 优先取 maxPromptTokens（旧消息无此字段时退回 promptTokens，会随新轮自动变准）。
+- 窗口值 524K 来自 provider 配置的 strata 窗口，正确。

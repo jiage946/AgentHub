@@ -4,6 +4,8 @@ import type { ProviderRaw } from './store.ts'
 export interface UsageOut {
   promptTokens?: number
   completionTokens?: number
+  /** 单次请求的最大输入 = 当前上下文规模（累计 promptTokens 用于计费，语义不同） */
+  maxPromptTokens?: number
 }
 
 export type ChatContentPart =
@@ -100,6 +102,8 @@ export async function* streamChat(opts: {
   for await (const part of stream) {
     if (part.usage && opts.usage) {
       opts.usage.promptTokens = (opts.usage.promptTokens ?? 0) + (part.usage.prompt_tokens ?? 0)
+      // 单次请求的最大输入 = 当前上下文规模（累计值用于计费，两者语义不同）
+      opts.usage.maxPromptTokens = Math.max(opts.usage.maxPromptTokens ?? 0, part.usage.prompt_tokens ?? 0)
       opts.usage.completionTokens = (opts.usage.completionTokens ?? 0) + (part.usage.completion_tokens ?? 0)
     }
     const delta = part.choices?.[0]?.delta

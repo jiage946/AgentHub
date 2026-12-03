@@ -128,7 +128,7 @@ export interface MessageMeta {
   provider?: string
   /** 系统消息附带的跳转目标（如"群聊已创建"→ 去聊天按钮） */
   jump?: { kind: 'conversation' | 'agent'; id: string; name: string }
-  usage?: { promptTokens?: number; completionTokens?: number }
+  usage?: { promptTokens?: number; completionTokens?: number; maxPromptTokens?: number }
   error?: string
   stopped?: boolean
   /** 用户消息使用的技能名（/技能 触发） */
