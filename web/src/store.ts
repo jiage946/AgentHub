@@ -32,6 +32,8 @@ interface State {
   activeId: string | null
   messages: Record<string, UiMsg[]>
   generating: boolean
+  /** 各会话是否有进行中的生成（侧栏「正在对话」红点；WS 事件 + 清单接口双通道维护） */
+  generatingConvs: Record<string, boolean>
   connected: boolean
   appVersion: string
   providers: ProviderDto[]
@@ -118,6 +120,7 @@ export const useStore = create<State>((set, get) => ({
   activeId: localStorage.getItem(ACTIVE_KEY),
   messages: {},
   generating: false,
+  generatingConvs: {},
   connected: false,
   appVersion: '',
   providers: [],
@@ -160,7 +163,9 @@ export const useStore = create<State>((set, get) => ({
         api.health().catch(() => ({ version: '' } as Awaited<ReturnType<typeof api.health>>)),
         api.workspaceMeta().catch(() => ({ aliases: {}, known: [] as string[] })),
       ])
-      set({ conversations, providers, settings, agents, tools, skills, appVersion: health.version || '', wsAliases: ws.aliases || {}, wsKnown: ws.known || [] })
+      const gen: Record<string, boolean> = {}
+      for (const c of conversations) gen[c.id] = !!c.running
+      set({ conversations, providers, settings, agents, tools, skills, appVersion: health.version || '', wsAliases: ws.aliases || {}, wsKnown: ws.known || [], generatingConvs: gen })
     } catch (e: any) {
       get().showToast(e?.message ?? '加载失败，请确认后端已启动', 'error')
     }
@@ -169,7 +174,11 @@ export const useStore = create<State>((set, get) => ({
   refreshRoster: async () => {
     try {
       const [conversations, agents] = await Promise.all([api.conversations.list(), api.agents.list()])
-      set({ conversations, agents })
+      set((st) => {
+      const gen = { ...st.generatingConvs }
+      for (const c of conversations) gen[c.id] = !!c.running
+      return { conversations, agents, generatingConvs: gen }
+    })
     } catch {
       /* 静默：清单刷新失败不打扰用户 */
     }
@@ -456,6 +465,7 @@ export const useStore = create<State>((set, get) => ({
     switch (ev.type) {
       case 'message.new': {
         const m = ev.message as UiMsg
+        if (m.senderType === 'agent') set((st) => ({ generatingConvs: { ...st.generatingConvs, [m.conversationId]: true } }))
         set((st) => {
           const list = st.messages[m.conversationId]
           if (!list || list.some((x) => x.id === m.id)) return {}
@@ -586,12 +596,12 @@ export const useStore = create<State>((set, get) => ({
         break
       }
       case 'chat.stopped': {
-        set({ generating: false })
+        set({ generating: false, generatingConvs: { ...get().generatingConvs, [ev.conversationId]: false } })
         break
       }
       case 'chat.idle': {
         // 服务端本轮已结束（含无人接话/调度失败等静默路径），按钮必须复位
-        set({ generating: false })
+        set({ generating: false, generatingConvs: { ...get().generatingConvs, [ev.conversationId]: false } })
         break
       }
       case 'roster.changed': {

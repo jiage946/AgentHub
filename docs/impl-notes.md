@@ -878,3 +878,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 附带缺口：startBgFollow（后台任务完成→提交者跟进）此前不解析跟进汇报里的 @指派——现补上：汇报后解析 @成员 并入 runChain 继续连锁。
 - 换行衰减：「消息换行」基本技能只注入 CLI 会话首轮，长会话续接（resume 无系统通道）会忘。cliRunner buildPrompt 的 resume 分支给每轮用户文本追加一行〔平台提醒〕分行组织，勿文字墙。
 - 验证：游戏工坊实测回环——阿查「咚」→@阿工→「收到」→@阿查→阿查第二次发言确认闭环→阿工第二次规范收尾（"本环节完成，无需交接"）；两条第二次发言都正常触发，第三次会被拦。
+
+## v0.56.0 移除防刷屏 + 侧栏"对话中"指示灯
+- 需求（用户）：去掉防刷屏（含自动接话模式）；侧栏工作区列表的会话上显示"正在对话中"。
+- 防刷屏移除（hub.ts）：删除 MAX_SPEAKS_PER_MEMBER 每轮每人两次限制——成员在一条用户消息引发的连锁里可反复接话（接力/返工/讨论不设个人上限）；仅保留 MAX_TURNS_PER_CHAIN=20 总轮数硬安全网（防两人互相 @ 无限循环，触顶发系统提示"再说一声继续"）。自
+由模式同步：selfTalkLoop 不再排除本轮已被显式 @ 的成员（skipFirst 停用），每轮全员重新判定、想接就接；工具成员仍每链至多被 @ 出场一次（toolFired，防工具循环）。
+- 对话中指示：hub 导出 isGenerating(convId)（runs Map）；GET /api/conversations 每条附 running；ConversationDto.running。前端 store 加 generatingConvs（三通道维护：agent 的 message.new 置真、chat.idle/chat.stopped 置假、清单加载/刷新时按 running 合并——刷新页面也能恢复状态）；Sidebar 会话行标题右侧红色脉冲点+"对话中"。
+- 验证：主会话 sleep 20 慢任务——生成中 running=true（含 sleep 期间），完成后自动 false；主智能体回复呈现规范分行（v0.55 格式提醒生效）。

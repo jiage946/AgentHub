@@ -9,7 +9,7 @@ import { listBgTasks, runBgTool } from './tools/runBg.ts'
 import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, HTTPS_PORT, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
-import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall } from './hub.ts'
+import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall, isGenerating } from './hub.ts'
 
 /** 会话有效 CLI 权限（与运行器同序：会话覆盖 > 智能体设定 > 全局默认）。用于"完全访问 = 预先授权"的审批豁免。 */
 function effectiveCliPermission(conversationId: string, agentId?: string | null): string {
@@ -468,7 +468,7 @@ export function registerApi(app: FastifyInstance) {
   })
 
   // ---------- 会话 ----------
-  app.get('/api/conversations', () => store.listConversations())
+  app.get('/api/conversations', () => store.listConversations().map((c) => ({ ...c, running: isGenerating(c.id) })))
   app.post('/api/conversations', (req, reply) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     const kind = String(body.kind ?? 'dm')

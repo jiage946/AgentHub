@@ -10,8 +10,9 @@ import type { MessageMeta, WsClientEvent, WsServerEvent } from '../../shared/pro
 
 const MAX_CONTENT = 32_000
 const MAX_HANDOFF_HOPS = 8
-/** 同一条用户消息触发的连锁里，每个成员最多发言次数：1=只接原始任务，2=还能接收一次返工/反馈（质检↔开发回环），再多停住留给人 */
-const MAX_SPEAKS_PER_MEMBER = 2
+/** 防刷屏已按用户要求移除：成员可反复接话（接力/返工/自由讨论都不设个人上限）。
+ *  仅保留整条连锁的总发言数硬安全网，防两个成员互相 @ 造成无限循环。 */
+const MAX_TURNS_PER_CHAIN = 20
 
 let hubSingleton: Hub | null = null
 
@@ -30,6 +31,11 @@ export function injectScheduledMessage(conversationId: string, content: string, 
 /** 供后台任务等模块广播自定义事件 */
 export function broadcastEvent(ev: WsServerEvent) {
   hubSingleton?.broadcast(ev)
+}
+
+/** 会话是否有进行中的生成（侧栏"正在对话"指示用） */
+export function isGenerating(conversationId: string): boolean {
+  return hubSingleton?.runs.has(conversationId) ?? false
 }
 
 /** 供 API 层在删除会话等场景中止该会话的进行中生成 */
@@ -341,7 +347,7 @@ export class Hub implements TurnEvents {
    * - skipFirst：本轮已被显式 @ 的成员（不重复判定）
    * - 兜底：用户明显在找人而首轮无人自发回应时，最久没说话的成员接一句
    */
-  private async selfTalkLoop(conversationId: string, ac: AbortController, skipFirst?: Set<string>, userContent = '') {
+  private async selfTalkLoop(conversationId: string, ac: AbortController, _skipFirst?: Set<string>, userContent = '') {
     const toolFired = new Set<string>() // 本链中已被成员 @ 出场的工具（每个至多一次，防循环）
     for (let round = 0; !ac.signal.aborted; round++) {
       // 复读模式：中途切到 @提及即终止
@@ -350,9 +356,10 @@ export class Hub implements TurnEvents {
       // 只有角色成员会被询问；工具成员只在被 @ 时回应（显式 @ 路径不受影响）。
       // 工作群聊（会话设了 CLI 模式）：主智能体也只在被 @ 时动手——CLI 一轮开销大，不随闲聊触发。
       const cliConv = store.getConversationRaw(conversationId).cli_kind != null
+      // 防刷屏已移除：所有角色成员（含本轮已被 @ 过的）每轮都重新判定，想接就接
       const members = store
         .responderAgentsFor(conversationId)
-        .filter((m) => m.kind !== 'tool' && !(cliConv && m.isParent) && !(round === 0 && skipFirst?.has(m.id)))
+        .filter((m) => m.kind !== 'tool' && !(cliConv && m.isParent))
       if (members.length === 0) {
         if (round === 0) continue
         break
@@ -406,7 +413,7 @@ export class Hub implements TurnEvents {
       if (spoken.length > 0 && !ac.signal.aborted) {
         const tools = store
           .responderAgentsFor(conversationId)
-          .filter((t) => t.kind === 'tool' && !toolFired.has(t.id) && !(round === 0 && skipFirst?.has(t.id)))
+          .filter((t) => t.kind === 'tool' && !toolFired.has(t.id))
         for (const t of tools) {
           if (ac.signal.aborted) break
           if (!spoken.some((s) => s.includes('@' + t.name))) continue
@@ -457,21 +464,23 @@ export class Hub implements TurnEvents {
    */
   private async runChain(conversationId: string, initial: AgentRaw[], ac: AbortController, handoffAllowed: boolean): Promise<string[]> {
     const spoken: string[] = []
-    const speaks = new Map<string, number>()
-    const canTake = (id: string) => (speaks.get(id) ?? 0) < MAX_SPEAKS_PER_MEMBER
+    let turns = 0
     const queue: { agent: AgentRaw; note: string | null }[] = initial.map((agent) => ({ agent, note: null }))
     let hops = 0
 
     while (queue.length > 0) {
       const { agent, note } = queue.shift()!
       if (ac.signal.aborted) break
-      if (!canTake(agent.id)) continue
-      speaks.set(agent.id, (speaks.get(agent.id) ?? 0) + 1)
+      if (turns >= MAX_TURNS_PER_CHAIN) {
+        this.broadcastSystem(conversationId, '⏸️ 本轮接力已达上限（20 次发言），先停住以免刷屏——需要继续请再说一声。')
+        break
+      }
+      turns++
 
       const otherNames = handoffAllowed
         ? store
             .responderAgentsFor(conversationId)
-            .filter((a) => a.id !== agent.id && canTake(a.id))
+            .filter((a) => a.id !== agent.id)
             .map((a) => a.name)
         : undefined
 
@@ -489,7 +498,7 @@ export class Hub implements TurnEvents {
       if (res.handoff?.to && handoffAllowed && hops < MAX_HANDOFF_HOPS && !ac.signal.aborted) {
         const target = store
           .responderAgentsFor(conversationId)
-          .find((a) => a.name === res.handoff!.to && canTake(a.id))
+          .find((a) => a.name === res.handoff!.to)
         if (target) {
           hops++
           this.broadcastSystem(
@@ -510,7 +519,7 @@ export class Hub implements TurnEvents {
         const text = String(res.content)
         const targets = store
           .responderAgentsFor(conversationId)
-          .filter((a) => a.name && text.includes('@' + a.name) && canTake(a.id))
+          .filter((a) => a.name && text.includes('@' + a.name))
         if (targets.length) {
           hops++
           for (const t of targets.slice(0, 4)) {

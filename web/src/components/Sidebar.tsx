@@ -31,6 +31,7 @@ function wsPathOf(c: ConversationDto, agents: AgentDto[]): string | null {
 
 export default function Sidebar() {
   const conversations = useStore((s) => s.conversations)
+  const generatingConvs = useStore((s) => s.generatingConvs)
   const agents = useStore((s) => s.agents)
   const activeId = useStore((s) => s.activeId)
   const view = useStore((s) => s.view)
@@ -70,6 +71,7 @@ export default function Sidebar() {
   const row = (c: ConversationDto, inGroup = false) => {
     const bot = botOf(c)
     const active = c.id === activeId && view === 'chat'
+    const busy = !!generatingConvs[c.id]
     return (
       <div
         key={c.id}
@@ -85,7 +87,15 @@ export default function Sidebar() {
           {c.kind === 'group' ? '👥' : (bot?.avatar ?? '🤖')}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{c.title ?? '对话'}</div>
+          <div className="flex items-center gap-1.5 truncate font-medium">
+            {c.title ?? '对话'}
+            {busy && (
+              <span className="flex shrink-0 items-center gap-1 text-[10px] font-normal text-red-400" title="该会话正在对话中（有智能体在生成）">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" />
+                对话中
+              </span>
+            )}
+          </div>
           <div className="truncate text-xs text-[var(--tx-mute)]">
             {c.lastMessagePreview ?? '（无消息）'}
             {c.lastMessageAt ? ` · ${timeAgo(c.lastMessageAt)}` : ''}
