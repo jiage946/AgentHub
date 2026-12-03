@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import { useStore } from '../store.ts'
 import { useLongPress, mentionAgent } from '../useLongPress.ts'
 import { linkifyFiles, splitWithChips, SmartAnchor, FileViewerPanel, FileChip, GameCard, copyText } from './FileViewer.tsx'
+import { MdP } from './md.tsx'
 import type { UiMsg } from '../store.ts'
 
 const fmtTime = (ts: number) =>
@@ -15,14 +16,14 @@ function ToolCallsCard({ calls }: { calls: NonNullable<import('../../../shared/p
   const openConv = useStore((s) => s.openConv)
   const setView = useStore((s) => s.setView)
   const newDm = useStore((s) => s.newDm)
-  // 进行中自动展开、完成自动收起；用户一旦手动开合，就不再被流式更新来回翻转
+  // 默认收起（列表长不刷屏，进行中状态在标题行可见）；用户手动开合后始终尊重用户
   const [manual, setManual] = useState<boolean | null>(null)
   if (!calls?.length) return null
   const allDone = calls.every((c) => c.state !== 'running')
   return (
     <details
       className={`mb-2 rounded-lg border px-3 py-2 text-xs ${allDone ? 'border-[var(--line)] bg-[var(--sunk)]' : 'border-indigo-500/30 bg-indigo-500/5'}`}
-      open={manual ?? !allDone}
+      open={manual ?? false}
       onToggle={(e) => setManual((e.target as HTMLDetailsElement).open)}
     >
       <summary className="cursor-pointer select-none text-[var(--tx-dim)]">
@@ -438,7 +439,7 @@ export default function MessageItem({ m }: { m: UiMsg }) {
                 let askPlaced = false
                 return segs.map((sg, i) =>
                   sg.t === 'ask' ? (askPlaced ? null : ((askPlaced = true), <AskGroup key={`a${i}`} blocks={askBlocks} disabled={m.streaming} asker={m.agentName ?? undefined} />)) : sg.v.trim() ? (
-                  <ReactMarkdown key={`t${i}`} remarkPlugins={[remarkGfm]} urlTransform={(u) => u} components={{ img: ZoomImg as any, a: SmartAnchor as any, pre: CodeBlock as any }}>
+                  <ReactMarkdown key={`t${i}`} remarkPlugins={[remarkGfm]} urlTransform={(u) => u} components={{ img: ZoomImg as any, a: SmartAnchor as any, pre: CodeBlock as any, p: MdP as any }}>
                     {linkifyFiles(sg.v)}
                   </ReactMarkdown>
                 ) : null,
