@@ -10,7 +10,7 @@ import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, HTTPS_PORT, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
 import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall, isGenerating, startLaneTask as hubStartLaneTask } from './hub.ts'
-import { maybeCompress as memoryForceCompress } from './memory.ts'
+import { maybeCompress as memoryForceCompress, compressAndRotateCli } from './memory.ts'
 
 /** 会话有效 CLI 权限（与运行器同序：会话覆盖 > 智能体设定 > 全局默认）。用于"完全访问 = 预先授权"的审批豁免。 */
 function effectiveCliPermission(conversationId: string, agentId?: string | null): string {
@@ -635,13 +635,26 @@ export function registerApi(app: FastifyInstance) {
     } catch { /* ignore */ }
     if (!win) win = backend.includes('cli:dsh') ? 524_000 : backend.includes('cli:codex') ? 272_000 : backend.startsWith('cli:') ? 200_000 : 0
     const isCli = backend.startsWith('cli:')
-    return { used, window: win, percent: win ? Math.min(100, Math.round((used / win) * 100)) : 0, model, backend, compressible: !isCli }
+    return { used, window: win, percent: win ? Math.min(100, Math.round((used / win) * 100)) : 0, model, backend, compressible: true, cli: isCli }
   })
 
-  // 手动压缩上下文（模型后端会话；CLI 会话由 CLI 自管）
+  // 手动压缩上下文：模型后端=滚动摘要立即压缩；CLI 会话=摘要交接+重开 CLI 会话（平台消息历史不动）
   app.post('/api/conversations/:id/compact', async (req, reply) => {
     const id = (req.params as { id: string }).id
+    let isCli = false
     try {
+      isCli = store.getConversationRaw(id).cli_kind != null
+    } catch { /* ignore */ }
+    try {
+      if (isCli) {
+        const rotated = await compressAndRotateCli(id)
+        if (!rotated) {
+          reply.code(500)
+          return { ok: false, error: '摘要生成未成功（检查模型服务配置），未重开会话' }
+        }
+        pushSystemMessage(id, '🗜️ 已压缩上下文：对话要点已收进摘要，下一轮起以全新会话接力（历史消息都还在）。', { event: true })
+        return { ok: true, rotated: true }
+      }
       await memoryForceCompress(id)
     } catch (e: any) {
       reply.code(500)

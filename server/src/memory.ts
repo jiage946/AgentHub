@@ -7,6 +7,7 @@
 import * as store from './store.ts'
 import { completeOnce } from './llm.ts'
 import { jsonParse } from './utils.ts'
+import { db } from './db.ts'
 import type { Row } from './db.ts'
 
 const KEEP_WINDOW = 12 // 最近这么多条消息永远逐字保留
@@ -30,6 +31,20 @@ export function contextBudgetFor(
   const budget = Math.min(Math.floor(ctx * 0.8), 900_000)
   const threshold = pct > 0 ? Math.max(300, Math.floor((ctx * pct) / 100)) : 0
   return { budget, threshold }
+}
+
+/** CLI 会话的主动压缩：全量收进摘要 → 清掉 CLI 会话 id → 下一轮以「全新 CLI 会话 + 前情提要」接力（平台消息历史不动） */
+export async function compressAndRotateCli(conversationId: string): Promise<boolean> {
+  await maybeCompress(conversationId, true)
+  let conv: any
+  try {
+    conv = store.getConversationRaw(conversationId)
+  } catch {
+    return false
+  }
+  if (!String(conv.summary ?? '').trim()) return false // 摘要没写成，不动 CLI 会话
+  db.prepare('DELETE FROM cli_sessions WHERE conversation_id = ?').run(conversationId)
+  return true
 }
 
 export async function maybeCompress(conversationId: string, force = false): Promise<void> {
@@ -71,10 +86,16 @@ export async function maybeCompress(conversationId: string, force = false): Prom
 
   // 待折叠 = 摘要水位之后、且不在最近窗口内
   const beyond = rows.filter((r) => Number(r.created_at) > upto)
-  const toFold = beyond.length > KEEP_WINDOW ? beyond.slice(0, beyond.length - KEEP_WINDOW) : []
-  if (toFold.length < MIN_FOLD) return
-  const foldLen = toFold.reduce((a, r) => a + String(r.content ?? '').length, 0)
-  if (foldLen < threshold) return
+  // 手动压缩：全部未折叠消息都收进摘要（保留最近 4 条供即时上下文）；自动压缩：留足最近窗口
+  const toFold = force
+    ? beyond.slice(0, Math.max(0, beyond.length - 1)) // 手动压缩：除最近 1 条外全部收进摘要
+    : beyond.length > KEEP_WINDOW ? beyond.slice(0, beyond.length - KEEP_WINDOW) : []
+  if (toFold.length === 0) return
+  if (!force) {
+    if (toFold.length < MIN_FOLD) return
+    const foldLen = toFold.reduce((a, r) => a + String(r.content ?? '').length, 0)
+    if (foldLen < threshold) return
+  }
 
   const nameById = new Map<string, string>()
   const nameOf = (id: string) => {

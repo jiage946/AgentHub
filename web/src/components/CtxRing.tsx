@@ -9,6 +9,7 @@ interface CtxInfo {
   model: string
   backend: string
   compressible: boolean
+  cli?: boolean
 }
 
 const fmtK = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}K` : String(n))
@@ -88,19 +89,14 @@ export default function CtxRing({ conversationId }: { conversationId: string }) 
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--hover2)]">
             <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
           </div>
-          {info.compressible ? (
-            <button
-              onClick={() => void compact()}
-              disabled={busy}
-              className="mt-3 w-full rounded-lg border border-indigo-400/40 bg-indigo-500/10 py-1.5 text-center font-medium text-[var(--accent-tx)] hover:bg-indigo-500/20 disabled:opacity-50"
-            >
-              {busy ? '压缩中…' : '🗜️ 压缩上下文'}
-            </button>
-          ) : (
-            <div className="mt-3 rounded-lg bg-[var(--hover)] p-2 text-[10px] leading-relaxed text-[var(--tx-mute)]">
-              CLI 会话的上下文由 CLI 自行管理（超阈值自动压缩）。想彻底重置，可新建会话。
-            </div>
-          )}
+          <button
+            onClick={() => void compact()}
+            disabled={busy}
+            title={info.cli ? '把对话收进摘要并开启新的 CLI 会话接力——历史消息保留，只是下一轮不再拖着全部旧上下文' : '立即把历史收进滚动摘要，下一轮起生效'}
+            className="mt-3 w-full rounded-lg border border-indigo-400/40 bg-indigo-500/10 py-1.5 text-center font-medium text-[var(--accent-tx)] hover:bg-indigo-500/20 disabled:opacity-50"
+          >
+            {busy ? '压缩中…' : info.cli ? '🗜️ 压缩（摘要接力新会话）' : '🗜️ 压缩上下文'}
+          </button>
         </div>
       )}
     </div>

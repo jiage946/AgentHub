@@ -921,3 +921,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 需求（用户）：自动接话模式里成员不需要主动 @，直接称呼对方名字。
 - 实现：composeSystemPrompt 的 group 上下文带 mode（getGroupSettings），群聊规则按模式区分——auto：「说话不需要 @，直接称呼名字（对方每轮都在判断要不要接）」；mention：保留"@ 至多一人、依次带话"。TASK_FLOW_NOTE 改为模式感知表述（派活方式看群模式；结尾三选一去掉了硬 @ 前缀）。触发层无需改动：auto 模式 selfTalkLoop 本就全员每轮判定，被点名者自然在判定范围内；@ 仍兼容（有人用 @ 也照常触发）。
 - 模型后端每轮重建系统提示 → 立即生效；CLI 成员自其下一个新会话/首轮起生效。
+
+## v0.60.0 CLI 会话支持主动压缩（摘要接力）
+- 需求（用户）："不能主动执行自动压缩吗？"——CLI 会话此前面板只能看不能压。
+- 实现：CLI 的"压缩"= **摘要接力**：memory.compressAndRotateCli(conversationId) = maybeCompress(force=true) 全量收摘要（除最近 1 条）→ DELETE cli_sessions（下轮全新 CLI 会话）→ cliRunner.buildPrompt 首轮注入【前情提要】（conv.summary 前 6000 字）。平台消息历史完全不动；失败保护：摘要没写成就不清会话。
+- /api/conversations/:id/compact 按会话类型分流（CLI→轮转；模型后端→强制滚动摘要，原有）；/context 端点 compressible 恒真 + cli 标记；前端按钮 CLI 文案「压缩（摘要接力新会话）」带悬浮解释。
+- 修 maybeCompress force 分支两处卡点：toFold 必须非空才继续；force 不受 MIN_FOLD/字数阈值约束。之前小消息量会话直接静默 return。
+- 端到端实测：主会话压缩 → {"ok":true,"rotated":true}、summary 360 字、cli_sessions 清空；随后提问，主智能体在新 CLI 会话里准确复述压缩前的全部关键事实（点子王群成员/模式/流程）——接力成功。
