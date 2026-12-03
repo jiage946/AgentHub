@@ -32,6 +32,11 @@ export function broadcastEvent(ev: WsServerEvent) {
   hubSingleton?.broadcast(ev)
 }
 
+/** 任务线派活（模块级入口，API 层调用） */
+export function startLaneTask(laneId: string, memberAgentId: string, taskText: string, requesterName: string) {
+  hubSingleton?.startLaneTask(laneId, memberAgentId, taskText, requesterName)
+}
+
 /** 会话是否有进行中的生成（侧栏"正在对话"指示用） */
 export function isGenerating(conversationId: string): boolean {
   return hubSingleton?.runs.has(conversationId) ?? false
@@ -209,7 +214,7 @@ export class Hub implements TurnEvents {
    * 以用户身份注入一条消息并驱动应答管线（WS chat.send 与定时任务共用）。
    * extraMeta 合并进消息 meta（如 scheduled 标记）。会话不存在则抛错。
    */
-  ingestUserMessage(conversationId: string, content: string, extraMeta?: Partial<MessageMeta>) {
+  ingestUserMessage(conversationId: string, content: string, extraMeta?: Partial<MessageMeta>, opts?: { noQueue?: boolean }) {
     store.getConversationRaw(conversationId) // 不存在则抛错
 
     // 解析 /技能名（可多个）：命中则注入技能指令，模型侧正文取剥离标记后的内容
@@ -229,6 +234,7 @@ export class Hub implements TurnEvents {
     })
     const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(userMsgId) as Row
     this.broadcast({ type: 'message.new', message: store.rowToMessageDto(row as any) })
+    if (opts?.noQueue) return // 仅落库展示，由调用方自行驱动应答（任务线受控执行）
 
     // 入队并驱动处理循环
     const q = this.queues.get(conversationId) ?? []
@@ -293,6 +299,46 @@ export class Hub implements TurnEvents {
           return
         }
         this.broadcast({ type: 'chat.idle', conversationId })
+      }
+    })()
+  }
+
+  /** 任务线派活：成员在 lane 里执行任务，完成后唤醒主智能体在 lane 里复核 */
+  startLaneTask(laneId: string, memberAgentId: string, taskText: string, requesterName: string) {
+    if (this.runs.has(laneId)) throw new Error('该成员的任务线正忙（上一个任务还在执行），稍后再派')
+    let member: AgentRaw
+    try {
+      member = store.getAgentRaw(memberAgentId)
+    } catch {
+      return
+    }
+    this.ingestUserMessage(laneId, taskText, { laneTask: { by: requesterName } }, { noQueue: true })
+    const ac = new AbortController()
+    this.runs.set(laneId, ac)
+    ;(async () => {
+      try {
+        const res = await runAgentTurn({ conversationId: laneId, agent: member, emit: this, signal: ac.signal })
+        if (res?.content && !ac.signal.aborted) {
+          let parent: AgentRaw
+          try {
+            parent = store.getAgentRaw(store.getParentAgent().id)
+          } catch {
+            parent = null as unknown as AgentRaw
+          }
+          if (parent && !parent.archived) {
+            await runAgentTurn({
+              conversationId: laneId,
+              agent: parent,
+              emit: this,
+              signal: ac.signal,
+              admin: true,
+              inputOverride: '【任务线·成员已完成】上面是受托成员对本任务的回复。请复核：符合要求就简短确认结论；有问题就明确指出差距并请对方继续。若结论需要让用户知道，请到主会话（与用户的单聊）里汇报——用户可随时点进本任务线查看全过程。',
+            })
+          }
+        }
+      } finally {
+        this.runs.delete(laneId)
+        this.broadcast({ type: 'chat.idle', conversationId: laneId })
       }
     })()
   }

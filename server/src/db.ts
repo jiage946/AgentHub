@@ -157,6 +157,7 @@ function migrate() {
     'ALTER TABLE conversations ADD COLUMN summary TEXT',
     'ALTER TABLE conversations ADD COLUMN summary_upto INTEGER',
     "ALTER TABLE agents ADD COLUMN kind TEXT NOT NULL DEFAULT 'role'",
+    "ALTER TABLE conversations ADD COLUMN parent_conversation_id TEXT",
     "ALTER TABLE agents ADD COLUMN backend TEXT NOT NULL DEFAULT 'provider'",
     'ALTER TABLE agents ADD COLUMN cli_kind TEXT',
     'ALTER TABLE agents ADD COLUMN workspace TEXT',

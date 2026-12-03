@@ -643,7 +643,8 @@ export function resolveModelForAgent(agent: AgentRaw): ResolvedModel {
 interface ConvRow extends Row {}
 
 export function listConversations(): ConversationDto[] {
-  const rows = db.prepare('SELECT * FROM conversations ORDER BY created_at').all() as ConvRow[]
+  // 任务线（lane）不进会话列表——它挂在主智能体单聊的「任务协作」面板里
+  const rows = db.prepare("SELECT * FROM conversations WHERE kind != 'lane' ORDER BY created_at").all() as ConvRow[]
   return rows.map((r) => conversationToDto(r))
 }
 
@@ -776,6 +777,49 @@ export function createDmConversation(agentId?: string | null): ConversationDto {
  * 主智能体自己建的群：自动把它拉进群，并按其默认后端给群配好工作区子目录
  * （群有了"手"，带落盘动作的技能才有地方写文件；主智能体没配 CLI 默认后端则只入群）。
  */
+/** 任务线：主智能体与单个成员之间的私有任务会话（kind='lane'，不在会话列表出现，经父会话的「任务协作」面板进入） */
+export function createLaneConversation(parentConversationId: string, memberId: string, title: string, skillIds: string[] = []): ConversationDto {
+  const member = getAgentRaw(memberId)
+  if (member.archived) throw badRequest(`智能体「${member.name}」已归档`)
+  const id = newId('lane-')
+  db.prepare('INSERT INTO conversations (id, kind, title, created_at, parent_conversation_id) VALUES (?, ?, ?, ?, ?)').run(id, 'lane', String(title).slice(0, 80), now(), parentConversationId)
+  const parent = getAgentRaw(getParentAgent().id)
+  const stmt = db.prepare('INSERT INTO group_members (conversation_id, agent_id, position) VALUES (?, ?, ?)')
+  stmt.run(id, USER_MEMBER, 0)
+  stmt.run(id, parent.id, 1)
+  stmt.run(id, member.id, 2)
+  db.prepare('INSERT INTO group_settings (conversation_id, mode, max_rounds, allow_handoff) VALUES (?, ?, ?, ?)').run(id, 'mention', 2, 0)
+  const valid = new Set(listSkills().map((s) => s.id))
+  const skills = skillIds.filter((s) => valid.has(s))
+  if (skills.length) db.prepare('UPDATE group_settings SET skill_ids = ? WHERE conversation_id = ?').run(JSON.stringify(skills), id)
+  return conversationToDto(getConversationRaw(id))
+}
+
+export function findLane(parentConversationId: string, memberId: string): ConversationDto | null {
+  const r = db.prepare("SELECT * FROM conversations WHERE kind = 'lane' AND parent_conversation_id = ? AND id IN (SELECT conversation_id FROM group_members WHERE agent_id = ? AND conversation_id LIKE 'lane-%')").get(parentConversationId, memberId) as ConvRow | undefined
+  return r ? conversationToDto(r) : null
+}
+
+export function listLanes(parentConversationId: string): { id: string; title: string | null; agentId: string; agentName: string; avatar: string; lastAt: number; lastPreview: string; skillIds: string[] }[] {
+  const rows = db
+    .prepare("SELECT c.*, gm.agent_id AS mid FROM conversations c JOIN group_members gm ON gm.conversation_id = c.id AND gm.position = 2 WHERE c.kind = 'lane' AND c.parent_conversation_id = ? ORDER BY c.created_at DESC")
+    .all(parentConversationId) as (ConvRow & { mid: string })[]
+  const out: { id: string; title: string | null; agentId: string; agentName: string; avatar: string; lastAt: number; lastPreview: string; skillIds: string[] }[] = []
+  for (const r of rows) {
+    let name = '?'
+    let avatar = '🤖'
+    try {
+      const a = getAgentRaw(String(r.mid))
+      name = a.name
+      avatar = a.avatar
+    } catch { /* 成员已删 */ }
+    const last = db.prepare('SELECT content, created_at FROM messages WHERE conversation_id = ? AND sender_type != ? ORDER BY created_at DESC LIMIT 1').get(String(r.id), 'user') as { content: string; created_at: number } | undefined
+    const gs = getGroupSettings(String(r.id))
+    out.push({ id: String(r.id), title: (r.title as string) ?? null, agentId: String(r.mid), agentName: name, avatar, lastAt: Number(last?.created_at ?? r.created_at), lastPreview: String(last?.content ?? '（无回复）').slice(0, 80), skillIds: [...(gs.skillIds ?? [])] })
+  }
+  return out
+}
+
 export function joinParentAndSetupWorkspace(convId: string) {
   const parent = getParentAgent()
   const exists = db.prepare('SELECT 1 FROM group_members WHERE conversation_id = ? AND agent_id = ?').get(convId, PARENT_AGENT_ID)

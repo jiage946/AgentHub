@@ -902,3 +902,12 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - POST /api/conversations/:id/compact：memory.maybeCompress(id, force=true)——手动把可压缩历史全部收进滚动摘要，下一轮起生效（模型后端会话适用；CLI 会话按钮位显示"由 CLI 自管，可新建会话重置"）。
 - CtxRing 组件：环形进度（<60% 绿 / <85% 黄 / 高红）+ 百分比；点开=明细（已用/窗口/来源模型/进度条）+ 🗜️压缩按钮。挂在 Composer 原运行模式 chip 行（所有会话可见；无用量数据时不渲染）。每轮生成结束自动刷新（订阅 generatingConvs）。
 - 实测万物生群：17.4M/524K → 100% 红环——真实信号：累计上下文已爆表，CLI 在靠自动压缩硬撑，建议开新会话。
+
+## v0.59.0 任务线：主智能体单聊的派活通道（不拉群，专属线程）
+- 需求（用户）：单聊里主智能体可随时调用/创建成员干活——不是群，成员进"任务协作列表"；完成任务通知主智能体；用户点列表项可查看主智能体与成员的具体任务对话；可勾选技能让主智能体提前挂好；主智能体也能自建技能。
+- 模型：lane = kind='lane' 的隐藏会话（members=[主智能体, 成员]，group_settings 复用群技能注入；conversations.parent_conversation_id 迁移列）。listConversations 排除 lane；GET /api/conversations/:id/lanes 供面板。
+- 派活：POST /api/lanes {conversationId(父=主DM), agent(名), task, skills?[名]}——同成员复用同一 lane（技能可随再派活更新）；审批闸门同规则（完全访问免审）；lane 忙 409。
+- 执行（hub.startLaneTask）：任务消息以 noQueue 方式落 lane（ingestUserMessage 新增 opts.noQueue：只展示不触发普通链——修复首测中主智能体抢答的问题）→ runAgentTurn(成员) → 成员有产出则自动唤醒主智能体复核（inputOverride：合格简短确认/不合格指出差距请对方继续/值得让用户知道的回主会话汇报）。
+- 前端：LanePanel（主智能体 DM 右上角 🤝 任务 N，进行中红点，行=成员+最后回复预览+挂的技能，点击 openConv 进入 lane 全程普通聊天视图）。
+- 提示词：功能地图 + 主智能体线上 systemPrompt 追加【任务线】用法段（curl $AH_API/api/lanes 模板）。修一处闸门 bug：lanes 审批通过后曾提前 return 不执行派活（schedules/bg-run 无此问题）。
+- 验证：两次派活全链路通——首次建 lane+阿查执行；二次 reused=true 复用，阿查 1s 回复，主智能体自动复核"任务线复用正常"。

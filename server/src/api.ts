@@ -9,7 +9,7 @@ import { listBgTasks, runBgTool } from './tools/runBg.ts'
 import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, HTTPS_PORT, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
-import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall, isGenerating } from './hub.ts'
+import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall, isGenerating, startLaneTask as hubStartLaneTask } from './hub.ts'
 import { maybeCompress as memoryForceCompress } from './memory.ts'
 
 /** 会话有效 CLI 权限（与运行器同序：会话覆盖 > 智能体设定 > 全局默认）。用于"完全访问 = 预先授权"的审批豁免。 */
@@ -500,6 +500,67 @@ export function registerApi(app: FastifyInstance) {
     return { ok: true }
   })
 
+  // ---------- 任务线（主智能体单聊的派活通道） ----------
+  // 主智能体（含 CLI 经 $AH_API）把任务派给某个成员：复用/创建该成员的 lane → 注入任务 → 成员执行 → 主智能体复核
+  app.post('/api/lanes', async (req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const parentConv = String(body.conversationId ?? '').trim()
+    const agentName = String(body.agent ?? '').trim()
+    const task = String(body.task ?? '').trim()
+    if (!parentConv || !agentName || !task) throw badRequest('需要 conversationId、agent、task')
+    if (task.length > 4000) throw badRequest('任务描述过长（≤4000 字）')
+    let parentRow: { id: string; kind: string }
+    try {
+      const c = store.getConversationRaw(parentConv)
+      parentRow = { id: String(c.id), kind: String(c.kind) }
+    } catch {
+      throw badRequest('发起会话不存在')
+    }
+    if (parentRow.kind !== 'dm') throw badRequest('任务线只能从与主智能体的单聊发起')
+    const target = store
+      .listAgents()
+      .find((a) => a.name === agentName && !a.isParent)
+    if (!target) throw badRequest(`找不到智能体「${agentName}」——需要新角色请先 create_agent`)
+    const skillNames = Array.isArray(body.skills) ? (body.skills as unknown[]).map(String) : []
+    const allSkills = store.listSkills()
+    const skillIds = skillNames
+      .map((n) => allSkills.find((s) => s.name === n)?.id)
+      .filter((x): x is string => Boolean(x))
+    // 审批闸门（与定时任务/后台任务同规则：完全访问会话免审）
+    let gateAgentId: string | null = null
+    try {
+      gateAgentId = store.responderAgentsFor(parentConv)[0]?.id ?? null
+    } catch { /* ignore */ }
+    if (store.getSettings().requireToolApproval && effectiveCliPermission(parentConv, gateAgentId) !== 'full-access') {
+      const gated = await gatePlatformCall(parentConv, String(body.agentBy ?? '主智能体'), '派任务线', `给 **${target.name}** 派活：${task.slice(0, 200)}`)
+      if (!gated.ok) {
+        reply.code(403)
+        return { error: { code: 'DENIED', message: gated.reason === 'timeout' ? '等待批准超时，未派活' : '用户拒绝了这个派活' } }
+      }
+    }
+    let lane = store.findLane(parentConv, target.id)
+    let reused = false
+    if (lane) {
+      reused = true
+      if (skillNames.length) {
+        try {
+          store.updateConversation(lane.id, { skillIds } as never)
+        } catch { /* 尽力而为 */ }
+      }
+    } else {
+      lane = store.createLaneConversation(parentConv, target.id, `📌 任务 · ${target.name}：${task.slice(0, 28)}`, skillIds)
+      pushSystemMessage(lane.id, `📌 任务线建立：主智能体委托 **${target.name}** 处理任务。用户可在主会话右上角「任务协作」随时进入查看。`, { event: true })
+    }
+    try {
+      hubStartLaneTask(lane.id, target.id, task, '主智能体')
+    } catch (e: any) {
+      reply.code(409)
+      return { ok: false, error: String(e?.message ?? '任务线忙') }
+    }
+    reply.code(201)
+    return { ok: true, laneId: lane.id, reused, agent: target.name }
+  })
+
   // ---------- 会话 ----------
   app.get('/api/conversations', () => store.listConversations().map((c) => ({ ...c, running: isGenerating(c.id) })))
   app.post('/api/conversations', (req, reply) => {
@@ -587,6 +648,11 @@ export function registerApi(app: FastifyInstance) {
       return { ok: false, error: String(e?.message ?? '压缩失败') }
     }
     return { ok: true }
+  })
+
+  app.get('/api/conversations/:id/lanes', (req) => {
+    const id = (req.params as { id: string }).id
+    return store.listLanes(id)
   })
 
   app.get('/api/conversations/:id/messages', (req) => {

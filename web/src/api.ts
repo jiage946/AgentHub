@@ -139,6 +139,8 @@ export const api = {
         body: JSON.stringify({ kind: 'group', title, agentIds, task }),
       }),
     messages: (id: string) => http<MessageDto[]>(`/api/conversations/${id}/messages`),
+    lanes: (id: string) =>
+      http<{ id: string; title: string | null; agentId: string; agentName: string; avatar: string; lastAt: number; lastPreview: string; skillIds: string[] }[]>(`/api/conversations/${id}/lanes`),
     context: (id: string) =>
       http<{ used: number; window: number; percent: number; model: string; backend: string; compressible: boolean }>(`/api/conversations/${id}/context`),
     compact: (id: string) =>

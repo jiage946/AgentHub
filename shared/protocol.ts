@@ -136,6 +136,8 @@ export interface MessageMeta {
   skills?: string[]
   /** 由定时任务到点注入的用户消息（spec 为触发规则原文，by 为创建者） */
   scheduled?: { spec: string; by?: string }
+  /** 任务线派活消息（by=派活者；queued=当时线忙先排队） */
+  laneTask?: { by: string; queued?: boolean }
   toolCalls?: { tool: string; argsBrief?: string; ms?: number; state?: 'running' | 'done' | 'error'; created?: { kind: 'conversation' | 'agent'; id: string; name: string } }[]
   /** CLI 工作区模式下模型输出的推理/思考过程（累积文本） */
   thinking?: string
