@@ -866,3 +866,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 逻辑：审批闸门条件从 `requireToolApproval` 收紧为 `requireToolApproval && effectiveCliPermission(会话, 智能体) !== 'full-access'`。effectiveCliPermission 与运行器同序：会话 chip > 智能体设定 > 全局默认（缺省 workspace-write=受限）。模型后端成员无 CLI 权限概念，落到默认=受限，仍走审批（符合"完全访问才免"的语义）。
 - 设置页说明同步补一句。
 - 验证：主会话（完全访问）POST /api/schedules 0.0s 返回 201 无审批卡；测试任务已删。受限路径逻辑不变（v0.46 已实测出卡/拒绝）。
+
+## v0.54.1 上传体积 20MB→200MB + 413 中文化
+- 现象：用户拖 zip 进聊天报英文 "Request body is too large"——文件超了旧 20MB 限制，Fastify 解析器先抛 413。
+- 修复：octet-stream/图片解析器与 /api/upload 校验统一放宽到 200MB（局域网传游戏素材/技能包场景）；setErrorHandler 特判 FST_ERR_CTP_BODY_TOO_LARGE → 中文提示并引导"更大文件放工作区告诉我路径"。
+- 验证：30MB 上传 201；210MB 返回中文 BODY_TOO_LARGE。测试文件已清理。

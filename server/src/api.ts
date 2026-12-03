@@ -27,17 +27,21 @@ function effectiveCliPermission(conversationId: string, agentId?: string | null)
 }
 
 export function registerApi(app: FastifyInstance) {
-  // 原始二进制请求体（文件上传，放宽到 20MB）
+  // 原始二进制请求体（文件上传，放宽到 200MB——游戏素材/技能包 zip 常见体积；局域网场景）
   app.addContentTypeParser(
     ['application/octet-stream', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'],
-    { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 },
+    { parseAs: 'buffer', bodyLimit: 200 * 1024 * 1024 },
     (_req, body, done) => done(null, body),
   )
   app.setErrorHandler((err: any, req, reply) => {
     const isApp = err instanceof AppError
-    const status = isApp ? err.status : 500
-    if (!isApp) req.log.error({ err }, 'unhandled api error')
-    reply.status(status).send({ error: { code: isApp ? err.code : 'INTERNAL', message: err?.message ?? '内部错误' } })
+    const isBodyBig = err?.code === 'FST_ERR_CTP_BODY_TOO_LARGE' || /body too large/i.test(String(err?.message))
+    const status = isApp ? err.status : isBodyBig ? 413 : 500
+    if (!isApp && !isBodyBig) req.log.error({ err }, 'unhandled api error')
+    const message = isBodyBig
+      ? '文件太大了（上限 200MB）。更大的文件：直接放进工作区目录，然后在消息里告诉我路径即可。'
+      : (err?.message ?? '内部错误')
+    reply.status(status).send({ error: { code: isApp ? err.code : isBodyBig ? 'BODY_TOO_LARGE' : 'INTERNAL', message } })
   })
 
   app.get('/api/health', () => ({ ok: true, name: 'agent-hub', version: APP_VERSION, httpsPort: HTTPS_PORT }))
@@ -645,7 +649,7 @@ export function registerApi(app: FastifyInstance) {
     const safeName = original.replace(/[^\w.\-\u4e00-\u9fff]/g, '_') || 'file'
     const body = req.body
     if (!Buffer.isBuffer(body) || body.length === 0) throw badRequest('空文件（请以 application/octet-stream 原始体上传）')
-    if (body.length > 20 * 1024 * 1024) throw badRequest('文件超过 20MB 限制')
+    if (body.length > 200 * 1024 * 1024) throw badRequest('文件超过 200MB 限制')
     const file = `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}-${safeName}`
     fs.writeFileSync(path.join(UPLOADS_DIR, file), body)
     reply.code(201)
