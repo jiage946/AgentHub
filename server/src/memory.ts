@@ -32,7 +32,7 @@ export function contextBudgetFor(
   return { budget, threshold }
 }
 
-export async function maybeCompress(conversationId: string): Promise<void> {
+export async function maybeCompress(conversationId: string, force = false): Promise<void> {
   if (busy.has(conversationId)) return
   let conv: Row
   try {
@@ -49,8 +49,11 @@ export async function maybeCompress(conversationId: string): Promise<void> {
   } catch {
     return
   }
-  const { threshold } = contextBudgetFor(provider, model)
-  if (!threshold) return // 未配置窗口或已关闭自动压缩
+  let { threshold } = contextBudgetFor(provider, model)
+  if (!threshold) {
+    if (!force) return // 未配置窗口或已关闭自动压缩
+    threshold = 1 // 手动压缩：无视阈值，把可压缩部分全部收进摘要
+  }
 
   // 可压缩消息：正文、非失败、系统事件行也带上（改名/进群等事实）；调试行（判定/错误）不带
   const rows = (store.allMessagesForMemory(conversationId) as Row[]).filter((r) => {

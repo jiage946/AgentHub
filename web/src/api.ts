@@ -139,6 +139,10 @@ export const api = {
         body: JSON.stringify({ kind: 'group', title, agentIds, task }),
       }),
     messages: (id: string) => http<MessageDto[]>(`/api/conversations/${id}/messages`),
+    context: (id: string) =>
+      http<{ used: number; window: number; percent: number; model: string; backend: string; compressible: boolean }>(`/api/conversations/${id}/context`),
+    compact: (id: string) =>
+      http<{ ok: boolean; error?: string }>(`/api/conversations/${id}/compact`, { method: 'POST' }),
     setCliMode: (
       id: string,
       cliKind: import('../../shared/protocol.ts').CliBackendKind | null,

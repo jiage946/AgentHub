@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store.ts'
 import { api } from '../api.ts'
 import RunModeChip from './RunModeChip.tsx'
+import CtxRing from './CtxRing.tsx'
 import { USER_MEMBER } from '../../../shared/protocol.ts'
 
 const TEXTUAL = /\.(txt|md|markdown|json|jsonl|csv|tsv|ya?ml|log|ini|conf|toml|html|htm|css|sql|c|h|cpp|hpp|java|kt|py|js|ts|tsx|jsx|go|rs|sh|bat|ps1|php|rb|vue|svelte|xml|yaml)$/i
@@ -245,9 +246,10 @@ export default function Composer() {
   return (
     <div className="relative border-t border-[var(--line-soft)] bg-[var(--bg-side)] px-4 py-3">
       <div className="mx-auto max-w-[1536px]">
-        {isParentDm && conv && (
-          <div className="mb-1.5">
-            <RunModeChip conv={conv} />
+        {conv && (
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            {isParentDm && <RunModeChip conv={conv} />}
+            <CtxRing conversationId={conv.id} />
           </div>
         )}
         <div

@@ -896,3 +896,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 一条消息至多 @ 一个人：runChain 的 @指派按**文本出现顺序只触发第一个**被 @ 成员，需要多人由带话链式传递（B 说完 @C）；群聊环境规则同步写入提示（用户消息不受限，仍可 @ 多人）。实测：阿查一条消息 @ 塔斯琪/彩音，只有彩音（唯一在群成员）被触发。
 - .raw 音频可播：ComfyUI TTS 的 .raw 是无头 PCM（s16le/24000/mono，ffprobe 确认）——新端点 GET /ws-wav/*（同 /ws-view 路径安全）包 44 字节 WAV 头返回 audio/wav；FileViewer 把 raw 归为音频并走该端点。实测 200 audio/wav。
 - 切回会话不再丢流式内容：openConv 原来用 DB 快照整体覆盖缓存——正在生成的消息 DB 里是旧片段，切回来"前面说的话消失"。改为按 id 合并、同消息保留内容更长的本地版本。
+
+## v0.58.0 上下文用量环 + 手动压缩（输入框上方）
+- GET /api/conversations/:id/context：取最近一轮 agent 消息 meta.usage.promptTokens 作为"已用"；窗口优先 provider.model_ctx（主智能体解析模型），CLI 会话无配置时按后端近似（dsh 524K/codex 272K/其他 200K，UI 标注"近似值"）。
+- POST /api/conversations/:id/compact：memory.maybeCompress(id, force=true)——手动把可压缩历史全部收进滚动摘要，下一轮起生效（模型后端会话适用；CLI 会话按钮位显示"由 CLI 自管，可新建会话重置"）。
+- CtxRing 组件：环形进度（<60% 绿 / <85% 黄 / 高红）+ 百分比；点开=明细（已用/窗口/来源模型/进度条）+ 🗜️压缩按钮。挂在 Composer 原运行模式 chip 行（所有会话可见；无用量数据时不渲染）。每轮生成结束自动刷新（订阅 generatingConvs）。
+- 实测万物生群：17.4M/524K → 100% 红环——真实信号：累计上下文已爆表，CLI 在靠自动压缩硬撑，建议开新会话。

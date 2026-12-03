@@ -10,6 +10,7 @@ import { listCliBackends } from './cliAgents/index.ts'
 import { APP_VERSION, HTTPS_PORT, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
 import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall, isGenerating } from './hub.ts'
+import { maybeCompress as memoryForceCompress } from './memory.ts'
 
 /** 会话有效 CLI 权限（与运行器同序：会话覆盖 > 智能体设定 > 全局默认）。用于"完全访问 = 预先授权"的审批豁免。 */
 function effectiveCliPermission(conversationId: string, agentId?: string | null): string {
@@ -550,6 +551,44 @@ export function registerApi(app: FastifyInstance) {
     }
     throw badRequest('kind 仅支持 dm / group')
   })
+  // 会话上下文用量（输入框上方环形指示）：最近一轮的输入 tokens ÷ 模型窗口
+  app.get('/api/conversations/:id/context', (req) => {
+    const id = (req.params as { id: string }).id
+    const msgs = store.listMessages(id, { limit: 500 })
+    let used = 0
+    let model = ''
+    let backend = ''
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const meta = (msgs[i].meta ?? {}) as Record<string, any>
+      if (meta.usage?.promptTokens) {
+        used = Number(meta.usage.promptTokens)
+        model = String(meta.model ?? '')
+        backend = String(meta.provider ?? '')
+        break
+      }
+    }
+    let win = 0
+    try {
+      const resolved = store.resolveModelForAgent(store.getParentAgent())
+      win = Number((resolved.provider as any).modelCtx?.[resolved.model] ?? 0)
+    } catch { /* ignore */ }
+    if (!win) win = backend.includes('cli:dsh') ? 524_000 : backend.includes('cli:codex') ? 272_000 : backend.startsWith('cli:') ? 200_000 : 0
+    const isCli = backend.startsWith('cli:')
+    return { used, window: win, percent: win ? Math.min(100, Math.round((used / win) * 100)) : 0, model, backend, compressible: !isCli }
+  })
+
+  // 手动压缩上下文（模型后端会话；CLI 会话由 CLI 自管）
+  app.post('/api/conversations/:id/compact', async (req, reply) => {
+    const id = (req.params as { id: string }).id
+    try {
+      await memoryForceCompress(id)
+    } catch (e: any) {
+      reply.code(500)
+      return { ok: false, error: String(e?.message ?? '压缩失败') }
+    }
+    return { ok: true }
+  })
+
   app.get('/api/conversations/:id/messages', (req) => {
     const q = req.query as Record<string, string | undefined>
     return store.listMessages((req.params as any).id, {
