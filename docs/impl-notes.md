@@ -916,3 +916,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 现象（用户截图）：显示 17430K/524K=100%——17.4M 是把一轮里几十次 API 调用的输入**累加**了（每次调用都带全上下文，计费口径），不是上下文规模。
 - 修正：llm.ts/cliRunner 在累计之外记录 maxPromptTokens（单次请求的最大输入=当前上下文规模，协议 usage 字段同步）；/api/conversations/:id/context 优先取 maxPromptTokens（旧消息无此字段时退回 promptTokens，会随新轮自动变准）。
 - 窗口值 524K 来自 provider 配置的 strata 窗口，正确。
+
+## v0.59.2 自动接话模式：喊名字即可，不再要求 @
+- 需求（用户）：自动接话模式里成员不需要主动 @，直接称呼对方名字。
+- 实现：composeSystemPrompt 的 group 上下文带 mode（getGroupSettings），群聊规则按模式区分——auto：「说话不需要 @，直接称呼名字（对方每轮都在判断要不要接）」；mention：保留"@ 至多一人、依次带话"。TASK_FLOW_NOTE 改为模式感知表述（派活方式看群模式；结尾三选一去掉了硬 @ 前缀）。触发层无需改动：auto 模式 selfTalkLoop 本就全员每轮判定，被点名者自然在判定范围内；@ 仍兼容（有人用 @ 也照常触发）。
+- 模型后端每轮重建系统提示 → 立即生效；CLI 成员自其下一个新会话/首轮起生效。

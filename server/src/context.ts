@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { getAgentRaw, getConversationRaw, getSkillByName, historyForContext, injectedSkillText, responderAgentsFor, resolveModelForAgent, type AgentRaw } from './store.ts'
+import { getAgentRaw, getConversationRaw, getGroupSettings, getSkillByName, historyForContext, injectedSkillText, responderAgentsFor, resolveModelForAgent, type AgentRaw } from './store.ts'
 import { contextBudgetFor } from './memory.ts'
 import type { ChatContentPart, ChatMessage } from './llm.ts'
 import { jsonParse, USER_MEMBER } from './utils.ts'
@@ -56,7 +56,7 @@ export function toMultimodal(content: string, enabled = true): string | ChatCont
 
 export function composeSystemPrompt(
   agent: AgentRaw,
-  group: { title: string; members: { name: string; tagline: string; kind?: 'role' | 'tool' }[] } | null,
+  group: { title: string; mode?: 'mention' | 'auto'; members: { name: string; tagline: string; kind?: 'role' | 'tool' }[] } | null,
   workspace?: string | null,
   injectedSkills?: string,
 ): string {
@@ -71,7 +71,7 @@ export function composeSystemPrompt(
           : `- ${m.name}${m.tagline ? '：' + m.tagline : ''}${toolTag}`
       })
       .join('\n')
-    p += `\n\n【群聊环境】你正在群聊「${group.title}」中。成员名单：\n${roster}\n\n发言归属标记（务必分清）：\n- "（用户·真人）："开头 = 真人用户说的话，你的主要交流对象\n- "（成员·名字）："开头 = 那位群成员说的，不是你说的；可以回应或接话茬，但不要替他们说、不要声称是他们让你说的\n- 没有上述标记的 assistant 消息 = 你自己之前的发言\n- "（系统提示）："开头 = 群管理事件（成员进出、改名、改设置等）；有想法可以自然吐槽或回应，不必郑重其事\n规则：\n- 只以「${agent.name}」的身份发言，绝不代替其他成员或用户说话\n- 分派工作时一条消息至多 @ 一个人（下一个说话的人）；需要联系多人就让发现者依次带话（@B 说完再 @C），不要一条消息 @ 多人并行开工\n- 群聊风格：简洁直接，控制在必要长度内，不要复述别人的话`
+    p += `\n\n【群聊环境】你正在群聊「${group.title}」中。成员名单：\n${roster}\n\n发言归属标记（务必分清）：\n- "（用户·真人）："开头 = 真人用户说的话，你的主要交流对象\n- "（成员·名字）："开头 = 那位群成员说的，不是你说的；可以回应或接话茬，但不要替他们说、不要声称是他们让你说的\n- 没有上述标记的 assistant 消息 = 你自己之前的发言\n- "（系统提示）："开头 = 群管理事件（成员进出、改名、改设置等）；有想法可以自然吐槽或回应，不必郑重其事\n规则：\n- 只以「${agent.name}」的身份发言，绝不代替其他成员或用户说话\n${group.mode === 'auto' ? '- 本群是「自动接话」模式：说话**不需要 @**——直接称呼对方名字即可（他每轮都会重新判断要不要接）；一条消息主要对一个成员说话，需要多人时依次带话\n' : '- 分派工作时一条消息至多 @ 一个人（下一个说话的人）；需要联系多人就让发现者依次带话（@B 说完再 @C），不要一条消息 @ 多人并行开工\n'}- 群聊风格：简洁直接，控制在必要长度内，不要复述别人的话`
   }
   if (injectedSkills) p += `\n\n${injectedSkills}`
   if (workspace) {
@@ -87,6 +87,7 @@ export function buildChatMessages(agent: AgentRaw, conversationId: string, withI
   const group = isGroup
     ? {
         title: String(conv.title ?? '群聊'),
+        mode: getGroupSettings(conversationId).mode as 'mention' | 'auto',
         members: responderAgentsFor(conversationId).map((a) => ({ name: a.name, tagline: a.tagline, kind: a.kind })),
       }
     : null
