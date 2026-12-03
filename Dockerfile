@@ -20,6 +20,12 @@ RUN npm ci
 # 用 npmmirror 源：大包（各 CLI 含原生物料）直连官方源易超时
 RUN npm i -g --registry=https://registry.npmmirror.com @openai/codex @anthropic-ai/claude-code @deepseek-ai/dsh
 
+# 游戏试玩工具 godot-play 运行时：headless Chromium（WebGL 走 swiftshader），
+# 让智能体能像玩家一样打开游戏 Web 构建——点击/按键/刷新/换视口 + 连续截图 + JS 报错收集
+RUN npm i --no-save playwright \
+ && PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright npx playwright install chromium --with-deps \
+ && rm -rf /var/lib/apt/lists/*
+
 COPY shared/ shared/
 COPY web/ web/
 COPY server/ server/

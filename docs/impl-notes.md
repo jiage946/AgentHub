@@ -840,3 +840,17 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 ## v0.51.1 主智能体建群知晓任务群（文案同步）
 - 问题：用户问"主智能体建群时知道任务群吗"——模型后端路径知道（create_group 工具 schema 已带 task 参数说明），但 CLI 后端（主智能体实际形态）靠「智能体广场」基本技能的 curl 文案建群，那里没提 task。
 - 修复三处：①agent-plaza 技能种子拉群行加 task:true 语义与"交付群开、闲聊群不开"的指引；②线上 agent-plaza 技能行经 API PATCH 同步（种子按名幂等不更新旧行）；③功能地图群聊区加一行任务群说明 + 线上主智能体 system_prompt 同步。
+
+## v0.52.0 godot-play：智能体"亲自玩"游戏（浏览器试玩质检）
+- 需求：让智能体能玩自己开发的游戏，质检员可判断玩法合理性与 UI。此前阿查明确说"headless 验不了：浏览器刷新存档、375×667 触屏布局，需人工"。
+- 方案：godot-play 工具（CJS + Playwright headless Chromium）——打开游戏 Web 构建（经本容器 /games/ 回环路由），执行动作脚本（wait/tap/swipe/key/type/move/reload/resize/screenshot/eval），连续截图存 <工程>/playtest/*.png + 收集页面 JS 错误；退出码 0/2/1。WebGL 走 swiftshader（--use-angle=swiftshader --enable-unsafe-swiftshader），headless 静音属正常。
+- 镜像：Dockerfile 在 CLI 层后加 `npm i --no-save playwright && PLAYWRIGHT_DOWNLOAD_HOST=npmmirror npx playwright install chromium --with-deps`（大层缓存，极少变）。脚本走 /opt/ah-tools/godot/ 持久卷 + symlink（与 godot 系列一致）。
+- 技能同步：godot 技能加 godot-play 用法与"质检最小脚本"；game-dev 加"质检必须亲自玩（L4）：引擎侧测试不能替代试玩"。线上技能行已 PATCH，两个 zip 重建并归档 mypc skill-packs。
+- 验证：对《百炼》实跑 12 步脚本——8 张截图（标题/主循环/reload 后/375×667 竖屏）、无 JS 错误；桌面与手机视口截图内容真实（UI、炉温面板、缩放黑边清晰可见），阿查此前"需人工"的两项现在工具可覆盖。
+
+## v0.53.0 浏览器操控升级为通用基本技能（godot-play → ah-browse）
+- 需求（用户）：浏览器控制做成基本技能、控制能力更丰富；Godot 试玩方法只在质检员系统设定里专门教。
+- 工具：ah-browse（通用化 + 扩展动作）——click 支持 selector/text/坐标（tap 为别名）、type、key、hover、scroll{dy|to:bottom}、drag、waitfor{selector|text}、reload、resize、text{selector}（提取页面文本）、eval、screenshot；打开 http(s)/本地文件（/workspaces/ 自动走 /games/ 路由，其余 file://）。godot-play 保留为兼容 symlink（历史脚本可继续跑）。工具在 /opt/ah-tools/browser/ 持久卷。
+- 分层：基本技能「浏览器操控」🖥️（browser-control）只讲通用浏览器能力与验收场景；godot 技能删掉工具详节改为指向基本技能+质检角色；game-dev 的 L4 试玩义务保留但工具名更新；阿查（质检员）system_prompt 追加【试玩口径】：/games/ URL、canvas 坐标点击、最小试玩脚本（首屏→开始→主循环→reload 验存档→375x667 验布局）、读图判断点（黑边/热区≥44px/文字可读/风格一致）、"无头断言不能替代试玩"。功能地图 10→11 条 + 浏览器能力行。
+- 线上同步：两个技能行 PATCH、阿查设定 PATCH、技能包 zip 重建归档（包内不再带 godot-play）。
+- 验证：三种用法实测通过——file:// 本地页 JS 执行+文本提取（"JS OK"）、/games/ 游戏加载+坐标点击+截图无 JS 错误、外网 example.com 文本提取。
