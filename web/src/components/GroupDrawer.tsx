@@ -126,20 +126,33 @@ export default function GroupDrawer({ conv }: { conv: ConversationDto }) {
         </div>
 
         <div>
-          <div className="mb-1 text-[var(--tx-mute)]">驱动模式</div>
-          <label className="flex cursor-pointer items-center gap-1.5 py-0.5">
+          <label className="mb-1.5 flex cursor-pointer items-center gap-1.5 py-0.5">
+            <input
+              type="checkbox"
+              checked={!!settings.taskMode}
+              onChange={(e) => void updateGroup(conv.id, { taskMode: e.target.checked })}
+            />
+            <span>
+              📋 任务群
+              <span className="block text-[10px] text-[var(--tx-mute)]">锁定 @提及驱动 + 内置流程闭环纪律：每条发言必须 @交接、求决策或明确收尾</span>
+            </span>
+          </label>
+          <div className="mb-1 text-[var(--tx-mute)]">驱动模式{settings.taskMode ? '（任务群已锁定）' : ''}</div>
+          <label className={`flex items-center gap-1.5 py-0.5 ${settings.taskMode ? 'opacity-50' : 'cursor-pointer'}`}>
             <input
               type="radio"
               name={`mode-${conv.id}`}
+              disabled={!!settings.taskMode}
               checked={settings.mode === 'mention'}
               onChange={() => void updateGroup(conv.id, { mode: 'mention' })}
             />
             @提及（点名才回答）
           </label>
-          <label className="flex cursor-pointer items-center gap-1.5 py-0.5">
+          <label className={`flex items-center gap-1.5 py-0.5 ${settings.taskMode ? 'opacity-50' : 'cursor-pointer'}`}>
             <input
               type="radio"
               name={`mode-${conv.id}`}
+              disabled={!!settings.taskMode}
               checked={settings.mode === 'auto'}
               onChange={() => void updateGroup(conv.id, { mode: 'auto' })}
             />

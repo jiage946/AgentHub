@@ -20,6 +20,7 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [work, setWork] = useState(false)
+  const [task, setTask] = useState(false)
   const [cliKind, setCliKind] = useState<CliBackendKind>('dsh')
   const [workspace, setWorkspace] = useState('/workspaces/')
   const [permission, setPermission] = useState<CliPermission | ''>('')
@@ -67,7 +68,7 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
   })()
   const submit = async () => {
     if (selected.size === 0) return
-    const conv = await createGroup(title, [...selected])
+    const conv = await createGroup(title, [...selected], task)
     if (conv && work) await setCliMode(conv.id, cliKind, finalWs || workspace.trim(), permission || null)
     onClose()
   }
@@ -115,6 +116,14 @@ export default function NewGroupDialog({ onClose }: { onClose: () => void }) {
               </button>
             </div>
           </div>
+
+          <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--line)] p-2.5 hover:bg-[var(--hover)]">
+            <input type="checkbox" className="mt-0.5" checked={task} onChange={(e) => setTask(e.target.checked)} />
+            <span className="text-sm">
+              📋 任务群（协作交付）
+              <span className="block text-[10px] text-[var(--tx-mute)]">锁定 @提及驱动 + 内置流程闭环纪律：每条发言必须 @交接下一步、求决策或明确收尾——适合多智能体把活跑完整。闲聊群不要开。</span>
+            </span>
+          </label>
 
           {work && (
             <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-3">

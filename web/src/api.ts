@@ -133,10 +133,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ kind: 'dm', agentId: agentId ?? null }),
       }),
-    createGroup: (title: string, agentIds: string[]) =>
+    createGroup: (title: string, agentIds: string[], task = false) =>
       http<ConversationDto>('/api/conversations', {
         method: 'POST',
-        body: JSON.stringify({ kind: 'group', title, agentIds }),
+        body: JSON.stringify({ kind: 'group', title, agentIds, task }),
       }),
     messages: (id: string) => http<MessageDto[]>(`/api/conversations/${id}/messages`),
     setCliMode: (

@@ -87,6 +87,7 @@ export function adminToolSpecs(): unknown[] {
           properties: {
             title: { type: 'string', description: '群名称' },
             agent_names: { type: 'array', items: { type: 'string' }, description: '成员名字列表（1-10 个）' },
+            task: { type: 'boolean', description: '任务群：锁定 @提及驱动并内置"流程闭环"纪律（每条发言必须 @交接/求决策/明确收尾）。协作交付类群建议开启；纯闲聊群不要开。' },
           },
           required: ['title', 'agent_names'],
         },
@@ -164,9 +165,10 @@ export async function runAdminTool(name: string, args: Record<string, any>, ctx:
     case 'create_group': {
       const names: string[] = Array.isArray(args.agent_names) ? args.agent_names.map(String) : []
       const ids = [...new Set(names.map((n) => findAgent(n).id))]
-      const conv = store.createGroupConversation(args.title, ids)
+      const conv = store.createGroupConversation(args.title, ids, undefined, Boolean(args.task))
       store.joinParentAndSetupWorkspace(conv.id)
-      pushSystemMessage(conv.id, `🎉 群聊「${conv.title}」创建了，${ids.map((id) => store.getAgentRaw(id).name).join('、')} 加入了群聊。`, { event: true })
+      if (args.task) store.updateConversation(conv.id, { taskMode: true })
+      pushSystemMessage(conv.id, `🎉 群聊「${conv.title}」创建了${args.task ? '（📋 任务群：@提及驱动 + 流程闭环纪律已启用）' : ''}，${ids.map((id) => store.getAgentRaw(id).name).join('、')} 加入了群聊。`, { event: true })
       ctx.onCreated?.({ kind: 'conversation', id: conv.id, name: String(conv.title || args.title || '群聊') })
       const wsNow = String(store.getConversationRaw(conv.id).cli_workspace ?? '')
       return `已创建群聊「${conv.title}」(id=${conv.id})，成员：${ids.map((id) => '「' + store.getAgentRaw(id).name + '」').join('')}。我也已入群${wsNow ? `，群工作区在 ${wsNow}` : ''}。用户可直接在左侧进入该群。`

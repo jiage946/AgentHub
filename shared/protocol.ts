@@ -99,6 +99,8 @@ export interface GroupSettingsDto {
   allowHandoff: boolean
   /** 群技能：勾选的普通技能 id，群成员在本群免 / 自动带上 */
   skillIds?: string[]
+  /** 任务群：锁定 @提及驱动 + 内置流程闭环纪律（每轮注入所有成员） */
+  taskMode?: boolean
 }
 
 /** 消息附带的图片（上传后引用 /uploads/ 路径） */

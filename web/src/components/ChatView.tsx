@@ -67,6 +67,14 @@ export default function ChatView() {
               ⬇ 导出
             </a>
           )}
+          {isGroup && conv?.group?.taskMode && (
+            <span
+              title="任务群：@提及驱动 + 流程闭环纪律已启用"
+              className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-xs text-[var(--ok-tx)]"
+            >
+              📋 任务群
+            </span>
+          )}
           {isGroup && (
             <button
               onClick={() => setShowGroup((v) => !v)}

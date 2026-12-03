@@ -71,11 +71,11 @@ interface State {
   toggleAgentFavorite: (a: AgentDto) => Promise<void>
   updateAgent: (id: string, patch: AgentInput) => Promise<boolean>
   deleteAgent: (id: string) => Promise<void>
-  createGroup: (title: string, agentIds: string[]) => Promise<import('../../shared/protocol.ts').ConversationDto | null>
+  createGroup: (title: string, agentIds: string[], task?: boolean) => Promise<import('../../shared/protocol.ts').ConversationDto | null>
   inviteMember: (convId: string, agentId: string) => Promise<void>
   kickMember: (convId: string, agentId: string) => Promise<void>
   toggleSkillFavorite: (sk: SkillDto) => Promise<void>
-  updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string; skillIds?: string[] }) => Promise<void>
+  updateGroup: (convId: string, patch: { mode?: 'mention' | 'auto'; maxRounds?: number; title?: string; skillIds?: string[]; taskMode?: boolean }) => Promise<void>
   newSessionLike: (convId: string) => Promise<void>
   setCliMode: (
     convId: string,
@@ -291,9 +291,9 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  createGroup: async (title, agentIds) => {
+  createGroup: async (title, agentIds, task = false) => {
     try {
-      const conv = await api.conversations.createGroup(title, agentIds)
+      const conv = await api.conversations.createGroup(title, agentIds, task)
       set((st) => ({ conversations: [...st.conversations, conv] }))
       await get().openConv(conv.id)
       set({ view: 'chat' })

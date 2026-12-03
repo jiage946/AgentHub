@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { db, type Row } from './db.ts'
 import { encryptSecret, decryptSecret } from './secrets.ts'
-import { PARENT_AGENT_ID } from './prompts.ts'
+import { PARENT_AGENT_ID, TASK_FLOW_NOTE } from './prompts.ts'
 import { AppError, badRequest, jsonParse, newId, notFound, now, USER_MEMBER } from './utils.ts'
 import type {
   AgentDto,
@@ -799,7 +799,7 @@ export function joinParentAndSetupWorkspace(convId: string) {
   }
 }
 
-export function createGroupConversation(title: string | null | undefined, agentIds: string[], skillIds?: string[]): ConversationDto {
+export function createGroupConversation(title: string | null | undefined, agentIds: string[], skillIds?: string[], task = false): ConversationDto {
   const seen = new Set(agentIds ?? [])
   const members: AgentRaw[] = []
   for (const id of seen) {
@@ -815,11 +815,12 @@ export function createGroupConversation(title: string | null | undefined, agentI
   const stmt = db.prepare('INSERT INTO group_members (conversation_id, agent_id, position) VALUES (?, ?, ?)')
   stmt.run(id, USER_MEMBER, 0)
   members.forEach((a, i) => stmt.run(id, a.id, i + 1))
-  db.prepare('INSERT INTO group_settings (conversation_id, mode, max_rounds, allow_handoff) VALUES (?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO group_settings (conversation_id, mode, max_rounds, allow_handoff, task_mode) VALUES (?, ?, ?, ?, ?)').run(
     id,
     'mention',
     2,
     1,
+    task ? 1 : 0,
   )
   // 群技能：未显式指定时套用全局"默认群技能"（设置→技能），新建群不再两手空空
   let effectiveSkills = Array.isArray(skillIds) ? skillIds.map(String) : null
@@ -843,12 +844,13 @@ export function getGroupSettings(conversationId: string) {
   } catch {
     /* ignore */
   }
-  if (!r) return { mode: 'mention' as const, maxRounds: 2, allowHandoff: true, skillIds: [] }
+  if (!r) return { mode: 'mention' as const, maxRounds: 2, allowHandoff: true, skillIds: [], taskMode: false }
   return {
     mode: (String(r.mode) === 'auto' ? 'auto' : 'mention') as 'mention' | 'auto',
     maxRounds: Number(r.max_rounds ?? 2),
     allowHandoff: b(r.allow_handoff),
     skillIds,
+    taskMode: b(r.task_mode),
   }
 }
 
@@ -861,6 +863,7 @@ export function injectedSkillText(conversationId: string): string {
     const conv = db.prepare('SELECT kind FROM conversations WHERE id = ?').get(conversationId) as Row | undefined
     if (conv && String(conv.kind) === 'group') {
       const gs = getGroupSettings(conversationId)
+      if (gs.taskMode) parts.unshift(TASK_FLOW_NOTE)
       for (const sid of gs.skillIds) {
         const sk = db.prepare('SELECT name, content FROM skills WHERE id = ?').get(sid) as Row | undefined
         if (sk) parts.push(`【群技能 · ${sk.name}】\n${sk.content}`)
@@ -874,7 +877,7 @@ export function injectedSkillText(conversationId: string): string {
 
 export function updateConversation(
   id: string,
-  patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number; skillIds?: string[] },
+  patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number; skillIds?: string[]; taskMode?: boolean },
 ): ConversationDto {
   const r = getConversationRaw(id)
   if (patch.title !== undefined) {
@@ -903,6 +906,11 @@ export function updateConversation(
         `INSERT INTO group_settings (conversation_id, mode, max_rounds, allow_handoff) VALUES (?, ?, ?, ?)
          ON CONFLICT(conversation_id) DO UPDATE SET mode = excluded.mode, max_rounds = excluded.max_rounds`,
       ).run(id, mode ?? cur.mode, maxRounds ?? cur.maxRounds, cur.allowHandoff ? 1 : 0)
+    }
+    if (patch.taskMode !== undefined) {
+      // 任务群：开启即锁定 @提及驱动（闭环纪律依赖显式 @ 交接）；关闭恢复自由配置
+      db.prepare('UPDATE group_settings SET task_mode = ? WHERE conversation_id = ?').run(patch.taskMode ? 1 : 0, id)
+      if (patch.taskMode) db.prepare("UPDATE group_settings SET mode = 'mention' WHERE conversation_id = ?").run(id)
     }
     if (patch.skillIds !== undefined) {
       // 群技能：只允许挂"其他技能"（非基本）；存 id 列表

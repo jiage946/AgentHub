@@ -172,6 +172,7 @@ function migrate() {
     'ALTER TABLE agents ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE skills ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE group_settings ADD COLUMN skill_ids TEXT NOT NULL DEFAULT \'[]\'',
+    "ALTER TABLE group_settings ADD COLUMN task_mode INTEGER NOT NULL DEFAULT 0",
     'ALTER TABLE conversations ADD COLUMN cli_model TEXT',
     CREATE_TABLE_CLI_SESSIONS,
   ]

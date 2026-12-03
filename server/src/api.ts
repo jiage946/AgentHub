@@ -457,7 +457,7 @@ export function registerApi(app: FastifyInstance) {
     }
     if (kind === 'group') {
       const agentIds = Array.isArray(body.agentIds) ? body.agentIds.map(String) : []
-      let conv = store.createGroupConversation((body.title as string) ?? null, agentIds)
+      let conv = store.createGroupConversation((body.title as string) ?? null, agentIds, undefined, Boolean(body.task))
       const names = agentIds
         .map((id) => {
           try {
@@ -552,11 +552,12 @@ export function registerApi(app: FastifyInstance) {
         return null
       }
     })()
-    const patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number; skillIds?: string[] } = {}
+    const patch: { title?: string; mode?: 'mention' | 'auto'; maxRounds?: number; skillIds?: string[]; taskMode?: boolean } = {}
     if (body.title !== undefined) patch.title = String(body.title)
     if (body.mode !== undefined) patch.mode = body.mode as 'mention' | 'auto'
     if (body.maxRounds !== undefined) patch.maxRounds = Number(body.maxRounds)
     if (Array.isArray(body.skillIds)) patch.skillIds = (body.skillIds as unknown[]).map(String)
+    if (body.taskMode !== undefined) patch.taskMode = Boolean(body.taskMode)
     const prevMode = before && String(before.kind) === 'group' ? store.getGroupSettings(id).mode : null
     const result = store.updateConversation((req.params as any).id, patch)
     // 群设置变更留痕（成员之后能看到并可发表意见）
@@ -567,6 +568,8 @@ export function registerApi(app: FastifyInstance) {
       if (patch.mode !== undefined && prevMode && patch.mode !== prevMode) {
         pushSystemMessage(result.id, `🔄 用户把驱动模式切换为${patch.mode === 'auto' ? '"自动接话"（大家可自由参与）' : '"@提及"（只有被点名才回应）'}。`, { event: true })
       }
+      if (patch.taskMode === true) pushSystemMessage(result.id, '📋 本群已开启任务群模式：@提及驱动 + 流程闭环纪律对所有成员生效——每条发言要么 @交接下一步、要么求决策、要么明确收尾。', { event: true })
+      if (patch.taskMode === false) pushSystemMessage(result.id, '📋 任务群模式已关闭，本群恢复普通群聊。', { event: true })
     }
     return result
   })
