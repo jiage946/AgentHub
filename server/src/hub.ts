@@ -513,11 +513,14 @@ export class Hub implements TurnEvents {
         const targets = store
           .responderAgentsFor(conversationId)
           .filter((a) => a.name && text.includes('@' + a.name))
-        if (targets.length) {
+        // 一条消息至多 @ 一个人（用户规则）：只触发文本中最先出现的被 @ 者，需要多人时由其依次带话
+        targets.sort((a, b) => text.indexOf('@' + a.name) - text.indexOf('@' + b.name))
+        const first = targets[0]
+        if (first) {
           hops++
-          for (const t of targets.slice(0, 4)) {
+          {
             queue.push({
-              agent: t,
+              agent: first,
               note: `【@指派】${agent.name} 在刚才的发言中 @ 了你、给你安排了工作。请阅读上下文确认属于你的部分，完成后把结果直接发到群里；若与你无关（只是被提及），简短说明即可，不要展开。`,
             })
           }

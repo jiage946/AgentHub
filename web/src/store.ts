@@ -190,7 +190,15 @@ export const useStore = create<State>((set, get) => ({
     void get().refreshBgTasks(id)
     try {
       const msgs = await api.conversations.messages(id)
-      set((st) => ({ messages: { ...st.messages, [id]: msgs } }))
+      set((st) => {
+        // 正在生成的会话：本地缓存比数据库快照新，切回来不能丢——同 id 保留内容更长的版本
+        const prevById = new Map((st.messages[id] ?? []).map((m) => [m.id, m]))
+        const merged = msgs.map((m) => {
+          const old = prevById.get(m.id)
+          return old && String(old.content ?? '').length > String(m.content ?? '').length ? old : m
+        })
+        return { messages: { ...st.messages, [id]: merged } }
+      })
     } catch (e: any) {
       get().showToast(e?.message ?? '消息加载失败', 'error')
     }

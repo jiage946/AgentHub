@@ -7,7 +7,7 @@ import { useStore } from '../store.ts'
 /** 文件引用识别：正文里的 /workspaces/… /uploads/… 裸路径（反引号包裹的先解包） */
 const IMG_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp']
 const VIDEO_EXT = ['mp4', 'webm', 'mov', 'm4v']
-const AUDIO_EXT = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac']
+const AUDIO_EXT = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'raw']
 const TEXT_EXT = ['md', 'txt', 'json', 'jsonl', 'csv', 'tsv', 'log', 'yaml', 'yml', 'ini', 'conf', 'toml']
 const EMBED_EXT = ['html', 'htm', 'pdf']
 const KNOWN = new Set([...IMG_EXT, ...VIDEO_EXT, ...AUDIO_EXT, ...TEXT_EXT, ...EMBED_EXT])
@@ -40,7 +40,11 @@ export function fileUrl(absPath: string): string {
   }
   if (p.startsWith('/app/server/data/uploads/')) return '/uploads/' + encodeURIComponent(p.slice('/app/server/data/uploads/'.length))
   if (p.startsWith('/uploads/')) return encodeURI(p)
-  if (p.startsWith('/workspaces/')) return '/ws-view' + encodeURI(p)
+  if (p.startsWith('/workspaces/')) {
+    // .raw = 无头 PCM（s16le/24k/mono，ComfyUI TTS 产物），走包 WAV 头的端点才能播
+    if (/\.raw$/i.test(p)) return '/ws-wav' + encodeURI(p)
+    return '/ws-view' + encodeURI(p)
+  }
   if (p.startsWith('/tmp/')) return '/ws-tmp' + encodeURI(p)
   return ''
 }

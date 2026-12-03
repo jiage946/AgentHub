@@ -235,6 +235,38 @@ export function registerApi(app: FastifyInstance) {
     return reply.send(fs.createReadStream(norm))
   })
 
+  // 无头 PCM（.raw，ComfyUI TTS 输出：s16le/24000Hz/单声道）→ 包 WAV 头供浏览器播放
+  app.get('/ws-wav/*', (req, reply) => {
+    const rel = decodeURIComponent(String((req.params as any)['*'] ?? ''))
+    const norm = path.normalize('/' + rel)
+    if (norm !== '/workspaces' && !norm.startsWith('/workspaces/')) {
+      reply.code(403)
+      return { error: 'forbidden' }
+    }
+    if (!fs.existsSync(norm) || !fs.statSync(norm).isFile()) {
+      reply.code(404)
+      return { error: 'not found' }
+    }
+    const data = fs.readFileSync(norm)
+    const SampleRate = 24000
+    const header = Buffer.alloc(44)
+    header.write('RIFF', 0)
+    header.writeUInt32LE(36 + data.length, 4)
+    header.write('WAVEfmt ', 8)
+    header.writeUInt32LE(16, 16)
+    header.writeUInt16LE(1, 20) // PCM
+    header.writeUInt16LE(1, 22) // mono
+    header.writeUInt32LE(SampleRate, 24)
+    header.writeUInt32LE(SampleRate * 2, 28)
+    header.writeUInt16LE(2, 32)
+    header.writeUInt16LE(16, 34)
+    header.write('data', 36)
+    header.writeUInt32LE(data.length, 40)
+    reply.header('content-type', 'audio/wav')
+    reply.header('cache-control', 'no-cache')
+    return reply.send(Buffer.concat([header, data]))
+  })
+
   // ---------- Godot Web 构建：扫描 + 侧边栏试玩 ----------
   // 「游戏」= /workspaces 下同时有 project.godot 与 web/index.html 的目录（godot-export 的产物）
   app.get('/api/games', () => {
