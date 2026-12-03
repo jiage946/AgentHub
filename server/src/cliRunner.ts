@@ -42,7 +42,8 @@ function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: 
     if (injectedSkills) head += `\n\n${injectedSkills}`
     return `${head}\n\n${text}`
   }
-  return text
+  // 续接回合没有系统提示通道：带一行简短格式提醒（基本技能只在首轮注入，长会话会衰减）
+  return `${text}\n\n〔平台提醒〕回复超过两三行时务必分行组织（列表或空行），不要输出文字墙。`
 }
 
 export async function runCliTurn(opts: {

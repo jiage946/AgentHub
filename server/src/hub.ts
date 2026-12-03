@@ -9,7 +9,9 @@ import type { AgentRaw } from './store.ts'
 import type { MessageMeta, WsClientEvent, WsServerEvent } from '../../shared/protocol.ts'
 
 const MAX_CONTENT = 32_000
-const MAX_HANDOFF_HOPS = 2
+const MAX_HANDOFF_HOPS = 8
+/** 同一条用户消息触发的连锁里，每个成员最多发言次数：1=只接原始任务，2=还能接收一次返工/反馈（质检↔开发回环），再多停住留给人 */
+const MAX_SPEAKS_PER_MEMBER = 2
 
 let hubSingleton: Hub | null = null
 
@@ -264,7 +266,7 @@ export class Hub implements TurnEvents {
     this.runs.set(conversationId, ac)
     ;(async () => {
       try {
-        await runAgentTurn({
+        const res = await runAgentTurn({
           conversationId,
           agent,
           emit: this,
@@ -272,6 +274,13 @@ export class Hub implements TurnEvents {
           admin: agent.isParent,
           inputOverride: `【系统·后台任务完成】你提交的后台任务已结束，通知原文如下：\n\n${detail}\n\n请核对输出，把关键结果以用户视角汇报（图片/文件用 markdown 链接展示），并执行必要的后续动作。若结果异常请如实说明并给出建议。`,
         })
+        // 跟进汇报里的「下一步：@成员」同样要能触发到人（此前该路径静默丢失指派）
+        if (res?.content && !ac.signal.aborted) {
+          const targets = store
+            .responderAgentsFor(conversationId)
+            .filter((a) => a.name && String(res.content).includes('@' + a.name) && a.id !== agent.id)
+          if (targets.length) await this.runChain(conversationId, targets, ac, true)
+        }
       } finally {
         this.runs.delete(conversationId)
         if (!ac.signal.aborted && (this.queues.get(conversationId) ?? []).length > 0) {
@@ -448,20 +457,21 @@ export class Hub implements TurnEvents {
    */
   private async runChain(conversationId: string, initial: AgentRaw[], ac: AbortController, handoffAllowed: boolean): Promise<string[]> {
     const spoken: string[] = []
-    const visited = new Set<string>()
+    const speaks = new Map<string, number>()
+    const canTake = (id: string) => (speaks.get(id) ?? 0) < MAX_SPEAKS_PER_MEMBER
     const queue: { agent: AgentRaw; note: string | null }[] = initial.map((agent) => ({ agent, note: null }))
     let hops = 0
 
     while (queue.length > 0) {
       const { agent, note } = queue.shift()!
       if (ac.signal.aborted) break
-      if (visited.has(agent.id)) continue
-      visited.add(agent.id)
+      if (!canTake(agent.id)) continue
+      speaks.set(agent.id, (speaks.get(agent.id) ?? 0) + 1)
 
       const otherNames = handoffAllowed
         ? store
             .responderAgentsFor(conversationId)
-            .filter((a) => a.id !== agent.id && !visited.has(a.id))
+            .filter((a) => a.id !== agent.id && canTake(a.id))
             .map((a) => a.name)
         : undefined
 
@@ -479,7 +489,7 @@ export class Hub implements TurnEvents {
       if (res.handoff?.to && handoffAllowed && hops < MAX_HANDOFF_HOPS && !ac.signal.aborted) {
         const target = store
           .responderAgentsFor(conversationId)
-          .find((a) => a.name === res.handoff!.to && !visited.has(a.id))
+          .find((a) => a.name === res.handoff!.to && canTake(a.id))
         if (target) {
           hops++
           this.broadcastSystem(
@@ -500,7 +510,7 @@ export class Hub implements TurnEvents {
         const text = String(res.content)
         const targets = store
           .responderAgentsFor(conversationId)
-          .filter((a) => a.name && text.includes('@' + a.name) && !visited.has(a.id))
+          .filter((a) => a.name && text.includes('@' + a.name) && canTake(a.id))
         if (targets.length) {
           hops++
           for (const t of targets.slice(0, 4)) {

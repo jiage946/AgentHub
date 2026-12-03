@@ -871,3 +871,10 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 现象：用户拖 zip 进聊天报英文 "Request body is too large"——文件超了旧 20MB 限制，Fastify 解析器先抛 413。
 - 修复：octet-stream/图片解析器与 /api/upload 校验统一放宽到 200MB（局域网传游戏素材/技能包场景）；setErrorHandler 特判 FST_ERR_CTP_BODY_TOO_LARGE → 中文提示并引导"更大文件放工作区告诉我路径"。
 - 验证：30MB 上传 201；210MB 返回中文 BODY_TOO_LARGE。测试文件已清理。
+
+## v0.55.0 返工回环打通（每人每轮可说两次）+ CLI 续接轮格式提醒
+- 现象（万物生群）：阿查审查报告末尾 @阿工 派返工，阿工毫无反应。排查：不是无视——阿工在该轮（同一条用户消息触发的连锁）已经发过言，平台"每轮每人只触发一次"的防刷屏去重把第二次 @ 静默跳过，任务根本没进他的队列。质检→开发→质检的返工回环被拦死。
+- 修复（hub.ts runChain）：visited 布尔改为 speaks 计数，MAX_SPEAKS_PER_MEMBER=2（接原始任务 + 接收一次返工/反馈），第三次起才拦；MAX_HANDOFF_HOPS 2→8 作安全网（每人两次上限保证必然终止）。handoff 候选、@指派过滤、handoffMembers 同步用 canTake。
+- 附带缺口：startBgFollow（后台任务完成→提交者跟进）此前不解析跟进汇报里的 @指派——现补上：汇报后解析 @成员 并入 runChain 继续连锁。
+- 换行衰减：「消息换行」基本技能只注入 CLI 会话首轮，长会话续接（resume 无系统通道）会忘。cliRunner buildPrompt 的 resume 分支给每轮用户文本追加一行〔平台提醒〕分行组织，勿文字墙。
+- 验证：游戏工坊实测回环——阿查「咚」→@阿工→「收到」→@阿查→阿查第二次发言确认闭环→阿工第二次规范收尾（"本环节完成，无需交接"）；两条第二次发言都正常触发，第三次会被拦。
