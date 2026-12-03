@@ -11,6 +11,21 @@ import { APP_VERSION, HTTPS_PORT, UPLOADS_DIR } from './config.ts'
 import { AppError, badRequest } from './utils.ts'
 import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall } from './hub.ts'
 
+/** 会话有效 CLI 权限（与运行器同序：会话覆盖 > 智能体设定 > 全局默认）。用于"完全访问 = 预先授权"的审批豁免。 */
+function effectiveCliPermission(conversationId: string, agentId?: string | null): string {
+  try {
+    const conv = store.getConversationRaw(conversationId) as unknown as Record<string, unknown>
+    if (conv.cli_permission === 'read-only' || conv.cli_permission === 'workspace-write' || conv.cli_permission === 'full-access') return String(conv.cli_permission)
+  } catch { /* ignore */ }
+  if (agentId) {
+    try {
+      const a = store.getAgentRaw(agentId)
+      if (a.cliPermission) return a.cliPermission
+    } catch { /* ignore */ }
+  }
+  return store.getSettings().defaultCliPermission ?? 'workspace-write'
+}
+
 export function registerApi(app: FastifyInstance) {
   // 原始二进制请求体（文件上传，放宽到 20MB）
   app.addContentTypeParser(
@@ -331,8 +346,8 @@ export function registerApi(app: FastifyInstance) {
         agentId = null
       }
     }
-    // 「工具审批」开启时：CLI 提交后台任务需用户批准（与模型后端的 run_bg 同等对待）
-    if (store.getSettings().requireToolApproval) {
+    // 「工具审批」开启且本会话非「完全访问」时：CLI 提交后台任务需用户批准（完全访问 = 用户已预先授权，直接通过）
+    if (store.getSettings().requireToolApproval && effectiveCliPermission(conversationId, agentId) !== 'full-access') {
       const g = await gatePlatformCall(conversationId, agentName, '提交后台任务', `${label ? label + '：' : ''}${command.slice(0, 120)}`)
       if (!g.ok) throw new AppError('DENIED', `${g.reason ?? '未获批准'}，后台任务未提交`, 403)
       if (g.asked) pushSystemMessage(conversationId, `✅ 后台任务已按批准提交：${label ?? command.slice(0, 80)}`)
@@ -382,9 +397,13 @@ export function registerApi(app: FastifyInstance) {
         /* 会话异常交给 createSchedule 报错 */
       }
     }
-    // 「工具审批」开启时：CLI 创建定时任务需用户批准（查看/删除/停用不需要）
+    // 「工具审批」开启且本会话非「完全访问」时：CLI 创建定时任务需用户批准（查看/删除/停用不需要）
     let asked = false
-    if (store.getSettings().requireToolApproval) {
+    let gateAgentId: string | null = null
+    try {
+      gateAgentId = store.responderAgentsFor(conversationId)[0]?.id ?? null
+    } catch { /* ignore */ }
+    if (store.getSettings().requireToolApproval && effectiveCliPermission(conversationId, gateAgentId) !== 'full-access') {
       const g = await gatePlatformCall(conversationId, agentName ?? 'CLI 智能体', '创建定时任务', `${specType === 'cron' ? 'cron ' + spec : '一次性 ' + spec}：${content.slice(0, 100)}`)
       if (!g.ok) throw new AppError('DENIED', `${g.reason ?? '未获批准'}，定时任务未创建`, 403)
       asked = g.asked

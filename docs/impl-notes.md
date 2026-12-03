@@ -860,3 +860,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 落地：创建普通技能 godot-play 🕹️（内容=何时玩/怎么打开（/games/ + canvas 坐标）/最小试玩脚本/读图判断点/注意事项）；游戏工坊群 skillIds 已勾选（现共 5 项）；阿查系统设定里的【试玩口径】移除（内容归入群技能，单一来源）；godot/game-dev 技能相应行改为指向「godot-play」群技能。staging content.md/json 与两个 zip 重建归档。
 - 分层最终形态：工具 ah-browse（镜像内置）→ 基本技能「浏览器操控」（通用用法，人人自动生效）→ 群技能「godot-play」（Godot 玩法，按群勾选）→ 任务群内置闭环（流程纪律）。
 - 排障备注：python urllib 的 Request(data=..., method='GET'显式) 不会自动转 POST——脚本 req() 助手要么 method=None 让其推断，要么显式传对。
+
+## v0.54.0 完全访问 = 预先授权（审批豁免）
+- 需求（用户）：会话运行权限选了「完全访问」时，所有操作不再弹审批，直接通过。
+- 逻辑：审批闸门条件从 `requireToolApproval` 收紧为 `requireToolApproval && effectiveCliPermission(会话, 智能体) !== 'full-access'`。effectiveCliPermission 与运行器同序：会话 chip > 智能体设定 > 全局默认（缺省 workspace-write=受限）。模型后端成员无 CLI 权限概念，落到默认=受限，仍走审批（符合"完全访问才免"的语义）。
+- 设置页说明同步补一句。
+- 验证：主会话（完全访问）POST /api/schedules 0.0s 返回 201 无审批卡；测试任务已删。受限路径逻辑不变（v0.46 已实测出卡/拒绝）。
