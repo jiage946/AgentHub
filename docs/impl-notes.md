@@ -854,3 +854,9 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 分层：基本技能「浏览器操控」🖥️（browser-control）只讲通用浏览器能力与验收场景；godot 技能删掉工具详节改为指向基本技能+质检角色；game-dev 的 L4 试玩义务保留但工具名更新；阿查（质检员）system_prompt 追加【试玩口径】：/games/ URL、canvas 坐标点击、最小试玩脚本（首屏→开始→主循环→reload 验存档→375x667 验布局）、读图判断点（黑边/热区≥44px/文字可读/风格一致）、"无头断言不能替代试玩"。功能地图 10→11 条 + 浏览器能力行。
 - 线上同步：两个技能行 PATCH、阿查设定 PATCH、技能包 zip 重建归档（包内不再带 godot-play）。
 - 验证：三种用法实测通过——file:// 本地页 JS 执行+文本提取（"JS OK"）、/games/ 游戏加载+坐标点击+截图无 JS 错误、外网 example.com 文本提取。
+
+## v0.53.x 调整：godot-play 改为可勾选的群技能（用户拍板的分层）
+- 用户指示：保留 godot-play 名字，但定位为"用 ah-browse 玩 Godot 的方法技能"——归类普通技能（其他技能），在游戏工坊群勾选，群成员自动会玩。
+- 落地：创建普通技能 godot-play 🕹️（内容=何时玩/怎么打开（/games/ + canvas 坐标）/最小试玩脚本/读图判断点/注意事项）；游戏工坊群 skillIds 已勾选（现共 5 项）；阿查系统设定里的【试玩口径】移除（内容归入群技能，单一来源）；godot/game-dev 技能相应行改为指向「godot-play」群技能。staging content.md/json 与两个 zip 重建归档。
+- 分层最终形态：工具 ah-browse（镜像内置）→ 基本技能「浏览器操控」（通用用法，人人自动生效）→ 群技能「godot-play」（Godot 玩法，按群勾选）→ 任务群内置闭环（流程纪律）。
+- 排障备注：python urllib 的 Request(data=..., method='GET'显式) 不会自动转 POST——脚本 req() 助手要么 method=None 让其推断，要么显式传对。
