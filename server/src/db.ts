@@ -319,7 +319,7 @@ function seedBasicSkills() {
     ['agent-plaza', '智能体广场', '🏪', '查询本应用其他智能体（名册/人设/职责）的实时方法', `你运行在 Agent Hub（本机多智能体应用）中，可通过本地 HTTP API 查名册、创建智能体、拉群——不要说"没有权限"。
 - 名册：curl -s http://127.0.0.1:8787/api/agents —— 返回 JSON 即全量名册（archived=true 是已归档，别推荐）。用户问"都有哪些智能体""哪个适合做X"据此回答。
 - 建智能体：curl -s -X POST http://127.0.0.1:8787/api/agents -H 'Content-Type: application/json' -d '{"name":"…","tagline":"一句话简介","systemPrompt":"把角色/专长/说话方式写扎实","kind":"role"}'
-- 拉群：curl -s -X POST http://127.0.0.1:8787/api/conversations -H 'Content-Type: application/json' -d '{"kind":"group","title":"…","agentIds":["<id>",…]}'，id 从名册查。
+- 拉群：curl -s -X POST http://127.0.0.1:8787/api/conversations -H 'Content-Type: application/json' -d '{"kind":"group","title":"…","agentIds":["<id>",…],"task":true}'，id 从名册查。**task:true = 任务群**（锁定 @提及驱动 + 内置流程闭环纪律：每条发言必须 @交接/求决策/明确收尾）——协作交付类群（如游戏团队、项目冲刺）应当开启；纯闲聊群不要带 task。
 - 带 fromConv 建的群会自动把主智能体拉进群、并配好群工作区（群名同名子目录），群内技能和落盘动作都有地方写。
 - 创建时 JSON 里加 "fromConv":"$AH_CONV_ID"，界面上会出现可点击的跳转卡片；完成后提醒用户点「去聊天」进入新群/新对话。
 - 如实汇报创建结果（名字等）；失败就转述 API 返回里的原因。`],
