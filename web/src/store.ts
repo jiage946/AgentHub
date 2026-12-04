@@ -32,6 +32,9 @@ interface State {
   activeId: string | null
   messages: Record<string, UiMsg[]>
   generating: boolean
+  /** 侧栏展开/收起（localStorage 记忆） */
+  sidebarOpen: boolean
+  toggleSidebar: () => void
   /** 各会话是否有进行中的生成（侧栏「正在对话」红点；WS 事件 + 清单接口双通道维护） */
   generatingConvs: Record<string, boolean>
   connected: boolean
@@ -121,6 +124,12 @@ export const useStore = create<State>((set, get) => ({
   messages: {},
   generating: false,
   generatingConvs: {},
+  sidebarOpen: localStorage.getItem('ah.sidebar') !== '0',
+  toggleSidebar: () => {
+    const v = !get().sidebarOpen
+    localStorage.setItem('ah.sidebar', v ? '1' : '0')
+    set({ sidebarOpen: v })
+  },
   connected: false,
   appVersion: '',
   providers: [],

@@ -933,3 +933,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - 现象（用户截图）：万物生群（@提及模式）主智能体写「下一步：主智能体 汇总…」只提名字不 @——平台不会触发任何人，流程停死。根因：v0.59.2 模式感知改造把 mention 模式的显式 @ 写弱了；且主智能体是 CLI 老会话，首轮注入的还是旧文案。
 - 修复：TASK_FLOW_NOTE 改为 taskFlowNote(mode) 函数——mention 版开头即「本群是@提及模式：平台只认 @名字，交接/求决策必须写 @对方名字，只写名字等于没派出去，流程会停死」；auto 版明确「直接喊名字，不要写 @」。injectedSkillText 按群当前 mode 注入（模型后端每轮生效）。
 - CLI 老会话补救：cliRunner 续接 footer 追加——任务群且 mention 模式时，每轮提醒「派活/交接必须写 @对方名字」。
+
+## v0.61.0 侧栏可收起（手机刚需）
+- store.sidebarOpen（localStorage ah.sidebar 记忆）+ toggleSidebar；App 条件渲染。
+- 侧栏头部 ⟨ 收起按钮；收起后左上角浮动 ☰ 展开。
+- 移动端体验：<768px 点击会话后自动收起侧栏，把屏幕还给聊天。

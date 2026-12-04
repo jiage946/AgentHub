@@ -10,6 +10,8 @@ import { GamePlayer } from './components/GamePlayer.tsx'
 
 export default function App() {
   const view = useStore((s) => s.view)
+  const sidebarOpen = useStore((s) => s.sidebarOpen)
+  const toggleSidebar = useStore((s) => s.toggleSidebar)
   const toast = useStore((s) => s.toast)
 
   useEffect(() => {
@@ -29,7 +31,16 @@ export default function App() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--bg-app)] text-sm text-[var(--tx)]">
-      <Sidebar />
+      {sidebarOpen && <Sidebar />}
+      {!sidebarOpen && (
+        <button
+          onClick={() => toggleSidebar()}
+          title="展开侧栏"
+          className="fixed left-2 top-2 z-40 flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--bg-panel)] text-[var(--tx-dim)] shadow-lg hover:bg-[var(--hover)]"
+        >
+          ☰
+        </button>
+      )}
       <main className="relative flex min-w-0 flex-1 flex-col">
         {view === 'settings' ? <SettingsPage /> : view === 'agents' ? <AgentsPage /> : view === 'schedules' ? <SchedulesPage /> : <ChatView />}
       </main>

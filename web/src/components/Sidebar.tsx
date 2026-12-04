@@ -78,6 +78,8 @@ export default function Sidebar() {
         onClick={() => {
           setView('chat')
           void openConv(c.id)
+          // 窄屏（手机）：选完会话自动收起侧栏，把屏幕还给聊天
+          if (window.innerWidth < 768) useStore.getState().toggleSidebar()
         }}
         className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-lg py-2 pr-2.5 ${inGroup ? 'pl-5' : 'pl-2.5'} ${
           active ? 'bg-[var(--hover2)]' : 'hover:bg-[var(--hover)]'
@@ -131,6 +133,13 @@ export default function Sidebar() {
       <div className="flex items-center gap-2 px-4 py-4">
         <span className="select-none text-xl">🤖</span>
         <span className="text-base font-semibold tracking-wide">Agent Hub</span>
+        <button
+          onClick={() => useStore.getState().toggleSidebar()}
+          title="收起侧栏"
+          className="ml-1 flex h-6 w-6 items-center justify-center rounded-md text-[var(--tx-mute)] hover:bg-[var(--hover)] hover:text-[var(--tx)]"
+        >
+          ⟨
+        </button>
         <span
           title={connected ? '已连接' : '未连接（正在重连…）'}
           className={`ml-auto h-2 w-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-red-400'}`}
