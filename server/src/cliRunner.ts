@@ -31,7 +31,7 @@ import type { TurnEvents, TurnResult } from './runner.ts'
 const LANG_NOTE = `[输出约定] 请始终使用中文进行思考与回答——包括内部推理/思考过程，不要用英文。\n\n${ASK_PROTOCOL_NOTE}`
 
 /** 首轮把角色设定注入任务文本（CLI 没有系统提示参数；续接轮次靠其自身会话记忆） */
-function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skills: SkillDto[], injectedSkills = '', summary = ''): string {
+function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: string, skills: SkillDto[], injectedSkills = '', summary = '', conversationIdRef = '', extraReminder = ''): string {
   let text = userText
   if (skills.length) {
     text = skills.map((sk) => `【技能：${sk.emoji} ${sk.name}】请严格按以下技能说明处理：\n${sk.content}`).join('\n\n') + `\n\n${text}`
@@ -43,8 +43,13 @@ function buildPrompt(agent: store.AgentRaw, sessionId: string | null, userText: 
     if (summary) head += `\n\n【前情提要：更早对话的摘要（刚做过上下文压缩），当作已知背景继续工作，不要向用户复述它】\n${summary}`
     return `${head}\n\n${text}`
   }
-  // 续接回合没有系统提示通道：带一行简短格式提醒（基本技能只在首轮注入，长会话会衰减）
-  return `${text}\n\n〔平台提醒〕回复超过两三行时务必分行组织（列表或空行），不要输出文字墙。`
+  // 续接回合没有系统提示通道：带一行简短提醒（技能与群规只在首轮注入，长会话会衰减）
+  const reminders = ['回复超过两三行时务必分行组织（列表或空行），不要输出文字墙。']
+  try {
+    const gs = store.getGroupSettings(conversationIdRef)
+    if (gs.taskMode && gs.mode !== 'auto') reminders.push('本群是 @提及模式：派活/交接必须写 @对方名字——只写名字不带 @ 等于没派出去。')
+  } catch { /* 非群聊忽略 */ }
+  return `${text}\n\n〔平台提醒〕${reminders.join(' ')}${extraReminder}`
 }
 
 export async function runCliTurn(opts: {
@@ -126,7 +131,7 @@ export async function runCliTurn(opts: {
         summaryText = String(store.getConversationRaw(conversationId).summary ?? '').slice(0, 6000)
       } catch { /* ignore */ }
     }
-    let prompt = buildPrompt(agent, sessionId, userText, skills, store.injectedSkillText(conversationId), summaryText)
+    let prompt = buildPrompt(agent, sessionId, userText, skills, store.injectedSkillText(conversationId), summaryText, conversationId)
     if (permission !== 'full-access') {
       prompt += `\n\n【沙箱提醒】本会话运行在「${permission === 'read-only' ? '只读' : '工作区可写'}」受限模式：超出范围的读写与需要授权的操作会被**自动拒绝**——无头模式没有人工审批通道，不会弹出确认。需要更大权限时，请明确告诉用户：点击输入框左侧的运行模式徽标切换到「完全访问」后再继续；不要反复重试已被拒绝的操作来浪费回合。`
     }

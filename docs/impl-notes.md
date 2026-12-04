@@ -928,3 +928,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - /api/conversations/:id/compact 按会话类型分流（CLI→轮转；模型后端→强制滚动摘要，原有）；/context 端点 compressible 恒真 + cli 标记；前端按钮 CLI 文案「压缩（摘要接力新会话）」带悬浮解释。
 - 修 maybeCompress force 分支两处卡点：toFold 必须非空才继续；force 不受 MIN_FOLD/字数阈值约束。之前小消息量会话直接静默 return。
 - 端到端实测：主会话压缩 → {"ok":true,"rotated":true}、summary 360 字、cli_sessions 清空；随后提问，主智能体在新 CLI 会话里准确复述压缩前的全部关键事实（点子王群成员/模式/流程）——接力成功。
+
+## v0.60.1 @提及模式派活必须 @：闭环文案按模式生成强约束
+- 现象（用户截图）：万物生群（@提及模式）主智能体写「下一步：主智能体 汇总…」只提名字不 @——平台不会触发任何人，流程停死。根因：v0.59.2 模式感知改造把 mention 模式的显式 @ 写弱了；且主智能体是 CLI 老会话，首轮注入的还是旧文案。
+- 修复：TASK_FLOW_NOTE 改为 taskFlowNote(mode) 函数——mention 版开头即「本群是@提及模式：平台只认 @名字，交接/求决策必须写 @对方名字，只写名字等于没派出去，流程会停死」；auto 版明确「直接喊名字，不要写 @」。injectedSkillText 按群当前 mode 注入（模型后端每轮生效）。
+- CLI 老会话补救：cliRunner 续接 footer 追加——任务群且 mention 模式时，每轮提醒「派活/交接必须写 @对方名字」。

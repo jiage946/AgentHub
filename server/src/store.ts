@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { db, type Row } from './db.ts'
 import { encryptSecret, decryptSecret } from './secrets.ts'
-import { PARENT_AGENT_ID, TASK_FLOW_NOTE } from './prompts.ts'
+import { PARENT_AGENT_ID, taskFlowNote } from './prompts.ts'
 import { AppError, badRequest, jsonParse, newId, notFound, now, USER_MEMBER } from './utils.ts'
 import type {
   AgentDto,
@@ -907,7 +907,7 @@ export function injectedSkillText(conversationId: string): string {
     const conv = db.prepare('SELECT kind FROM conversations WHERE id = ?').get(conversationId) as Row | undefined
     if (conv && String(conv.kind) === 'group') {
       const gs = getGroupSettings(conversationId)
-      if (gs.taskMode) parts.unshift(TASK_FLOW_NOTE)
+      if (gs.taskMode) parts.unshift(taskFlowNote(gs.mode === 'auto' ? 'auto' : 'mention'))
       for (const sid of gs.skillIds) {
         const sk = db.prepare('SELECT name, content FROM skills WHERE id = ?').get(sid) as Row | undefined
         if (sk) parts.push(`【群技能 · ${sk.name}】\n${sk.content}`)
