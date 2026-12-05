@@ -246,8 +246,11 @@ export async function runAgentTurn(opts: {
             /* 解析失败按不跨区处理 */
           }
         }
+        // 「完全访问」= 用户预先授权：不再弹审批（与 CLI 路径同语义）
+        const preAuthorized = store.effectiveCliPermission(conversationId, agent.id) === 'full-access'
         if (
           emit.requestApproval &&
+          !preAuthorized &&
           !alwaysAllowed.has(`${conversationId}:${fc.name}`) &&
           ((store.getSettings().requireToolApproval && (APPROVAL_GATED.has(fc.name) || ADMIN_NAMES.has(fc.name) || BG_GATE.has(fc.name))) || forceCross)
         ) {

@@ -12,20 +12,7 @@ import { AppError, badRequest } from './utils.ts'
 import { pushSystemMessage, broadcastEvent, abortConversationRuns, gatePlatformCall, isGenerating, startLaneTask as hubStartLaneTask } from './hub.ts'
 import { maybeCompress as memoryForceCompress, compressAndRotateCli } from './memory.ts'
 
-/** 会话有效 CLI 权限（与运行器同序：会话覆盖 > 智能体设定 > 全局默认）。用于"完全访问 = 预先授权"的审批豁免。 */
-function effectiveCliPermission(conversationId: string, agentId?: string | null): string {
-  try {
-    const conv = store.getConversationRaw(conversationId) as unknown as Record<string, unknown>
-    if (conv.cli_permission === 'read-only' || conv.cli_permission === 'workspace-write' || conv.cli_permission === 'full-access') return String(conv.cli_permission)
-  } catch { /* ignore */ }
-  if (agentId) {
-    try {
-      const a = store.getAgentRaw(agentId)
-      if (a.cliPermission) return a.cliPermission
-    } catch { /* ignore */ }
-  }
-  return store.getSettings().defaultCliPermission ?? 'workspace-write'
-}
+const effectiveCliPermission = store.effectiveCliPermission
 
 export function registerApi(app: FastifyInstance) {
   // 原始二进制请求体（文件上传，放宽到 200MB——游戏素材/技能包 zip 常见体积；局域网场景）

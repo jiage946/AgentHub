@@ -183,6 +183,21 @@ function setSetting(key: string, value: string | null) {
   else db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value)
 }
 
+/** 会话有效运行权限（会话覆盖 > 智能体设定 > 全局默认）。"完全访问 = 预先授权"的审批豁免统一走这里 */
+export function effectiveCliPermission(conversationId: string, agentId?: string | null): string {
+  try {
+    const conv = getConversationRaw(conversationId) as unknown as Record<string, unknown>
+    if (conv.cli_permission === 'read-only' || conv.cli_permission === 'workspace-write' || conv.cli_permission === 'full-access') return String(conv.cli_permission)
+  } catch { /* ignore */ }
+  if (agentId) {
+    try {
+      const a = getAgentRaw(agentId)
+      if (a.cliPermission) return a.cliPermission
+    } catch { /* ignore */ }
+  }
+  return getSettings().defaultCliPermission ?? 'workspace-write'
+}
+
 export function getSettings(): SettingsDto {
   const perm = getSetting('cliPermDefault')
   let defaultGroupSkillIds: string[] = []

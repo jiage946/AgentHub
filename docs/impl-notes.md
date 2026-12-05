@@ -938,3 +938,8 @@ health → provider CRUD → 流式对话 → 子智能体继承/自定义模型
 - store.sidebarOpen（localStorage ah.sidebar 记忆）+ toggleSidebar；App 条件渲染。
 - 侧栏头部 ⟨ 收起按钮；收起后左上角浮动 ☰ 展开。
 - 移动端体验：<768px 点击会话后自动收起侧栏，把屏幕还给聊天。
+
+## v0.61.1 修复：模型后端工具审批不认「完全访问」
+- 现象（用户截图）：会话已切完全访问，点子精修（模型后端）读工作区文件仍弹审批卡。
+- 根因：v0.54.0 的"完全访问=预先授权"只覆盖了 CLI 路径（bg-run/schedules/lanes）；runner.ts 里模型后端工具闸门（APPROVAL_GATED：联网/ws_* 读文件、管理类、跨区）只看 requireToolApproval，不看权限。
+- 修复：effectiveCliPermission 挪入 store.ts 统一实现（会话覆盖>智能体设定>全局默认）；api.ts 引用同一实现；runner.ts 工具闸门加 preAuthorized 豁免（完全访问 = 全部工具直通，含跨区）。
